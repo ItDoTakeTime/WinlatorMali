@@ -36,6 +36,7 @@ public class PerfPriority {
     };
 
     private static final ConcurrentHashMap<Integer, Integer> originalNice = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, Long> originalStartTimes = new ConcurrentHashMap<>();
 
     public static int boost(int guestRootPid) {
         int count = 0;
@@ -54,17 +55,29 @@ public class PerfPriority {
     public static int restore() {
         int count = 0;
         for (Map.Entry<Integer, Integer> entry : originalNice.entrySet()) {
+            int tid = entry.getKey();
+            Long expectedStartTime = originalStartTimes.get(tid);
             try {
-                Process.setThreadPriority(entry.getKey(), entry.getValue());
-                count++;
+                if (expectedStartTime != null && ProcIdentity.readStartTime(tid) == expectedStartTime) {
+                    Process.setThreadPriority(tid, entry.getValue());
+                    count++;
+                }
             } catch (Throwable ignored) {}
         }
         Log.d(TAG, "Priority boost: restored " + count + " thread(s)");
         originalNice.clear();
+        originalStartTimes.clear();
         return count;
     }
 
     private static boolean boostTid(int tid) {
+        long startTime = ProcIdentity.readStartTime(tid);
+        if (startTime <= 0) return false;
+        Long savedStartTime = originalStartTimes.get(tid);
+        if (savedStartTime != null && savedStartTime.longValue() != startTime) {
+            originalNice.remove(tid);
+            originalStartTimes.remove(tid);
+        }
         int cur;
         try {
             cur = Process.getThreadPriority(tid);
@@ -76,8 +89,10 @@ public class PerfPriority {
             if (target >= cur) continue; // target is equal or lower priority -> never downgrade
 
             try {
+                if (ProcIdentity.readStartTime(tid) != startTime) return false;
                 if (!originalNice.containsKey(tid)) {
                     originalNice.put(tid, cur);
+                    originalStartTimes.put(tid, startTime);
                 }
                 Process.setThreadPriority(tid, target);
                 int after = Process.getThreadPriority(tid);
@@ -87,9 +102,11 @@ public class PerfPriority {
                 }
                 if (after == cur) {
                     originalNice.remove(tid);
+                    originalStartTimes.remove(tid);
                 }
             } catch (Throwable t) {
                 originalNice.remove(tid);
+                originalStartTimes.remove(tid);
             }
         }
         return false;

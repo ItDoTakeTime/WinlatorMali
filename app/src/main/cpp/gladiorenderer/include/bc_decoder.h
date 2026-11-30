@@ -196,14 +196,33 @@ static inline void BCDecoder_decodeThread(void* param) {
 static inline void BCDecoder_decode(const uint8_t* src, uint8_t* dst, int width, int height, int bcN, bool isNoAlphaU, ThreadPool* threadPool) {
     const bool isAlpha = (bcN == 1) && !isNoAlphaU;
     const bool isSigned = (bcN == 4 || bcN == 5) && !isNoAlphaU;
+    if (!src || !dst || width <= 0 || height <= 0 || width > INT_MAX / 16 ||
+        height > INT_MAX / (width * 4) || bcN < 1 || bcN > 5) return;
+
     const int stride = width * 4;
     const int dy = stride * BC_BLOCK;
     const int skipWidth = BC_ROUNDUP(width) / BC_BLOCK;
     const int blockSize = (bcN == 1 || bcN == 4) ? 8 : 16;
 
     int minTasks = height >= 256 ? BC_DECODER_MAX_TASKS : BC_DECODER_MAX_TASKS / 2;
-    int numTasks = threadPool && height >= 128 ? MIN(minTasks, threadPool->numThreads) : 1;
-    BCTask* tasks = calloc(numTasks, sizeof(BCTask));
+    int numTasks = threadPool && height >= 128 && threadPool->numThreads > 0 ?
+        MIN(minTasks, threadPool->numThreads) : 1;
+    if (numTasks < 1) numTasks = 1;
+    BCTask* tasks = calloc((size_t)numTasks, sizeof(BCTask));
+    if (!tasks) {
+        BCTask task = {
+            .src = src,
+            .dst = dst,
+            .width = width,
+            .startY = 0,
+            .endY = height,
+            .bcN = (uint8_t)bcN,
+            .isAlpha = isAlpha,
+            .isSigned = isSigned
+        };
+        BCDecoder_decodeThread(&task);
+        return;
+    }
 
     int chunkHeight = BC_ROUNDDOWN(height / numTasks);
     for (int i = 0; i < numTasks; i++) {

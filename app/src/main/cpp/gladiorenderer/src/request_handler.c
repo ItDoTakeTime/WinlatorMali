@@ -478,21 +478,21 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
                 uploadValid = false;
             }
             else {
-                decompressedData = decompressTexImage2D(internalformat, width, height,
-                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool);
+                decompressedData = decompressTexImage2D(internalformat, width, height, imageSize,
+                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool, &context->pendingError);
             }
             gl_send(context->clientRing, REQUEST_CODE_GL_COMPRESSED_TEX_IMAGE2D, NULL, 0);
         }
         else {
             void* imageData = NULL;
             RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-            decompressedData = decompressTexImage2D(internalformat, width, height, imageData, context->threadPool);
+            decompressedData = decompressTexImage2D(internalformat, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
             RING_READ_END(context->serverRing);
         }
     }
 
     target = parseTexTarget(target);
-    if (uploadValid) glTexImage2D(target, level, GL_BGRA, width, height, border, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
+    if (uploadValid && decompressedData) glTexImage2D(target, level, GL_BGRA, width, height, border, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 
     GLTexture* texture = GLTexture_getBound(target);
@@ -526,20 +526,20 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
                 uploadValid = false;
             }
             else {
-                decompressedData = decompressTexImage2D(format, width, height,
-                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool);
+                decompressedData = decompressTexImage2D(format, width, height, imageSize,
+                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool, &context->pendingError);
             }
             gl_send(context->clientRing, REQUEST_CODE_GL_COMPRESSED_TEX_SUB_IMAGE2D, NULL, 0);
         }
         else {
             void* imageData = NULL;
             RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-            decompressedData = decompressTexImage2D(format, width, height, imageData, context->threadPool);
+            decompressedData = decompressTexImage2D(format, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
             RING_READ_END(context->serverRing);
         }
     }
 
-    if (uploadValid) glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
+    if (uploadValid && decompressedData) glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 }
 

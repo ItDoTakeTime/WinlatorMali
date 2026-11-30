@@ -22,10 +22,11 @@ void compressTexImage2D(uint32_t format, int width, int height, void* imageData,
     }
 }
 
-void* decompressTexImage2D(uint32_t format, int width, int height, void* imageData, ThreadPool* threadPool) {
+void* decompressTexImage2D(uint32_t format, int width, int height, int imageSize, const void* imageData, ThreadPool* threadPool, GLenum* error) {
     int bcN = 0;
     bool isNoAlphaU = format == GL_COMPRESSED_RGB_S3TC_DXT1_EXT;
 
+    if (error) *error = GL_NO_ERROR;
     switch (format) {
         case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
         case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
@@ -37,9 +38,25 @@ void* decompressTexImage2D(uint32_t format, int width, int height, void* imageDa
         case GL_COMPRESSED_RGBA_S3TC_DXT5_EXT:
             bcN = 3;
             break;
+        default:
+            if (error) *error = GL_INVALID_ENUM;
+            return NULL;
     }
 
-    void* decompressedData = malloc(width * height * 4);
+    if (!imageData || width <= 0 || height <= 0 ||
+        width > INT_MAX / 16 || height > INT_MAX / (width * 4) ||
+        imageSize != getCompressedImageSize(format, width, height, 0)) {
+        if (error) *error = GL_INVALID_VALUE;
+        return NULL;
+    }
+
+    size_t outputSize = (size_t)width * (size_t)height * 4u;
+    void* decompressedData = malloc(outputSize);
+    if (!decompressedData) {
+        if (error) *error = GL_OUT_OF_MEMORY;
+        return NULL;
+    }
+
     BCDecoder_decode(imageData, decompressedData, width, height, bcN, isNoAlphaU, threadPool);
     return decompressedData;
 }

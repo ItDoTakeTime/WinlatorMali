@@ -174,7 +174,7 @@ class EGLRenderer {
         void pause();
         void resume();
         void updateWindowPosition(Window *window);
-        void queueEvent(std::function<void()> func);
+        bool queueEvent(std::function<void()> func);
         void requestRenderer();
         void requestCursorRender();
         void markContentUpdate(int windowId, bool direct);

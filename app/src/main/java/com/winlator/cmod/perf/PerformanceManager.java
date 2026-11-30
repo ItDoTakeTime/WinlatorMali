@@ -91,6 +91,8 @@ public class PerformanceManager {
 
         if (prefs.getBoolean(PREF_PREFER_BIG_CORES, false) && currentGuestPid > 0) {
             CpuTopology.applyBigCoreAffinity(currentGuestPid);
+        } else if (currentGuestPid > 0) {
+            CpuTopology.restoreGuestAffinity(currentGuestPid);
         }
 
         if (prefs.getBoolean(PREF_SAMSUNG_PERF_BOOST, true) && samsungDriver != null && samsungDriver.isSupported()) {

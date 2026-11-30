@@ -465,3 +465,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Re-reviewed `FrameGen::generate()` FD/semaphore import/export and EGL wait fallbacks in `frame_gen.cpp`; no additional change was made because current paths appear to close unconsumed descriptors and fall back to GL finish or bounded Vulkan fence waits, but this remains source-level review rather than runtime validation.
 - Remaining audit focus: imported AHardwareBuffer image-format/usage compatibility and ZeroFG engine's actual output-write path, including fallback when storage-image usage is unavailable. Do not assume external-format query success alone proves all storage usage requirements without verifying the applicable Vulkan properties/features and engine contract.
 - No target-device or validation-layer verification; this review is not a claim of confirmed correctness.
+
+
+### FrameGen output AHardwareBuffer storage-usage compatibility
+- Commit ce8c9273017d94492a42accf262e37b782cdfeb9 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The output AHardwareBuffer previously requested GPU sampled-image and framebuffer usages only, while the Vulkan output image may also be created with `VK_IMAGE_USAGE_STORAGE_BIT`. The Vulkan AHardwareBuffer usage-equivalence contract maps storage-image usage to `AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER`; the allocation's usage must include that equivalent bit.
+- The output allocation now adds `AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER` before allocation. Input slots retain their framebuffer+sampled usage because they are only read by Vulkan. The existing external-image-format query still determines whether the imported output VkImage itself includes storage usage; unsupported storage remains on the existing alternate engine path.
+- This is grounded in the Vulkan AHardwareBuffer Usage Equivalence table and validation-layer checks. No Android build, Vulkan validation-layer run, or Mali-device test was performed.

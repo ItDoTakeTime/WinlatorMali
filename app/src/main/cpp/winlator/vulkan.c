@@ -276,8 +276,6 @@ static VkResult create_instance(jstring driverName, JNIEnv *env, jobject context
         (PFN_vkGetInstanceProcAddr)dlsym(vulkan_handle, "vkGetInstanceProcAddr");
     PFN_vkCreateInstance createInstance =
         (PFN_vkCreateInstance)dlsym(vulkan_handle, "vkCreateInstance");
-    PFN_vkEnumerateInstanceVersion enumerateInstanceVersion =
-        (PFN_vkEnumerateInstanceVersion)dlsym(vulkan_handle, "vkEnumerateInstanceVersion");
 
     if (!gip || !createInstance) {
         LOGE("Vulkan loader is missing required entry points");

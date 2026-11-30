@@ -142,3 +142,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commits `a05ba40842e50005f0bc3cde0a9c419a4d2a28b7` and `49969b89a69e9f367cdcbddfa1903c049968b9bc` add render-thread-owned `surfaceWindow` tracking in `egl.hpp`/`egl.cpp`.
 - The acquired reference from `ANativeWindow_fromSurface()` is retained by renderer state and released when the surface is destroyed or replaced, after EGL surface teardown. This addresses the source-visible path where JNI obtained a native-window reference but no release was visible.
 - Lifecycle sequencing still needs Android surface recreation testing; no build or device validation was performed. This patch does not address unrelated renderer shutdown/context teardown ownership.
+
+
+### Vulkan diagnostic-loader hardening
+- `app/src/main/cpp/winlator/vulkan.c`: initialized custom-driver setup pointers before conditional path setup, only invokes adrenotools when the required paths/library metadata are available, and releases heap-owned temporary/path allocations.
+- Custom-driver loader failure now falls back to the System Vulkan loader for diagnostic queries rather than passing uninitialized values into adrenotools. This preserves the existing custom-driver selection intent while improving failure handling.
+- Fixed extension enumeration to check the result of the second Vulkan extension query (previously checked the stale first-query result), and frees the allocated extension list on success/failure. Also closes loader resources on that failure path and on missing Vulkan entry points.
+- These are source-level robustness changes to the diagnostic JNI API, not fixes to game rendering or evidence of Mali blob compatibility. No build or device test has been run; helper JNI-string lifetime and broader query error-path cleanup remain outstanding.

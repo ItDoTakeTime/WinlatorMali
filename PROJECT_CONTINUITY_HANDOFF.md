@@ -801,3 +801,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Also avoids eagerly reading the current affinity mask when a saved root mask already exists.
 - Source-only; Android build and runtime validation pending.
 
+### Guest PID replacement restores the previous process tuning
+- Commit fa67197a3030967cc6db9b1a8a734953a2675b82 updates `PerformanceManager.java`.
+- When a new guest root PID replaces an active one, the manager now restores tracked thread priorities and the previous guest's saved CPU affinity before switching `currentGuestPid`. This prevents stale tuning state from being left on a still-running previous guest subtree.
+- Source-only; Android build and multi-session runtime validation pending.
+

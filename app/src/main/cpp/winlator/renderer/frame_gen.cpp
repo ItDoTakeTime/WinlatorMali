@@ -133,8 +133,11 @@ bool FrameGen::initVulkan() {
             imageInfo.type = VK_IMAGE_TYPE_2D;
             imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
             imageInfo.usage = usage;
+            VkAndroidHardwareBufferUsageANDROID ahbUsage{
+                VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_USAGE_ANDROID};
             VkExternalImageFormatProperties externalProperties{
                 VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+            externalProperties.pNext = &ahbUsage;
             VkImageFormatProperties2 imageProperties{
                 VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
             imageProperties.pNext = &externalProperties;
@@ -144,7 +147,9 @@ bool FrameGen::initVulkan() {
                    (externalProperties.externalMemoryProperties.externalMemoryFeatures &
                     VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) &&
                    (externalProperties.externalMemoryProperties.compatibleHandleTypes &
-                    VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID);
+                    VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) &&
+                   (ahbUsage.androidHardwareBufferUsage &
+                    AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE);
         };
         if (!supportsAhbImport(VK_IMAGE_USAGE_SAMPLED_BIT) ||
             !supportsAhbImport(VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT))
@@ -489,6 +494,7 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
                      AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
                      AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
         allocationResult = AHardwareBuffer_allocate(&desc, &shared.buffer);
+        storageSupported = false;
         if (allocationResult == 0)
             FG_LOG("AHardwareBuffer storage allocation unavailable; using transfer fallback");
     }
@@ -511,6 +517,7 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
             props = {VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
             propsResult = getBufferProperties(device, shared.buffer, &props);
         }
+        storageSupported = false;
     }
     if (propsResult != VK_SUCCESS || props.memoryTypeBits == 0 || props.allocationSize == 0) {
         FG_LOG("AHardwareBuffer import returned no compatible memory types or allocation size");

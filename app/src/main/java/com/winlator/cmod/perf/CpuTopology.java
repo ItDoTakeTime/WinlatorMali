@@ -22,8 +22,13 @@ public class CpuTopology {
     private static final String TAG = "CpuTopology";
 
     public static List<Integer> detectBigCoreIndices() {
+        return detectBigCoreIndices(0);
+    }
+
+    private static List<Integer> detectBigCoreIndices(int targetPid) {
         List<Integer> onlineCpus = readCpuList("/sys/devices/system/cpu/online");
-        List<Integer> allowedCpus = readAllowedCpuList();
+        List<Integer> allowedCpus = readAllowedCpuList(targetPid);
+        if (allowedCpus.isEmpty() && targetPid > 0) allowedCpus = readAllowedCpuList(0);
         List<Integer> cpuIds = new ArrayList<>();
 
         if (!allowedCpus.isEmpty()) {
@@ -80,8 +85,9 @@ public class CpuTopology {
         return parseCpuList(readFirstLine(new File(path)));
     }
 
-    private static List<Integer> readAllowedCpuList() {
-        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/status"))) {
+    private static List<Integer> readAllowedCpuList(int targetPid) {
+        String statusPath = targetPid > 0 ? "/proc/" + targetPid + "/status" : "/proc/self/status";
+        try (BufferedReader reader = new BufferedReader(new FileReader(statusPath))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.startsWith("Cpus_allowed_list:")) {
@@ -132,7 +138,11 @@ public class CpuTopology {
     }
 
     public static int getBigCoreMask() {
-        List<Integer> bigCores = detectBigCoreIndices();
+        return getBigCoreMask(0);
+    }
+
+    private static int getBigCoreMask(int targetPid) {
+        List<Integer> bigCores = detectBigCoreIndices(targetPid);
         int mask = 0;
         for (int core : bigCores) {
             if (core >= 0 && core < Integer.SIZE) mask |= (1 << core);
@@ -141,7 +151,7 @@ public class CpuTopology {
     }
 
     public static int applyBigCoreAffinity(int guestRootPid) {
-        int mask = getBigCoreMask();
+        int mask = getBigCoreMask(guestRootPid);
         if (mask == 0 || guestRootPid <= 0) return 0;
 
         int count = 0;

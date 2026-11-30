@@ -44,6 +44,7 @@ import android.widget.Spinner;
 import android.widget.TextView;
 
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
@@ -221,10 +222,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
     // Startup timing markers used by the Winlator/GameNative launch comparison.
     private long launchActivityStartNs;
-    private boolean firstApplicationWindowLogged;
-    private boolean firstApplicationContentLogged;
-    private boolean firstDri3PresentLogged;
-    private boolean firstGlxPresentLogged;
+    private final AtomicBoolean firstApplicationWindowLogged = new AtomicBoolean();
+    private final AtomicBoolean firstApplicationContentLogged = new AtomicBoolean();
+    private final AtomicBoolean firstDri3PresentLogged = new AtomicBoolean();
+    private final AtomicBoolean firstGlxPresentLogged = new AtomicBoolean();
 
     // Playtime stats tracking
     private long startTime;
@@ -646,10 +647,9 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             @Override
             public void onUpdateWindowContentDirect(Window window, Drawable drawable) {
                 // DRI3 PresentPixmap signals a submitted hardware-buffer frame; it does not verify visible pixels.
-                if (!firstDri3PresentLogged && window != null
-                        && window.id != xServer.windowManager.rootWindow.id
-                        && window.getWidth() > 10 && window.getHeight() > 10) {
-                    firstDri3PresentLogged = true;
+                if (window != null && window.id != xServer.windowManager.rootWindow.id
+                        && window.getWidth() > 10 && window.getHeight() > 10
+                        && firstDri3PresentLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_dri3_present", window);
                 }
                 if (!winStarted[0] && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
@@ -660,18 +660,17 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
             @Override
             public void onGLXPresent(Window window) {
-                if (!firstGlxPresentLogged && window != null
-                        && window.id != xServer.windowManager.rootWindow.id
-                        && window.getWidth() > 10 && window.getHeight() > 10) {
-                    firstGlxPresentLogged = true;
+                if (window != null && window.id != xServer.windowManager.rootWindow.id
+                        && window.getWidth() > 10 && window.getHeight() > 10
+                        && firstGlxPresentLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_glx_present", window);
                 }
             }
 
             @Override
             public void onUpdateWindowContent(Window window) {
-                if (!firstApplicationContentLogged && window != null && window.isApplicationWindow()) {
-                    firstApplicationContentLogged = true;
+                if (window != null && window.isApplicationWindow()
+                        && firstApplicationContentLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_application_content", window);
                 }
                 if (!winStarted[0] && window != null && window.isApplicationWindow()) {
@@ -700,8 +699,8 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
            
             @Override
             public void onMapWindow(Window window) {
-                if (!firstApplicationWindowLogged && window != null && window.isApplicationWindow()) {
-                    firstApplicationWindowLogged = true;
+                if (window != null && window.isApplicationWindow()
+                        && firstApplicationWindowLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_application_window_mapped", window);
                 }
                 // Log the class name of the mapped window

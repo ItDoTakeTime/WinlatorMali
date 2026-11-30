@@ -77,7 +77,7 @@ jobs:
 
       - name: Run BC decoder native tests
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread \
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all -pthread \
             app/src/main/cpp/gladiorenderer/tests/test_bc_decoder.c \
             -o /tmp/test_bc_decoder
           /tmp/test_bc_decoder

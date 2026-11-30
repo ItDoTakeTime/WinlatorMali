@@ -842,3 +842,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `onGameStart()` now mirrors `updateGuestPid()`: if a different guest root PID is already tracked, it restores tracked thread priorities and the old guest's saved CPU affinity before replacing the PID. This prevents a new start callback from silently abandoning the previous session's tuning snapshot.
 - Source-only; Android build and overlapping-session runtime validation pending.
 
+### Guest affinity no longer substitutes the app cpuset when guest status is unreadable
+- Commit 10bfba014c2577566765801277d253f30ac20bb7 updates `CpuTopology.java`.
+- The topology detector and original-mask snapshot previously fell back to `/proc/self/status` when `/proc/<guest-pid>/status` could not be read. That could pin a guest process using the app's cpuset or restore a child to the wrong mask.
+- For a positive guest PID, the code now requires that process's own `Cpus_allowed_list`. If unavailable or empty, big-core detection returns no mask and affinity application is skipped. Original-mask capture likewise returns zero instead of guessing from the app or online CPU list.
+- The self/online fallback remains available only for the public topology query that explicitly has no target PID. Source-only; Android build and device-specific /proc visibility validation pending.
+

@@ -601,6 +601,10 @@ Java_com_winlator_cmod_widget_XServerView_nativeRequestRender(JNIEnv *env, jobje
 extern "C" JNIEXPORT void JNICALL
 Java_com_winlator_cmod_widget_XServerView_nativeCreateSurface(JNIEnv *env, jobject thiz, jobject surface) {
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
+    if (window == nullptr) {
+        printf("Unable to acquire ANativeWindow from Java Surface");
+        return;
+    }
     renderer.createSurface(window);
 }
 

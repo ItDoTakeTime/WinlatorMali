@@ -389,3 +389,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The CPU upload path reuses a persistent staging vector when row packing or BGRA-to-RGBA conversion is required. Its `resize()` could throw `std::bad_alloc` or `std::length_error` and terminate the native render thread/process.
 - Added exception handling around the resize. On allocation failure the drawable update is skipped and a diagnostic is logged instead of allowing an uncaught C++ exception to escape the render thread. The existing direct upload path is unchanged when staging is unnecessary.
 - Source commit recorded; no Android/NDK build or Mali device test has been run.
+
+
+### EGL context-loss teardown safety
+- Commits: `2ce7374d4bf983b137b157ae4568a01d1ef27204`, `7d8959e09456a0f53c101ce413f1c05ae5c0e82d`, `0fa1f8640b628ba300e19cc3f1c8add177e70424`, `14d45717ef5e9bd0ba1f1a9b913685f3862176dc`, `38d62e18a31399e844a751614ab4a189e7ab280a`, `3d0f77e849009b5d3141f8a8616012efc13a51fa`, `f94f37f3d0a29ecd4be67690ff7985f3165905b2`, `5f3c99823936fa2a8d4052d368631a4b2b3a7c4f`.
+- Files: renderer `shader.{hpp,cpp}`, `postfx.{hpp,cpp}`, `frame_gen.{hpp,cpp}`, and `egl.{hpp,cpp}`.
+- Root cause: the bad-context path unbound the EGL context before destroying PostFX, FrameGen and DrawableShader. Their destructors could still issue GL deletion calls with no current context; EGLImage and Vulkan resources still require their own explicit cleanup.
+- Added `Shader::abandon()` to clear GL object names and cached locations without issuing GL calls. PostFX and FrameGen teardown now accept a context-lost flag and skip GL deletion in that case, while still releasing EGLImage, AHardwareBuffer, Vulkan and CPU resources where valid. The EGL renderer passes the flag only from the bad-context recovery path; normal shutdown retains regular GL deletion.
+- Source was re-fetched and checked for the context-lost branches and signatures. No Android/NDK build or device test has been run; compile validation remains outstanding.

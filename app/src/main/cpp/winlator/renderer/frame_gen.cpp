@@ -103,7 +103,8 @@ bool FrameGen::initVulkan() {
         vkGetPhysicalDeviceFormatProperties(
             candidate, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &packedProperties);
         const VkFormatFeatureFlags packedRequired =
-            VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT;
+            VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT |
+            VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
         if ((packedProperties.optimalTilingFeatures & packedRequired) != packedRequired)
             continue;
 

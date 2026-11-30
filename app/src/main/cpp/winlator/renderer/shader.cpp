@@ -95,6 +95,14 @@ Shader::Shader(const char *vertexShader, const char *fragmentShader) {
     valid = true;
 }
 
+void Shader::abandon() {
+    programId = 0;
+    bufferId = 0;
+    valid = false;
+    uniformLocations.clear();
+    attributeLocations.clear();
+}
+
 Shader::~Shader() {
     if (programId != 0)
         glDeleteProgram(programId);

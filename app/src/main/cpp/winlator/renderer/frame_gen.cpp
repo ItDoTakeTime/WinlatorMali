@@ -211,11 +211,18 @@ bool FrameGen::initVulkan() {
             FG_LOG("sync-file semaphores unavailable; using CPU synchronization fallback");
         }
     }
-    // The GPU time of each generated frame (read back one generation later, when it is done anyway).
-    VkQueryPoolCreateInfo qpci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
-    qpci.queryType = VK_QUERY_TYPE_TIMESTAMP;
-    qpci.queryCount = 2;
-    if (vkCreateQueryPool(device, &qpci, nullptr, &timestamps) != VK_SUCCESS) timestamps = VK_NULL_HANDLE;
+    // Timestamp commands are valid only when the selected queue family exposes
+    // timestamp bits and the device supports timestamps on compute queues. Treat GPU
+    // timing as optional instrumentation; never make generation depend on it.
+    if (props.limits.timestampComputeAndGraphics && familyProps[family].timestampValidBits > 0) {
+        VkQueryPoolCreateInfo qpci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};
+        qpci.queryType = VK_QUERY_TYPE_TIMESTAMP;
+        qpci.queryCount = 2;
+        if (vkCreateQueryPool(device, &qpci, nullptr, &timestamps) != VK_SUCCESS)
+            timestamps = VK_NULL_HANDLE;
+    } else {
+        FG_LOG("compute queue timestamps unavailable; GPU timing disabled");
+    }
     timestampPeriod = props.limits.timestampPeriod;
 
     VkPhysicalDeviceSubgroupProperties subgroup{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SUBGROUP_PROPERTIES};

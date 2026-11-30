@@ -881,9 +881,8 @@ void EGLRenderer::init() {
 
     printf("Created GLES %d context", contextVersion);
 
-    eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context);
-
-    drawableShader = new DrawableShader();
+    // Do not assume EGL_KHR_surfaceless_context on the Android vendor driver.
+    // GL objects are initialized after a real window surface has been made current.
 }
 
 void EGLRenderer::createEGLSurface(ANativeWindow *window) {
@@ -906,6 +905,9 @@ void EGLRenderer::createEGLSurface(ANativeWindow *window) {
         surface = EGL_NO_SURFACE;
         return;
     }
+
+    if (drawableShader == nullptr)
+        drawableShader = new DrawableShader();
 
     glFrontFace(GL_CCW);
     glDisable(GL_CULL_FACE);

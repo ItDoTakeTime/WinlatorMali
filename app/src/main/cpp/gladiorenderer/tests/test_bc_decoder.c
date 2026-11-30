@@ -151,8 +151,11 @@ static void testParallelBc4MatchesSerial(void) {
     BCDecoder_decode(compressed, serial, width, height, 4, true, NULL);
     ThreadPool* pool = ThreadPool_init(4);
     assert(pool);
-    BCDecoder_decode(compressed, parallel, width, height, 4, true, pool);
-    assert(memcmp(serial, parallel, (size_t)width * height * 4) == 0);
+    for (int iteration = 0; iteration < 64; iteration++) {
+        memset(parallel, 0xA5, (size_t)width * height * 4);
+        BCDecoder_decode(compressed, parallel, width, height, 4, true, pool);
+        assert(memcmp(serial, parallel, (size_t)width * height * 4) == 0);
+    }
     ThreadPool_destroy(pool);
     free(compressed);
     free(serial);
@@ -184,8 +187,11 @@ static void testParallelBc5MatchesSerial(void) {
     BCDecoder_decode(compressed, serial, width, height, 5, true, NULL);
     ThreadPool* pool = ThreadPool_init(4);
     assert(pool);
-    BCDecoder_decode(compressed, parallel, width, height, 5, true, pool);
-    assert(memcmp(serial, parallel, outputSize) == 0);
+    for (int iteration = 0; iteration < 64; iteration++) {
+        memset(parallel, 0xA5, outputSize);
+        BCDecoder_decode(compressed, parallel, width, height, 5, true, pool);
+        assert(memcmp(serial, parallel, outputSize) == 0);
+    }
 
     ThreadPool_destroy(pool);
     free(compressed);

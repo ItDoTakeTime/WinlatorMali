@@ -225,3 +225,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Performance note: the fallback adds a CPU channel-conversion pass for CPU-backed dirty drawables. The extension-supported path retains the prior direct BGRA upload. Device profiling is required to determine which path the target blob uses and the fallback cost.
 - Source audit caveat: the existing upload API does not pass an explicit row stride, so this patch preserves the pre-existing tightly packed CPU-data assumption rather than changing stride semantics.
 - No NDK build or Mali-device test was run. Verify both extension-present and extension-absent paths, channel order, resize, and dirty-buffer updates on-device.
+
+
+### EGL context-loss reinitialization correction
+- Commit `dcaf7a39a28e903573ddff967c349a59ab339f88` adjusts `EGLRenderer::init()` in `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- Follow-up review of the newly added context-loss recovery exposed an interaction with the earlier duplicate-init guard: it returned whenever the EGL display already existed, even if the context had been destroyed after `EGL_CONTEXT_LOST`. That prevented the renderer from recreating a context on the still-initialized display.
+- Initialization now returns early only when a context already exists. It obtains and initializes the display only when no display is active, then binds the GLES API and selects/creates a fresh context on either a new or existing initialized display.
+- This completes the intended source-level recovery sequence: unbind -> destroy old context and surface -> create a replacement context on the retained display -> create/make-current a new window surface -> resume drawing.
+- The display is still terminated/reset on API-bind or context-creation failure, allowing a later request to start initialization from a clean display state.
+- No build, EGL context-loss injection, Android runtime, or Mali-device validation was performed.

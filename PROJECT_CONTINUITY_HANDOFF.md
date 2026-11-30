@@ -270,3 +270,15 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Cleanup now deletes each nonzero framebuffer and texture independently. The previous implementation gated deletion of both texture names on `framebuffers[0] != 0`, which could leak texture objects after partial GL allocation failure.
 - The implementation remains GLES3-only by design: the renderer activates PostFX only for GLES 3 contexts, where `GL_RGBA8` is core. No optional Mali extension is assumed.
 - No build, allocation-failure injection, or Mali-device test was performed.
+
+
+### GLES shader failure-path hardening
+- Commit `1d3b8b71e14b1519b439a28f55067ece99a9b643` updates `app/src/main/cpp/winlator/renderer/shader.cpp`:
+  - Checks program and shader object creation before attaching/linking.
+  - Does not link after a stage compilation failure; deletes partial objects and resets the program handle.
+  - Requires an active `position` attribute before creating the vertex buffer.
+  - Checks vertex-buffer creation and initialization errors, deleting the program/buffer on failure.
+  - Destructor only deletes nonzero GL handles; `use()` and `disable()` become no-ops for an invalid shader.
+- Commit `8176d6d2a09fb3e9737311e1c580288e6ab6de55` makes uniform/attribute lookups return `-1` for invalid programs and uses a non-inserting attribute lookup.
+- Mali rationale: vendor shader compiler failures or resource pressure should not cascade into invalid GL object calls, negative attribute enables, or repeated invalid program use. No extension is assumed.
+- This is defensive behavior only; it does not fix a shader that fails to compile. A failed drawable shader still means the renderer cannot composite windows, and a runtime diagnostic plus a clear fallback is still needed. No build or target-device test was run.

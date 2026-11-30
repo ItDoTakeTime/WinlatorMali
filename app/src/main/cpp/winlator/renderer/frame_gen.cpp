@@ -469,6 +469,8 @@ bool FrameGen::generate(float phase) {
     // no wait in practice), and its GPU time is read.
     if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
         broken = true;
+
+        deviceBroken = true;
         deviceBroken = true;
         return false;
     }
@@ -504,6 +506,8 @@ bool FrameGen::generate(float phase) {
     if (!record(phase, wait)) {
         FG_LOG("generation failed");
         broken = true;
+
+        deviceBroken = true;
         deviceBroken = true;
         return false;
     }
@@ -523,6 +527,8 @@ bool FrameGen::generate(float phase) {
                     FG_LOG("EGL wait-sync failed; waiting on Vulkan fence");
                     if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
                         broken = true;
+
+                        deviceBroken = true;
                         return false;
                     }
                 }
@@ -530,18 +536,24 @@ bool FrameGen::generate(float phase) {
                 close(fd);
                 if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
                     broken = true;
+
+                    deviceBroken = true;
                     return false;
                 }
             }
         } else {
             if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
                 broken = true;
+
+                deviceBroken = true;
                 return false;
             }
         }
     } else {
         if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
             broken = true;
+
+            deviceBroken = true;
             return false;
         }
     }

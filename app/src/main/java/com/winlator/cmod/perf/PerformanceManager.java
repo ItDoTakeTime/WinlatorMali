@@ -160,6 +160,10 @@ public class PerformanceManager {
 
     public static void updateGuestPid(Activity activity, int pid) {
         if (pid <= 0) return;
+        if (currentGuestPid > 0 && currentGuestPid != pid) {
+            PerfPriority.restore();
+            CpuTopology.restoreGuestAffinity(currentGuestPid);
+        }
         currentGuestPid = pid;
         if (activity != null && isSessionActive) {
             SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);

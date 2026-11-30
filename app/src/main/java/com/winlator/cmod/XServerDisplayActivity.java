@@ -223,7 +223,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private long launchActivityStartNs;
     private boolean firstApplicationWindowLogged;
     private boolean firstApplicationContentLogged;
-    private boolean firstDirectWindowContentLogged;
+    private boolean firstDri3PresentLogged;
 
     // Playtime stats tracking
     private long startTime;
@@ -644,12 +644,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServer.windowManager.addOnWindowModificationListener(new WindowManager.OnWindowModificationListener() {
             @Override
             public void onUpdateWindowContentDirect(Window window, Drawable drawable) {
-                // A game drawing through the GPU (its window may be a child, not an application window).
-                if (!firstDirectWindowContentLogged && window != null
+                // DRI3 PresentPixmap signals a submitted hardware-buffer frame; it does not verify visible pixels.
+                if (!firstDri3PresentLogged && window != null
                         && window.id != xServer.windowManager.rootWindow.id
                         && window.getWidth() > 10 && window.getHeight() > 10) {
-                    firstDirectWindowContentLogged = true;
-                    logStartupPerformanceEvent("first_direct_window_content", window);
+                    firstDri3PresentLogged = true;
+                    logStartupPerformanceEvent("first_dri3_present", window);
                 }
                 if (!winStarted[0] && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
                     Log.d("XServerDisplayActivity", "startup content (direct): " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight() + " app=" + window.isApplicationWindow());

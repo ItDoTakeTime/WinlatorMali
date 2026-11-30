@@ -212,3 +212,16 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Inspect BGRA texture allocation/upload compatibility. Current renderer allocation and subimage upload paths use `GL_BGRA_EXT`; actual extension exposure on the target Mali blob has not been measured. Any fallback must preserve X11 channel ordering and avoid GLES3-only texture swizzles on a GLES2 context.
 - Review failed `eglCreateWindowSurface` / `eglMakeCurrent` recovery under actual Android Surface recreation. The existing path cleans the failed EGL surface and relies on a later explicit render/update to retry; this avoids busy looping but can leave rendering idle if no later update arrives.
 - Detached-thread shutdown remains one-shot and is not joinable; verify Java `XServerView` initialization/teardown lifecycle before changing it to a joinable thread.
+
+
+### Mali-safe BGRA texture upload fallback
+- Commit `e1643678800c6c35ad3dec88e33875a13b788741` adds renderer state to track whether the active GLES context exposes `GL_EXT_texture_format_BGRA8888`.
+- Commit `c1d9b10f4a5df42b1b18ee4e0a60fa96aad68c0d` updates `app/src/main/cpp/winlator/renderer/egl.cpp`:
+  - Queries the extension only after a real EGL window surface is current. GLES 3 contexts use `glGetStringi(GL_EXTENSIONS, ...)`; GLES 2 contexts use token-boundary matching against `glGetString(GL_EXTENSIONS)`.
+  - Uses the existing BGRA texture allocation/upload path only when the exact texture-format extension is exposed.
+  - Otherwise allocates CPU-backed drawable textures as RGBA and converts incoming BGRA X11 pixel bytes to RGBA before upload. AHardwareBuffer/EGLImage imports remain on the direct path and do not incur this CPU conversion.
+  - Applies the selected format consistently to initial allocation and resize reallocation.
+- No claim is made that the Dimensity 8400 Mali blob exposes this extension; it is checked at runtime. This fallback is intended for GLES 2 and GLES 3 contexts without relying on GLES 3 texture-swizzle state.
+- Performance note: the fallback adds a CPU channel-conversion pass for CPU-backed dirty drawables. The extension-supported path retains the prior direct BGRA upload. Device profiling is required to determine which path the target blob uses and the fallback cost.
+- Source audit caveat: the existing upload API does not pass an explicit row stride, so this patch preserves the pre-existing tightly packed CPU-data assumption rather than changing stride semantics.
+- No NDK build or Mali-device test was run. Verify both extension-present and extension-absent paths, channel order, resize, and dirty-buffer updates on-device.

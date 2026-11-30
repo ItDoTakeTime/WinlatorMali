@@ -139,28 +139,36 @@ public class CpuTopology {
         return new ArrayList<>();
     }
 
-    private static List<Integer> parseCpuList(String value) {
+    static List<Integer> parseCpuList(String value) {
         List<Integer> cpus = new ArrayList<>();
         HashSet<Integer> seen = new HashSet<>();
         if (value == null || value.trim().isEmpty()) return cpus;
 
-        for (String part : value.split(",")) {
+        for (String part : value.split(",", -1)) {
             String token = part.trim();
-            if (token.isEmpty()) continue;
+            if (token.isEmpty()) return new ArrayList<>();
+
             try {
                 int separator = token.indexOf('-');
                 if (separator < 0) {
                     int cpu = Integer.parseInt(token);
-                    if (cpu >= 0 && seen.add(cpu)) cpus.add(cpu);
+                    if (cpu < 0) return new ArrayList<>();
+                    if (seen.add(cpu)) cpus.add(cpu);
                 } else {
+                    if (separator != token.lastIndexOf('-')) return new ArrayList<>();
                     int first = Integer.parseInt(token.substring(0, separator).trim());
                     int last = Integer.parseInt(token.substring(separator + 1).trim());
-                    if (first < 0 || last < first || last - first > 4096) continue;
+                    if (first < 0 || last < first || (long) last - first > 4096L) {
+                        return new ArrayList<>();
+                    }
                     for (int cpu = first; cpu <= last; cpu++) {
                         if (seen.add(cpu)) cpus.add(cpu);
                     }
                 }
-            } catch (NumberFormatException ignored) {}
+            } catch (NumberFormatException ignored) {
+                // A partial CPU mask is unsafe: reject the entire kernel-provided list.
+                return new ArrayList<>();
+            }
         }
 
         java.util.Collections.sort(cpus);

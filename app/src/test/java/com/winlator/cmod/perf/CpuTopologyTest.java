@@ -36,6 +36,12 @@ public class CpuTopologyTest {
     }
 
     @Test
+    public void parsesRangesAtIntegerLimitWithoutOverflow() {
+        assertEquals(Arrays.asList(Integer.MAX_VALUE - 1, Integer.MAX_VALUE),
+                CpuTopology.parseCpuList("2147483646-2147483647"));
+    }
+
+    @Test
     public void handlesNullAndEmptyLists() {
         assertEquals(Collections.emptyList(), CpuTopology.parseCpuList(null));
         assertEquals(Collections.emptyList(), CpuTopology.parseCpuList(""));

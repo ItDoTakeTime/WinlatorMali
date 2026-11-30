@@ -21,52 +21,103 @@ static bool compileStage(GLuint shaderId, const char *source) {
 
 Shader::Shader(const char *vertexShader, const char *fragmentShader) {
     programId = glCreateProgram();
+    if (programId == 0) {
+        LOGE("Failed to create GL program");
+        return;
+    }
 
     GLuint vertexShaderId = glCreateShader(GL_VERTEX_SHADER);
     GLuint fragmentShaderId = glCreateShader(GL_FRAGMENT_SHADER);
-    bool compiled = compileStage(vertexShaderId, vertexShader) && compileStage(fragmentShaderId, fragmentShader);
+    if (vertexShaderId == 0 || fragmentShaderId == 0) {
+        LOGE("Failed to allocate GL shader objects");
+        if (vertexShaderId != 0) glDeleteShader(vertexShaderId);
+        if (fragmentShaderId != 0) glDeleteShader(fragmentShaderId);
+        glDeleteProgram(programId);
+        programId = 0;
+        return;
+    }
 
-    glAttachShader(programId, vertexShaderId);
-    glAttachShader(programId, fragmentShaderId);
-    glLinkProgram(programId);
+    bool compiled = compileStage(vertexShaderId, vertexShader) && compileStage(fragmentShaderId, fragmentShader);
+    if (compiled) {
+        glAttachShader(programId, vertexShaderId);
+        glAttachShader(programId, fragmentShaderId);
+        glLinkProgram(programId);
+    }
 
     GLint linked = GL_FALSE;
-    glGetProgramiv(programId, GL_LINK_STATUS, &linked);
+    if (compiled)
+        glGetProgramiv(programId, GL_LINK_STATUS, &linked);
     if (compiled && linked != GL_TRUE) {
         char log[1024] = {0};
         glGetProgramInfoLog(programId, sizeof(log) - 1, nullptr, log);
         LOGE("Program link failed: %s", log);
     }
-    valid = compiled && linked == GL_TRUE;
 
     glDeleteShader(vertexShaderId);
     glDeleteShader(fragmentShaderId);
 
+    if (!compiled || linked != GL_TRUE) {
+        glDeleteProgram(programId);
+        programId = 0;
+        return;
+    }
+
+    GLint position = glGetAttribLocation(programId, "position");
+    if (position < 0) {
+        LOGE("Linked shader has no active position attribute");
+        glDeleteProgram(programId);
+        programId = 0;
+        return;
+    }
+    attributeLocations["position"] = position;
+
     glGenBuffers(1, &bufferId);
+    if (bufferId == 0) {
+        LOGE("Failed to allocate shader vertex buffer");
+        glDeleteProgram(programId);
+        programId = 0;
+        return;
+    }
+
     glBindBuffer(GL_ARRAY_BUFFER, bufferId);
     glBufferData(GL_ARRAY_BUFFER, sizeof(quads), quads, GL_STATIC_DRAW);
+    GLenum error = glGetError();
     glBindBuffer(GL_ARRAY_BUFFER, 0);
+    if (error != GL_NO_ERROR) {
+        LOGE("Failed to initialize shader vertex buffer (GL error 0x%x)", error);
+        glDeleteBuffers(1, &bufferId);
+        bufferId = 0;
+        glDeleteProgram(programId);
+        programId = 0;
+        return;
+    }
 
-    attributeLocations["position"] = glGetAttribLocation(programId, "position");
+    valid = true;
 }
 
 Shader::~Shader() {
-    glDeleteProgram(programId);
-    glDeleteBuffers(1, &bufferId);
+    if (programId != 0)
+        glDeleteProgram(programId);
+    if (bufferId != 0)
+        glDeleteBuffers(1, &bufferId);
 }
 
 void Shader::use() {
-    glUseProgram(programId);
+    if (!valid)
+        return;
 
+    glUseProgram(programId);
     glBindBuffer(GL_ARRAY_BUFFER, bufferId);
 
-    int position = attributeLocations["position"];
-
+    GLint position = attributeLocations["position"];
     glEnableVertexAttribArray(position);
     glVertexAttribPointer(position, 2, GL_FLOAT, false, 0, 0);
 }
 
 void Shader::disable() {
+    if (!valid)
+        return;
+
     glDisableVertexAttribArray(attributeLocations["position"]);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }

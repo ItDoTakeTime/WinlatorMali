@@ -2661,7 +2661,7 @@ void gd_handle_glTexImage2D(GLContext* context) {
         uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer);
         if (uploadSucceeded) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
-            glTexImage2D(target, level, internalformat, width, height, border, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
+            glTexImage2D(target, level, internalformat, width, height, border, format, type, (uint8_t*)(uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_IMAGE2D, NULL, 0);
     }
@@ -2711,7 +2711,7 @@ void gd_handle_glTexImage3D(GLContext* context) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
         if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer)) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
-        glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, pixelUnpackBuffer->mappedData + pointer);
+            glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_IMAGE3D, NULL, 0);
     }
@@ -2770,7 +2770,7 @@ void gd_handle_glTexSubImage2D(GLContext* context) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
         if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer)) {
             convertTexImageFormat(target, NULL, &format, &type, NULL, 0);
-        glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, pixelUnpackBuffer->mappedData + pointer);
+            glTexSubImageImage2D(target, level, xoffset, yoffset, width, height, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_SUB_IMAGE2D, NULL, 0);
     }
@@ -2802,7 +2802,7 @@ void gd_handle_glTexSubImage3D(GLContext* context) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
         if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer)) {
             convertTexImageFormat(target, NULL, &format, &type, NULL, 0);
-        glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, pixelUnpackBuffer->mappedData + pointer);
+        glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_SUB_IMAGE3D, NULL, 0);
     }

@@ -640,3 +640,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The mandatory sampled/transfer image path now checks max extent, mip levels, array layers and sample-count support before allocation. The optional output storage-image path performs the same shape checks and simply keeps the existing sampled/transfer fallback if storage usage is not compatible at the requested size.
 - This makes size/format incompatibility fail at capability negotiation rather than later image creation, and preserves the non-storage fallback on restrictive OEM drivers. Partial resources are still released by the existing resize-failure cleanup path.
 - Source-only change. No Android NDK build, Vulkan validation-layer run, AHardwareBuffer import test, or Dimensity 8400 device test has been performed.
+
+
+### FrameGen enumerates all Vulkan physical devices before selecting a compatible candidate
+- Commit 61e72eebd561e7b1ee2d0ec4b6d59851f837fd76 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- Replaced the prior one-handle enumeration (`count = 1`) which silently accepted the first physical device and did not inspect the remaining devices.
+- The selector now enumerates the full device list and filters for Vulkan 1.3+, `VK_ANDROID_external_memory_android_hardware_buffer`, `VK_EXT_queue_family_foreign`, and a non-empty compute-capable queue family.
+- Among compatible candidates it prefers a dedicated compute-only family, then the higher Vulkan API version; enumeration order breaks ties deterministically. The selected device's queue-family and extension properties are retained for the existing initialization and feature-negotiation path.
+- If no candidate satisfies the hard requirements, FrameGen fails closed and leaves the renderer's normal non-FrameGen path available. No GPU-name assumptions or vendor-specific extensions were introduced.
+- Source-only change. No NDK build, Vulkan validation layers, multi-device test, or Dimensity 8400 device test has been performed.

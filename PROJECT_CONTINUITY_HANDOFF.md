@@ -554,3 +554,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `updateTextureDrawable()` now returns a success flag, validates inputs/staging, isolates preceding GL errors before its upload, checks the `glTexSubImage2D` error, and reports failure. The caller retains `isDirty` and skips drawing the drawable when upload fails, allowing retry on the next render.
 - Staging conversion and stride handling remain unchanged. The check is limited to the upload call's resulting GL error; no claim of runtime correctness or performance improvement.
 - Re-fetched source to verify the signature and caller contract. No Android build, device test, GL tracing or benchmark performed.
+
+### EGL generated-frame presentation failure propagation
+- Commit 789d396119445c62fcbf87c35538e448f04231e6 updates `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- The frame-generation loop previously ignored the return value of `eglSwapBuffers()` for generated frames. A failed swap could therefore be followed by more generated-frame scheduling/presentation, while the outer render loop never received that failure to classify `EGL_BAD_SURFACE`, `EGL_BAD_NATIVE_WINDOW`, or `EGL_CONTEXT_LOST` and enter its existing recovery path.
+- Generated-frame swaps now return `EGL_FALSE` immediately on failure, matching the final real-frame swap contract and allowing `renderingThreadLoop()` to process the EGL error.
+- Source-level fix only. No Android build, EGL fault injection, Mali-device test, or performance measurement was performed.

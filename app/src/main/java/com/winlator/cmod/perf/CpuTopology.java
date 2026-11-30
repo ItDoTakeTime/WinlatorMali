@@ -196,7 +196,9 @@ public class CpuTopology {
         long rootStartTime = ProcIdentity.readStartTime(guestRootPid);
         if (rootStartTime <= 0) return 0;
         ConcurrentHashMap<Integer, Long> sessionStartTimes = originalAffinityStartTimes.get(guestRootPid);
-        if (sessionStartTimes != null && !Long.valueOf(rootStartTime).equals(sessionStartTimes.get(guestRootPid))) {
+        if (sessionStartTimes == null ||
+                !Long.valueOf(rootStartTime).equals(sessionStartTimes.get(guestRootPid))) {
+            // Without a matching root identity, a saved mask may belong to a recycled PID.
             originalAffinityMasks.remove(guestRootPid);
             originalAffinityStartTimes.remove(guestRootPid);
         }

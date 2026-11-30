@@ -29,7 +29,7 @@ typedef struct BCTask {
 
 static inline uint32_t BCDecoder_getColorIdx(const BCColor* color, int i) {
     int offset = i << 1;
-    return (color->idx & (0x3 << offset)) >> offset;
+    return (color->idx & (0x3u << offset)) >> offset;
 }
 
 static inline uint8_t BCDecoder_getChannelIdx(uint64_t data, int i) {

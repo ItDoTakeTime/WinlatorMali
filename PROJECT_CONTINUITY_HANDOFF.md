@@ -831,3 +831,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Box64 and FEX preset field sanitizers now strip actual CR/LF characters, not only literal backslash-letter sequences.
 - Source-only; Android build and preset import/export runtime tests pending.
 
+### Box64/FEX preset hardening APK build verification
+- Source commit: `bc738158a9f6d4c88485eb9f45c3ee72a89488fd`.
+- GitHub Actions run `46472402316` completed successfully; both `Build APK(s)` and `Upload Built APK Artifacts` succeeded.
+- Artifact ID: `15403218192` (`winlator-mali--`, 407,392,770 bytes).
+- The built-source blob SHAs for `EnvVars.java`, `Box64PresetManager.java`, and `FEXCorePresetManager.java` exactly match the current branch. This confirms Android compilation/packaging of the malformed-token guard, bounded custom-preset parser, import/export validation, and delimiter/newline sanitation. Import/export behavior still needs runtime round-trip testing; no device test or performance benchmark is claimed.
+

@@ -485,6 +485,11 @@ void EGLRenderer::prepareSurfaceView(bool scissor) {
 }
 
 EGLBoolean EGLRenderer::drawFrame() {
+    // Shader compilation can fail on a vendor compiler or under resource pressure.
+    // Never issue uniform updates/draw calls without a valid compositor program.
+    if (drawableShader == nullptr || !drawableShader->isValid())
+        return EGL_TRUE;
+
     if (toggleFullscreen) {
         fullscreen = !fullscreen;
         toggleFullscreen = false;
@@ -1043,6 +1048,9 @@ void EGLRenderer::createEGLSurface(ANativeWindow *window) {
 }
 
 void EGLRenderer::renderDrawable(GLTexture *texture, int length, float xform[], bool isFromWindow, bool swapColors) {
+    if (drawableShader == nullptr || !drawableShader->isValid() || texture == nullptr || texture->id == 0)
+        return;
+
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->id);
     glUniform1i(drawableShader->getUniformLoc("texture"), 0);

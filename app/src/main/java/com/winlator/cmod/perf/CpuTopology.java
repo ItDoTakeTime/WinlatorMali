@@ -2,7 +2,6 @@ package com.winlator.cmod.perf;
 
 import android.util.Log;
 
-import com.winlator.cmod.core.CPUStatus;
 import com.winlator.cmod.core.ProcessHelper;
 
 import java.io.BufferedReader;

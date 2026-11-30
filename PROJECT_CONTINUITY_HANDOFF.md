@@ -879,3 +879,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Source-only change at this point. APK build, Android procfs visibility, taskset behavior, and runtime PID/TID-reuse tests remain pending; no Dimensity device test or performance measurement is claimed.
 - Follow-up commit `fa4c6b3a76a92ac838f70265080ae50315e67d2d` keeps a priority snapshot when `Process.setThreadPriority()` fails for a still-matching TID. A later pause/resume or stop can retry restoration; exited or identity-mismatched TIDs are discarded. This avoids clearing the only original-nice record after a transient restoration failure.
 - Follow-up commit `9e843495c6ef2cc869b4d63d8ac976edee3e941b` captures the guest root start time before collecting guest TIDs and rechecks it while applying boosts. If the root identity cannot be read or changes during the pass, guest-thread boosting is skipped/stopped rather than continuing against a recycled root PID.
+### Game resume restores tuning before switching to a replacement guest PID
+- Commit `4d2e26ca502df66ef1e6e3809c5c3b9985f47554` updates `app/src/main/java/com/winlator/cmod/perf/PerformanceManager.java`.
+- `onGameResume()` previously overwrote `currentGuestPid` whenever the resumed root PID was positive. If the guest process had restarted while paused, the old process could retain its saved big-core affinity and thread-priority boost.
+- Resume now mirrors the PID-switch cleanup in `onGameStart()` and `updateGuestPid()`: restore tracked priorities and the previous guest's affinity before assigning a different positive PID. A non-positive PID does not replace the currently tracked PID.
+- Source change; APK build and process-restart-during-pause runtime validation pending.

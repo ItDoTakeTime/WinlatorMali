@@ -66,6 +66,7 @@ class EGLRenderer {
         int contextVersion = 0;
         DrawableShader *drawableShader = nullptr;
         ANativeWindow *window = nullptr;
+        ANativeWindow *surfaceWindow = nullptr;
         std::vector<std::unique_ptr<struct RenderableWindow>> renderableWindows;
         std::thread renderingThread;
         ViewTransformation viewTransformation;

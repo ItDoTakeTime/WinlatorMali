@@ -70,8 +70,8 @@ jobs:
 
       - name: Run PBO range native tests
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -pedantic \\
-            app/src/main/cpp/gladiorenderer/tests/test_pbo_range.c \\
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            app/src/main/cpp/gladiorenderer/tests/test_pbo_range.c \
             -o /tmp/test_pbo_range
           /tmp/test_pbo_range
 

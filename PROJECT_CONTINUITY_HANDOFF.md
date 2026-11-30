@@ -547,3 +547,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Potential robustness gap identified: `updateTextureDrawable()` returns `void` and the caller clears `isDirty` immediately afterward, even if upload staging fails or a GL upload error occurs. This can leave stale texture content without retry. A follow-up patch should change the upload contract to return success and only clear dirty state after confirmed upload; however, GL error handling needs careful isolation from unrelated renderer errors and must preserve the direct AHardwareBuffer path.
 - Reviewed frame-generation cursor-only reuse, scene dirty flag handling, presentation scheduling, and scene texture reuse. No verified correctness/performance issue warranting a change in this pass.
 - Source review only; no build, GL tracing, device test, or benchmark performed.
+
+
+### EGL drawable upload failure retry
+- Commit `c0fba92795ebe96db4659d4fd6a06f87792845f8` changes `renderer/egl.cpp`; `ad66a61049b33f38f5e98c451e5839a903296fec` updates `egl.hpp`.
+- `updateTextureDrawable()` now returns a success flag, validates inputs/staging, isolates preceding GL errors before its upload, checks the `glTexSubImage2D` error, and reports failure. The caller retains `isDirty` and skips drawing the drawable when upload fails, allowing retry on the next render.
+- Staging conversion and stride handling remain unchanged. The check is limited to the upload call's resulting GL error; no claim of runtime correctness or performance improvement.
+- Re-fetched source to verify the signature and caller contract. No Android build, device test, GL tracing or benchmark performed.

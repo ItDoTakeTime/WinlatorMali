@@ -611,3 +611,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Initialization now chains `VkQueueFamilyGlobalPriorityPropertiesKHR` into `VkQueueFamilyProperties2` for each family and enables the extension/request only when the selected compute family explicitly lists HIGH. Otherwise FrameGen uses the normal queue priority, preserving the optional scheduling fallback on OEM drivers.
 - The existing `VK_ERROR_NOT_PERMITTED_KHR` retry remains as a runtime policy/permission fallback even when HIGH was advertised.
 - Source-level change only. No NDK compile, Vulkan validation-layer run, Android device test, or GPU scheduling benchmark has been performed. The first-enumerated physical-device selection remains a documented portability limitation; do not assume it causes a failure on the Dimensity 8400 without device evidence.
+
+
+### FrameGen timestamp-query queue capability guard
+- Commit 110470e023acd2efa2ae391401776bf85ac22054 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The previous code created a timestamp query pool and recorded `vkCmdWriteTimestamp` whenever query-pool creation succeeded, without checking whether the selected compute queue family supports timestamps. Query-pool creation alone does not make timestamp commands valid for a queue with `timestampValidBits == 0`, or when the device does not support timestamps on compute queues.
+- Timestamp instrumentation is now enabled only when both `VkPhysicalDeviceLimits::timestampComputeAndGraphics` and the selected family's `timestampValidBits > 0` are true. Otherwise query creation and timestamp commands are skipped while FrameGen interpolation continues normally; GPU timing remains optional.
+- Source-only correction. No NDK compile, validation-layer run, Android device test, or timing benchmark has been performed.

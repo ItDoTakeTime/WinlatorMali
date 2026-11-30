@@ -368,3 +368,7 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
   - The drawable render path now handles a null allocation rather than dereferencing it immediately.
 - This matters on Mali because allocation failure can occur under memory pressure even when dimensions are legal; the renderer now skips that drawable cleanly rather than proceeding with texture name zero or invalid storage.
 - The allocation path does not assume any optional Mali extension. No build or device test has been performed.
+
+
+### CI validation trigger
+- A dedicated handoff-only commit was pushed after enabling the branch-push trigger to cause GitHub Actions to run the standard/debug APK build on the current baseline. This changes no application source; it is solely a CI trigger.

@@ -26,7 +26,6 @@ void* decompressTexImage2D(uint32_t format, int width, int height, int imageSize
     int bcN = 0;
     bool isNoAlphaU = format == GL_COMPRESSED_RGB_S3TC_DXT1_EXT;
 
-    if (error) *error = GL_NO_ERROR;
     switch (format) {
         case GL_COMPRESSED_RGB_S3TC_DXT1_EXT:
         case GL_COMPRESSED_RGBA_S3TC_DXT1_EXT:
@@ -39,21 +38,21 @@ void* decompressTexImage2D(uint32_t format, int width, int height, int imageSize
             bcN = 3;
             break;
         default:
-            if (error) *error = GL_INVALID_ENUM;
+            if (error && *error == GL_NO_ERROR) *error = GL_INVALID_ENUM;
             return NULL;
     }
 
     if (!imageData || width <= 0 || height <= 0 ||
         width > INT_MAX / 16 || height > INT_MAX / (width * 4) ||
         imageSize != getCompressedImageSize(format, width, height, 0)) {
-        if (error) *error = GL_INVALID_VALUE;
+        if (error && *error == GL_NO_ERROR) *error = GL_INVALID_VALUE;
         return NULL;
     }
 
     size_t outputSize = (size_t)width * (size_t)height * 4u;
     void* decompressedData = malloc(outputSize);
     if (!decompressedData) {
-        if (error) *error = GL_OUT_OF_MEMORY;
+        if (error && *error == GL_NO_ERROR) *error = GL_OUT_OF_MEMORY;
         return NULL;
     }
 

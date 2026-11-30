@@ -467,7 +467,8 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
     GLint imageSize = ArrayBuffer_getInt(&context->inputBuffer);
 
     void* decompressedData = NULL;
-    bool uploadValid = true;
+    bool uploadValid = imageSize > 0;
+    if (imageSize <= 0 && context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
     if (imageSize > 0) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
@@ -491,6 +492,7 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
         }
     }
 
+    if (!decompressedData) uploadValid = false;
     target = parseTexTarget(target);
     if (uploadValid && decompressedData) glTexImage2D(target, level, GL_BGRA, width, height, border, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
@@ -515,7 +517,8 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
     GLint imageSize = ArrayBuffer_getInt(&context->inputBuffer);
 
     void* decompressedData = NULL;
-    bool uploadValid = true;
+    bool uploadValid = imageSize > 0;
+    if (imageSize <= 0 && context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
     if (imageSize > 0) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
@@ -539,6 +542,7 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
         }
     }
 
+    if (!decompressedData) uploadValid = false;
     if (uploadValid && decompressedData) glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 }

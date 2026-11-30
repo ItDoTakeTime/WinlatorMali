@@ -924,3 +924,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Thread-priority serialization commit `891d73d417251a89b1ab17184236ee6d73fa47cb`: run `46479813840` completed successfully; APK build and artifact upload both passed. Artifact `15405174902` (407,396,510 bytes).
 - Combined affinity/priority snapshot hardening and handoff commit `9841be45d96f784b647eac558b2357bbc3da8699`: run `46479839662` completed successfully; APK build and artifact upload both passed. Artifact `15407017904` (407,396,510 bytes).
 - These runs verify Android compilation/packaging of the synchronized affinity and priority code and the missing-identity-map cleanup guard present at the corresponding heads. They do not validate concurrent lifecycle behavior, device taskset permissions, or runtime PID-reuse races.
+
+### Missing affinity identity-map cleanup APK build verification
+- Source commit `8cce5fe828adfecec649509062b6f67df83c9869` completed GitHub Actions run `46479913437` successfully.
+- Both `Build APK(s)` and `Upload Built APK Artifacts` succeeded; artifact `15406498420` (407,396,673 bytes).
+- The built head includes the null-safe cleanup path for an absent per-process start-time map. This confirms compilation and packaging, not a reproduced inconsistent-map runtime test.

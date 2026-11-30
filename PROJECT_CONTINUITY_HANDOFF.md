@@ -657,3 +657,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Runtime input-format filtering and exact AHardwareBuffer importability checks remain in the existing per-image setup; this early filter covers only ZeroFG's fixed device-level floor.
 - Source-level change only. No NDK build, Vulkan validation-layer run, multi-device test, or Dimensity 8400 device test has been performed.
 
+### FrameGen sync-FD capability check validates compatible handle type
+- Commit e017cefc128c8733bbfd6c70630004e9afc5361f updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The optional Vulkan sync-FD fast path already required importable and exportable semaphore feature bits, but did not explicitly verify that `VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT` appeared in the query's `compatibleHandleTypes`.
+- The path now requires all three facts before enabling the extension and creating exportable semaphores. Otherwise the existing EGL/CPU synchronization fallback remains active.
+- This is a defensive capability-contract check; it does not alter the mandatory AHardwareBuffer path. Source-only change; no NDK build, Vulkan validation, or Mali-device sync-FD test has been performed.
+

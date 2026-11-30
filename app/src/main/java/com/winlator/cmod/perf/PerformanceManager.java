@@ -102,6 +102,7 @@ public class PerformanceManager {
         if (activity == null) return;
         GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
+        PerfPriority.restore();
         if (samsungDriver != null && samsungDriver.isSupported()) {
             samsungDriver.stopBoost();
         }

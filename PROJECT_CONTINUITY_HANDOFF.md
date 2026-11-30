@@ -243,3 +243,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - A separate lifecycle mutex serializes concurrent `start()`/`stop()` calls and preserves consistent lock ordering with the render condition-variable mutex. Startup remains one-shot; restart is not enabled.
 - The destructor also ensures a still-joinable renderer thread is stopped/joined during native object teardown.
 - No build or device test was performed. Verify the Java lifecycle ordering around `surfaceDestroyed()` and `onDestroy()`, and ensure `nativeStop()` is not invoked from the renderer thread itself. The implementation avoids self-join, but callers should continue treating stop as a Java-side teardown operation.
+
+
+### Stop-time waiter release
+- Commit `8a012cd92592daefe744b8afec275b44998a9a25` updates `EGLRenderer::stop()` to reset the pending renderer state to `State::NONE` while holding the render mutex before notifying.
+- This wakes JNI callers blocked in synchronous `createSurface()`, `destroySurface()`, `changeSurface()`, `pause()`, or `resume()` state waits if teardown races one of those transitions. Without resetting the state, the render thread could exit on `stopped` before processing the pending command, leaving the caller waiting forever.
+- The state transition is cancelled at shutdown; it is not executed after stop has begun. The renderer thread is then joined by `stop()`.
+- No build or Android lifecycle stress test was run.

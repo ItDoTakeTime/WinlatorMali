@@ -350,3 +350,21 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Push builds default to the `standard` flavor and `debug` build type. Manual workflow dispatch retains its flavor/build-type choices, including `all`.
 - The workflow uses the repository's configured Java 17, Android SDK 34, build-tools 35.0.0, CMake 3.22.1, and NDK 29.0.14206865.
 - No workflow run was present before enabling the push trigger. The next push should create the first CI run; check its result before treating any native change as build-verified.
+
+
+### Compositor shader guard and automatic APK CI follow-up
+- Commit `820cd6362d8ce97e0035ff6a41599634b134b54e`: derived `DrawableShader` now skips uniform lookup if base shader construction failed.
+- Commit `74924fbba71b96d28153a94409ff4e09d13cc318`: `drawFrame()` and the low-level drawable draw function reject a null/invalid compositor program before issuing GL calls.
+- Commit `45d4240c6e24a7e80be2a928219361fda56aa164`: the APK workflow now listens for pushes to this baseline branch and defaults to standard/debug on push.
+- Commit `6648079e3d9d38ff8637146169bfd8008d90c8a2`: records the above in this handoff.
+- GitHub Actions did not report a run after the workflow change. The workflow is configured, but this branch's current push path has not produced a run visible through the Actions API; do not infer build success from the configuration alone. The connector does not expose a workflow-dispatch write action.
+
+### CPU drawable GL texture allocation validation
+- Commit `e711adbdb66a965c93a22d1acd5d99c754ab51a0` hardens `EGLRenderer::allocateTexture()`:
+  - Rejects non-positive dimensions and dimensions exceeding the current context's `GL_MAX_TEXTURE_SIZE`.
+  - Checks texture-name generation and binding before defining storage.
+  - Checks `glTexImage2D` and sampler-parameter initialization for GL errors.
+  - Deletes partially allocated texture names on failure and returns `nullptr`.
+  - The drawable render path now handles a null allocation rather than dereferencing it immediately.
+- This matters on Mali because allocation failure can occur under memory pressure even when dimensions are legal; the renderer now skips that drawable cleanly rather than proceeding with texture name zero or invalid storage.
+- The allocation path does not assume any optional Mali extension. No build or device test has been performed.

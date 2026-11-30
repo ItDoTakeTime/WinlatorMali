@@ -23,11 +23,11 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
 import java.util.ArrayList;
-import java.util.Iterator;
 import java.util.Locale;
 
 public class FEXCorePresetManager {
     public static EnvVars getEnvVars(Context context, String id) {
+        if (id == null) return new EnvVars();
         EnvVars envVars = new EnvVars();
 
         if (id.equals(FEXCorePreset.STABILITY)) {
@@ -129,20 +129,16 @@ public class FEXCorePresetManager {
 
     private static Iterable<String[]> customPresetsIterator(Context context) {
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        final String customPresetsStr = preferences.getString("fexcore_custom_presets", "");
-        final String[] customPresets = customPresetsStr.split(",");
-        final int[] index = {0};
-        return () -> new Iterator<String[]>() {
-            @Override
-            public boolean hasNext() {
-                return index[0] < customPresets.length && !customPresetsStr.isEmpty();
-            }
-
-            @Override
-            public String[] next() {
-                return customPresets[index[0]++].split("\\|");
-            }
-        };
+        String stored = preferences.getString("fexcore_custom_presets", "");
+        ArrayList<String[]> presets = new ArrayList<>();
+        if (stored == null || stored.isEmpty()) return presets;
+        for (String record : stored.split(",", -1)) {
+            String[] fields = record.split("\\|", 3);
+            if (fields.length != 3 || fields[0].trim().isEmpty() ||
+                    fields[1].trim().isEmpty()) continue;
+            presets.add(fields);
+        }
+        return presets;
     }
 
     public static int getNextPresetId(Context context) {
@@ -161,27 +157,26 @@ public class FEXCorePresetManager {
     public static void editPreset(Context context, String id, String name, EnvVars envVars) {
         String key = "fexcore_custom_presets";
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        String customPresetsStr = preferences.getString(key, "");
-
-        String sanitizedName = name.replace("|", "").replace(",", "");
-        String sanitizedEnvVars = envVars.toString().replace("|", "");
-
-        if (id != null) {
-            String[] customPresets = customPresetsStr.split(",");
-            for (int i = 0; i < customPresets.length; i++) {
-                String[] preset = customPresets[i].split("\\|");
-                if (preset[0].equals(id)) {
-                    customPresets[i] = id+"|"+sanitizedName+"|"+sanitizedEnvVars;
-                    break;
-                }
-            }
-            customPresetsStr = String.join(",", customPresets);
+        StringBuilder stored = new StringBuilder();
+        String safeName = sanitizePresetField(name);
+        String safeEnvVars = sanitizePresetField(envVars != null ? envVars.toString() : "");
+        for (String[] preset : customPresetsIterator(context)) {
+            if (id != null && preset[0].equals(id)) preset = new String[]{id, safeName, safeEnvVars};
+            if (stored.length() > 0) stored.append(',');
+            stored.append(preset[0]).append('|').append(preset[1]).append('|').append(preset[2]);
         }
-        else {
-            String preset = FEXCorePreset.CUSTOM+"-"+getNextPresetId(context)+"|"+sanitizedName+"|"+sanitizedEnvVars;
-            customPresetsStr += (!customPresetsStr.isEmpty() ? "," : "")+preset;
+        if (id == null) {
+            if (stored.length() > 0) stored.append(',');
+            stored.append(FEXCorePreset.CUSTOM).append('-').append(getNextPresetId(context))
+                    .append('|').append(safeName).append('|').append(safeEnvVars);
         }
-        preferences.edit().putString(key, customPresetsStr).apply();
+        preferences.edit().putString(key, stored.toString()).apply();
+    }
+
+    private static String sanitizePresetField(String value) {
+        if (value == null) return "";
+        return value.replace("|", "").replace(",", "")
+                .replace("\\r", "").replace("\\n", "");
     }
 
     public static void duplicatePreset(Context context, String id) {
@@ -214,51 +209,42 @@ public class FEXCorePresetManager {
     public static void removePreset(Context context, String id) {
         String key = "fexcore_custom_presets";
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        String oldCustomPresetsStr = preferences.getString(key, "");
-        String newCustomPresetsStr = "";
-
-        String[] customPresets = oldCustomPresetsStr.split(",");
-        for (int i = 0; i < customPresets.length; i++) {
-            String[] preset = customPresets[i].split("\\|");
-            if (!preset[0].equals(id)) newCustomPresetsStr += (!newCustomPresetsStr.isEmpty() ? "," : "")+customPresets[i];
+        StringBuilder stored = new StringBuilder();
+        for (String[] preset : customPresetsIterator(context)) {
+            if (preset[0].equals(id)) continue;
+            if (stored.length() > 0) stored.append(',');
+            stored.append(preset[0]).append('|').append(preset[1]).append('|').append(preset[2]);
         }
-
-        preferences.edit().putString(key, newCustomPresetsStr).apply();
+        preferences.edit().putString(key, stored.toString()).apply();
     }
 
     public static void exportPreset(Context context, String id) {
         File presetFile = null;
-        String key = "fexcore_custom_presets";
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        String[] customPresets = preferences.getString(key, "").split(",");
-
-        for (int i = 0; i < customPresets.length; i++) {
-            String[] preset = customPresets[i].split("\\|");
-            if (preset[0].equals(id)) {;
-                String uriPath = preferences.getString("winlator_path_uri", null);
-                if (uriPath != null) {
-                    Uri uri = Uri.parse(uriPath);
-                    String path = FileUtils.getFilePathFromUri(context, uri);
-                    presetFile = new File(path, "Presets/fexcore_" + preset[1] + ".wbp");
-                }
-                else {
-                    presetFile = new File(SettingsFragment.DEFAULT_WINLATOR_PATH, "Presets/fexcore_" + preset[1] + ".wbp");
-                }
-                if (!presetFile.getParentFile().exists())
-                    presetFile.getParentFile().mkdirs();
-
-                try {
-                    FileOutputStream fos = new FileOutputStream(presetFile);
-                    PrintWriter pw = new PrintWriter(fos);
-                    pw.write("ID:" + preset[0] + "\n");
-                    pw.write("Name:" + preset[1] + "\n");
-                    pw.write("EnvVars:" + preset[2] + "\n");
-                    pw.close();
-                    fos.close();
-                } catch (IOException e) {
-                }
-                break;
+        for (String[] preset : customPresetsIterator(context)) {
+            if (!preset[0].equals(id)) continue;
+            String fileName = preset[1].replace("/", "_").replace("\\", "_").replace("..", "_");
+            String uriPath = preferences.getString("winlator_path_uri", null);
+            File directory;
+            if (uriPath != null) {
+                String path = FileUtils.getFilePathFromUri(context, Uri.parse(uriPath));
+                directory = new File(path, "Presets");
+            } else {
+                directory = new File(SettingsFragment.DEFAULT_WINLATOR_PATH, "Presets");
             }
+            if (!directory.exists() && !directory.mkdirs()) break;
+            presetFile = new File(directory, "fexcore_" + fileName + ".wbp");
+            try (FileOutputStream fos = new FileOutputStream(presetFile);
+                 PrintWriter pw = new PrintWriter(fos)) {
+                pw.write("ID:" + preset[0] + "\n");
+                pw.write("Name:" + preset[1] + "\n");
+                pw.write("EnvVars:" + preset[2] + "\n");
+                pw.flush();
+                if (pw.checkError()) presetFile = null;
+            } catch (IOException e) {
+                presetFile = null;
+            }
+            break;
         }
         if (presetFile != null && presetFile.exists())
             AppUtils.showToast(context, "Preset " + presetFile.getName() + " exported successfully at " + presetFile.getParentFile().getPath());
@@ -267,38 +253,37 @@ public class FEXCorePresetManager {
     }
 
     public static void importPreset(Context context, InputStream stream) {
+        if (context == null || stream == null) return;
         String key = "fexcore_custom_presets";
         SharedPreferences preferences = PreferenceManager.getDefaultSharedPreferences(context);
-        String customPresetStr = preferences.getString(key, "");
-        ArrayList<String> lines = new ArrayList<>();
-
+        String name = null;
+        String envVarsText = null;
         try {
-            String[] preset = new String[3];
             BufferedReader reader = new BufferedReader(new InputStreamReader(stream));
             String line;
             while ((line = reader.readLine()) != null) {
-                lines.add(line);
+                int separator = line.indexOf(':');
+                if (separator < 0) continue;
+                String field = line.substring(0, separator);
+                String value = line.substring(separator + 1);
+                if ("Name".equals(field)) name = value;
+                else if ("EnvVars".equals(field)) envVarsText = value;
             }
-            for (int i = 0; i < lines.size(); i++) {
-                String[] contents = lines.get(i).split(":");
-                if (contents.length < 2) continue;
-                switch (contents[0]) {
-                    case "ID":
-                        preset[0] = contents[1];
-                        break;
-                    case "Name":
-                        preset[1] = contents[1];
-                        break;
-                    case "EnvVars":
-                        preset[2] = contents[1];
-                        break;
-                }
-            }
-            customPresetStr = customPresetStr + (!customPresetStr.equals("") ? "," : "") + FEXCorePreset.CUSTOM+"-"+getNextPresetId(context) + "|" + preset[1] + "|" + preset[2];
         } catch (IOException e) {
+            return;
         }
-
-        preferences.edit().putString(key, customPresetStr).apply();
+        if (name == null || envVarsText == null || name.trim().isEmpty()) return;
+        String safeName = sanitizePresetField(name);
+        if (safeName.isEmpty()) return;
+        String safeEnvVars = sanitizePresetField(envVarsText);
+        safeEnvVars = new EnvVars(safeEnvVars).toString();
+        StringBuilder stored = new StringBuilder();
+        String current = preferences.getString(key, "");
+        if (current != null && !current.isEmpty()) stored.append(current);
+        if (stored.length() > 0) stored.append(',');
+        stored.append(FEXCorePreset.CUSTOM).append('-').append(getNextPresetId(context))
+                .append('|').append(safeName).append('|').append(safeEnvVars);
+        preferences.edit().putString(key, stored.toString()).apply();
     }
 
     public static void loadSpinner(Spinner spinner, String selectedId) {

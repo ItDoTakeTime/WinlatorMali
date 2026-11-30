@@ -120,6 +120,36 @@ bool FrameGen::initVulkan() {
             !HasExtension(candidateExtensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME))
             continue;
 
+        // The extension alone does not guarantee that this format/usage pair can
+        // actually be imported as an AHardwareBuffer-backed Vulkan image.
+        auto supportsAhbImport = [&](VkImageUsageFlags usage) {
+            VkPhysicalDeviceExternalImageFormatInfo external{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO};
+            external.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+            VkPhysicalDeviceImageFormatInfo2 imageInfo{
+                VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
+            imageInfo.pNext = &external;
+            imageInfo.format = VK_FORMAT_A2B10G10R10_UNORM_PACK32;
+            imageInfo.type = VK_IMAGE_TYPE_2D;
+            imageInfo.tiling = VK_IMAGE_TILING_OPTIMAL;
+            imageInfo.usage = usage;
+            VkExternalImageFormatProperties externalProperties{
+                VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+            VkImageFormatProperties2 imageProperties{
+                VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+            imageProperties.pNext = &externalProperties;
+            const VkResult queryResult =
+                getImageFormatProperties2(candidate, &imageInfo, &imageProperties);
+            return queryResult == VK_SUCCESS &&
+                   (externalProperties.externalMemoryProperties.externalMemoryFeatures &
+                    VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) &&
+                   (externalProperties.externalMemoryProperties.compatibleHandleTypes &
+                    VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID);
+        };
+        if (!supportsAhbImport(VK_IMAGE_USAGE_SAMPLED_BIT) ||
+            !supportsAhbImport(VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT))
+            continue;
+
         uint32_t candidateFamilyCount = 0;
         vkGetPhysicalDeviceQueueFamilyProperties(candidate, &candidateFamilyCount, nullptr);
         if (candidateFamilyCount == 0) continue;

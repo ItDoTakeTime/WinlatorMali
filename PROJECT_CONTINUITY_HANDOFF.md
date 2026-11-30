@@ -837,3 +837,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Artifact ID: `15403218192` (`winlator-mali--`, 407,392,770 bytes).
 - The built-source blob SHAs for `EnvVars.java`, `Box64PresetManager.java`, and `FEXCorePresetManager.java` exactly match the current branch. This confirms Android compilation/packaging of the malformed-token guard, bounded custom-preset parser, import/export validation, and delimiter/newline sanitation. Import/export behavior still needs runtime round-trip testing; no device test or performance benchmark is claimed.
 
+### Game start restores tuning from a previous active guest PID
+- Commit 5759cf28f7c768855b918b1895e1fccd0d6145a1 updates `PerformanceManager.java`.
+- `onGameStart()` now mirrors `updateGuestPid()`: if a different guest root PID is already tracked, it restores tracked thread priorities and the old guest's saved CPU affinity before replacing the PID. This prevents a new start callback from silently abandoning the previous session's tuning snapshot.
+- Source-only; Android build and overlapping-session runtime validation pending.
+

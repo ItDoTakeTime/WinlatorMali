@@ -123,10 +123,16 @@ void Shader::disable() {
 }
 
 int Shader::getAttributeLoc(const std::string& name) {
-    return attributeLocations[name];
+    if (!valid)
+        return -1;
+    auto it = attributeLocations.find(name);
+    return it != attributeLocations.end() ? it->second : -1;
 }
 
 int Shader::getUniformLoc(const std::string& name) {
+    if (!valid)
+        return -1;
+
     auto it = uniformLocations.find(name);
     if (it != uniformLocations.end())
         return it->second;

@@ -107,3 +107,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `mali_counters.cpp` directly reads Mali KBASE hardware counters via `/dev/mali0`, with version/layout assumptions and ioctl protocol checks; Java disables permanently after unavailable/failure. Treat driver ABI sensitivity as a compatibility risk, not as a proven issue on this target. No changes.
 - `postfx.cpp` initializes its SGSR shader only if GLES version parsing reports GLES 3.1 or newer, and drops the shader if compilation fails. It retains other paths, including copy and Lanczos. This is a fallback pattern; extension/driver behavior still requires on-device validation.
 - These findings establish native graphics audit targets only. No graphics changes, extension claims, performance measurements or device tests have been made.
+
+
+### EGL surface failure cleanup
+- File: `app/src/main/cpp/winlator/renderer/egl.cpp`, `EGLRenderer::createEGLSurface()`.
+- Source audit of the render-loop confirmed surface creation is serialized on the renderer thread and the loop skips drawing when no EGL surface is available. On `eglMakeCurrent()` failure, the function previously retained the newly created surface without a cleanup/reset path, leaving stale surface state and leaking the EGL surface.
+- Commit `e35289fa3f45eae0cc5f073f680fa9ca8f812c95` now captures/logs the EGL error code, destroys the failed surface, and resets the member to `EGL_NO_SURFACE`.
+- No automatic retry loop was added to avoid spinning on persistent OEM-driver/window failures. A later render request can re-enter surface creation.
+- This is a lifecycle cleanup, not a driver compatibility fix or performance claim. No build or device validation.

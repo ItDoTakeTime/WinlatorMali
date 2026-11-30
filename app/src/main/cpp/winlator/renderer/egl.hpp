@@ -144,7 +144,7 @@ class EGLRenderer {
         void renderCursor();
         void waitReadbackFence(AHardwareBuffer *ahb);
         void renderDrawable(GLTexture *texture, int length, float xform[], bool isFromWindow, bool swapColors);
-        void updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data);
+        bool updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data);
         std::unique_ptr<GLTexture> allocateTexture(int width, int height);
         std::unique_ptr<GLTexture> allocateTextureDirect(AHardwareBuffer* hardwareBuffer);
         bool reallocateTexture(GLTexture *texture, int width, int height);

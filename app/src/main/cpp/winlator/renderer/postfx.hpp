@@ -94,6 +94,7 @@ class PostFX {
         GLuint textures[2] = {0, 0};
         int current = 0;
         int frameCount = 0;
+        std::unordered_map<GLuint, GLint> textureFilterCache;
 
         // One program per effect, with effectId compiled in as a constant: the shared uber-shader would
         // hold the register budget of its heaviest effect and halve GPU occupancy for every pass.

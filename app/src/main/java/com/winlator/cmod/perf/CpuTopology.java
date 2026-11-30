@@ -191,7 +191,7 @@ public class CpuTopology {
         return mask;
     }
 
-    public static int applyBigCoreAffinity(int guestRootPid) {
+    public static synchronized int applyBigCoreAffinity(int guestRootPid) {
         if (guestRootPid <= 0) return 0;
         long rootStartTime = ProcIdentity.readStartTime(guestRootPid);
         if (rootStartTime <= 0) return 0;
@@ -255,11 +255,11 @@ public class CpuTopology {
         return count;
     }
 
-    public static boolean hasPendingAffinityRestore(int guestRootPid) {
+    public static synchronized boolean hasPendingAffinityRestore(int guestRootPid) {
         return guestRootPid > 0 && originalAffinityMasks.containsKey(guestRootPid);
     }
 
-    public static int restoreGuestAffinity(int guestRootPid) {
+    public static synchronized int restoreGuestAffinity(int guestRootPid) {
         if (guestRootPid <= 0) return 0;
         ConcurrentHashMap<Integer, Integer> sessionMasks = originalAffinityMasks.get(guestRootPid);
         if (sessionMasks == null) return 0;
@@ -287,8 +287,11 @@ public class CpuTopology {
         restoreTargets.addAll(currentChildren);
 
         int count = 0;
-        boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
-        if (allRestored) count++;
+        boolean allRestored = false;
+        if (ProcIdentity.readStartTime(guestRootPid) == expectedRootStartTime) {
+            allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
+            if (allRestored) count++;
+        }
 
         for (int pid : restoreTargets) {
             Long expectedStartTime = sessionStartTimes.get(pid);

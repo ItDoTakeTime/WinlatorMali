@@ -90,7 +90,9 @@ static void testBc5OutputChannelsInitialized(void) {
 }
 
 int main(void) {
-    testBc4UsesEightByteBlocks();\n    testBc4OutputChannelsInitialized();\n    testBc5OutputChannelsInitialized();
+    testBc4UsesEightByteBlocks();
+    testBc4OutputChannelsInitialized();
+    testBc5OutputChannelsInitialized();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     puts("BC decoder tests passed");

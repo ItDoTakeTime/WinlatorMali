@@ -772,3 +772,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - It now calls `PerfPriority.restore()` on pause. `onGameResume()` already reapplies the configured boost, so the priority lifecycle is symmetric and background guest workers do not retain the foreground boost.
 - Source-only; Android build and pause/resume runtime validation pending.
 
+### CPU topology reads cpufreq policy directories before disabling affinity
+- Commit d17ec82bdd695a1f9eef7ac532abb5dfb31f5dae updates `CpuTopology.java`.
+- Tightened the frequency-data rule from partial coverage to full coverage of the guest's allowed online CPUs, preventing incomplete sysfs data from pinning the guest to only a subset of a fast cluster.
+- Added support for Android kernels that expose frequencies at `/sys/devices/system/cpu/cpufreq/policyN` rather than through every `cpuN/cpufreq` path. The detector expands each policy's `related_cpus` (or `affected_cpus`) list using its max frequency, then requires every allowed CPU to have a value before applying affinity.
+- Source-only; Android build and Dimensity 8400 sysfs validation pending.
+

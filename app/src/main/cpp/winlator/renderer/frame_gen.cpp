@@ -471,7 +471,6 @@ bool FrameGen::generate(float phase) {
         broken = true;
 
         deviceBroken = true;
-        deviceBroken = true;
         return false;
     }
     if (timestamps != VK_NULL_HANDLE && timestampsWritten) {
@@ -507,7 +506,6 @@ bool FrameGen::generate(float phase) {
         FG_LOG("generation failed");
         broken = true;
 
-        deviceBroken = true;
         deviceBroken = true;
         return false;
     }

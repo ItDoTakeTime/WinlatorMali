@@ -884,3 +884,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `onGameResume()` previously overwrote `currentGuestPid` whenever the resumed root PID was positive. If the guest process had restarted while paused, the old process could retain its saved big-core affinity and thread-priority boost.
 - Resume now mirrors the PID-switch cleanup in `onGameStart()` and `updateGuestPid()`: restore tracked priorities and the previous guest's affinity before assigning a different positive PID. A non-positive PID does not replace the currently tracked PID.
 - Source change; APK build and process-restart-during-pause runtime validation pending.
+### Thread-priority boost failures retain a possibly necessary restoration snapshot
+- Commit `e061749a4ea75836480364c2c742b54fda33f344` updates `PerfPriority.java`.
+- `boostTid()` previously removed the original nice-value snapshot on any exception. If `Process.setThreadPriority()` changed the thread successfully but the following read-back failed, this discarded the only record needed to restore the original value.
+- The catch path now retains the start-time-bound snapshot and stops attempting lower boost levels for that TID. A later pause/resume/stop restoration can safely set the saved original value; if the boost never took effect, that restoration is harmless.
+- Source-only; APK build and device priority-permission behavior pending.

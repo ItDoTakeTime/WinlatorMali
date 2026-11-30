@@ -766,3 +766,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `applyBigCoreAffinity()` now rejects a non-positive guest PID before reading sysfs or scanning CPU topology, avoiding needless work and ensuring the allowed-CPU query is always tied to a real guest process.
 - Source-only; the latest CPU-affinity Android build is pending.
 
+### Performance manager restores boosted priorities when a game pauses
+- Commit b3dfd1f6b914febe84da62d68777015a232756db updates `PerformanceManager.java`.
+- `onGamePause()` previously exited Android Game Mode and disabled sustained/Samsung boosts but left any thread nice values changed by `PerfPriority.boost()` in place until the full game stop.
+- It now calls `PerfPriority.restore()` on pause. `onGameResume()` already reapplies the configured boost, so the priority lifecycle is symmetric and background guest workers do not retain the foreground boost.
+- Source-only; Android build and pause/resume runtime validation pending.
+

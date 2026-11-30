@@ -204,14 +204,15 @@ bool FrameGen::initVulkan() {
     // this queue family; avoid making optional scheduling policy a device-init failure.
     bool priority = false;
     if (HasExtension(extensions, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME) && getQueueFamilyProperties2) {
-        std::vector<VkQueueFamilyProperties2> queueProperties2(families);
-        std::vector<VkQueueFamilyGlobalPriorityPropertiesKHR> globalPriorityProperties(families);
-        for (uint32_t i = 0; i < families; i++) {
+        uint32_t queueFamilyCount = static_cast<uint32_t>(familyProps.size());
+        std::vector<VkQueueFamilyProperties2> queueProperties2(queueFamilyCount);
+        std::vector<VkQueueFamilyGlobalPriorityPropertiesKHR> globalPriorityProperties(queueFamilyCount);
+        for (uint32_t i = 0; i < queueFamilyCount; i++) {
             queueProperties2[i] = {VK_STRUCTURE_TYPE_QUEUE_FAMILY_PROPERTIES_2};
             globalPriorityProperties[i] = {VK_STRUCTURE_TYPE_QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES_KHR};
             queueProperties2[i].pNext = &globalPriorityProperties[i];
         }
-        getQueueFamilyProperties2(physicalDevice, &families, queueProperties2.data());
+        getQueueFamilyProperties2(physicalDevice, &queueFamilyCount, queueProperties2.data());
         const auto &supported = globalPriorityProperties[family];
         for (uint32_t i = 0; i < supported.priorityCount; i++) {
             if (supported.priorities[i] == VK_QUEUE_GLOBAL_PRIORITY_HIGH_KHR) {

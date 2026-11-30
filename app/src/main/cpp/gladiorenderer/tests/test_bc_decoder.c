@@ -235,13 +235,11 @@ static void testUnalignedCompressedSources(void) {
     memcpy(unaligned + 1, aligned, sizeof(aligned));
 
     for (int format = 1; format <= 5; format++) {
-        size_t compressedSize = (format == 1 || format == 4) ? 32u : 64u;
         memset(expected, 0, sizeof(expected));
         memset(actual, 0, sizeof(actual));
         BCDecoder_decode(aligned, expected, 8, 8, format, true, NULL);
         BCDecoder_decode(unaligned + 1, actual, 8, 8, format, true, NULL);
         assert(memcmp(expected, actual, sizeof(expected)) == 0);
-        (void)compressedSize;
     }
 }
 

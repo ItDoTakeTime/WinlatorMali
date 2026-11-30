@@ -76,6 +76,11 @@ void EGLRenderer::requestCursorRender() {
 
 void EGLRenderer::createSurface(ANativeWindow *window) {
     auto lock = renderLock.lock();
+    if (stopped) {
+        if (window != nullptr)
+            ANativeWindow_release(window);
+        return;
+    }
     this->window = window;
     state = State::CREATE_SURFACE;
     renderLock.notify();
@@ -84,6 +89,8 @@ void EGLRenderer::createSurface(ANativeWindow *window) {
 
 void EGLRenderer::destroySurface() {
     auto lock = renderLock.lock();
+    if (stopped)
+        return;
     this->window = nullptr;
     state = State::DESTROY_SURFACE;
     renderLock.notify();
@@ -92,6 +99,8 @@ void EGLRenderer::destroySurface() {
 
 void EGLRenderer::changeSurface(int width, int height) {
     auto lock = renderLock.lock();
+    if (stopped)
+        return;
     this->surfaceWidth = width;
     this->surfaceHeight = height;
     state = State::CHANGE_SURFACE;
@@ -117,6 +126,8 @@ void EGLRenderer::stop() {
 
 void EGLRenderer::pause() {
     auto lock = renderLock.lock();
+    if (stopped)
+        return;
     state = State::PAUSE;
     renderLock.notify();
     renderLock.wait(lock, [&]{ return state == State::NONE; });
@@ -124,6 +135,8 @@ void EGLRenderer::pause() {
 
 void EGLRenderer::resume() {
     auto lock = renderLock.lock();
+    if (stopped)
+        return;
     state = State::RESUME;
     renderLock.notify();
     renderLock.wait(lock, [&]{ return state == State::NONE; });

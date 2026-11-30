@@ -20,6 +20,21 @@ bool HasExtension(const std::vector<VkExtensionProperties> &extensions, const ch
     return false;
 }
 
+bool HasEGLExtension(EGLDisplay display, const char *name) {
+    const char *extensions = eglQueryString(display, EGL_EXTENSIONS);
+    if (!extensions || !name || !*name) return false;
+    const size_t length = strlen(name);
+    const char *p = extensions;
+    while ((p = strstr(p, name)) != nullptr) {
+        const bool left = p == extensions || p[-1] == ' ';
+        const char right = p[length];
+        if (left && (right == '\\0' || right == ' '))
+            return true;
+        p += length;
+    }
+    return false;
+}
+
 }  // namespace
 
 FrameGen::~FrameGen() {
@@ -77,12 +92,28 @@ bool FrameGen::initVulkan() {
     // Mali-G615: at the default priority it waited 23-40 ms behind a GPU-bound game).
     bool priority = HasExtension(extensions, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
     if (priority) enabled.push_back(VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
-    // GPU-side sync with GL (Android sync files): neither side waits on the CPU.
+    // GPU-side sync is only enabled when both EGL native-fence/wait-sync capabilities,
+    // entry points, and Vulkan sync-FD import/export support are available.
     syncFiles = HasExtension(extensions, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME) &&
+                HasEGLExtension(eglDisplay, "EGL_ANDROID_native_fence_sync") &&
+                HasEGLExtension(eglDisplay, "EGL_KHR_wait_sync") &&
+                eglGetProcAddress("eglCreateSyncKHR") != nullptr &&
+                eglGetProcAddress("eglDestroySyncKHR") != nullptr &&
+                eglGetProcAddress("eglWaitSyncKHR") != nullptr &&
                 eglGetProcAddress("eglDupNativeFenceFDANDROID") != nullptr;
     if (syncFiles) {
-        enabled.push_back(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
+        VkPhysicalDeviceExternalSemaphoreInfo externalInfo{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_SEMAPHORE_INFO};
+        externalInfo.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+        VkExternalSemaphoreProperties externalProps{
+            VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES};
+        vkGetPhysicalDeviceExternalSemaphoreProperties(physicalDevice, &externalInfo, &externalProps);
+        const VkExternalSemaphoreFeatureFlags supported = externalProps.externalSemaphoreProperties.externalSemaphoreFeatures;
+        syncFiles = (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT) &&
+                    (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT);
     }
+    if (syncFiles)
+        enabled.push_back(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);
 
     VkPhysicalDeviceVulkan12Features f12{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES};
     VkPhysicalDeviceVulkan13Features f13{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
@@ -137,9 +168,10 @@ bool FrameGen::initVulkan() {
     fci.flags = VK_FENCE_CREATE_SIGNALED_BIT;
     if (vkCreateFence(device, &fci, nullptr, &fence) != VK_SUCCESS) return fail();
     if (syncFiles) {
-        VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         VkExportSemaphoreCreateInfo exportable{VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO};
         exportable.handleTypes = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
+        VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
+        sci.pNext = &exportable;
         VkSemaphoreCreateInfo vci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         vci.pNext = &exportable;
         importSemaphoreFd = (PFN_vkImportSemaphoreFdKHR)vkGetDeviceProcAddr(device, "vkImportSemaphoreFdKHR");

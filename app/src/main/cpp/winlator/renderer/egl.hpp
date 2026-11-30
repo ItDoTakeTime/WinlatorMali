@@ -150,7 +150,7 @@ class EGLRenderer {
         bool reallocateTexture(GLTexture *texture, int width, int height);
         bool reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer);
         void init();
-        void createEGLSurface(ANativeWindow *window);
+        EGLint createEGLSurface(ANativeWindow *window);
         void collectRenderableWindows(Window *window, int x, int y);
         bool findGameWindow(int& x, int& y, int& width, int& height);
         void setFitMapping(bool active, float scale, float offsetX, float offsetY);

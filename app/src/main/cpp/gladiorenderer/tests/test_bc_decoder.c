@@ -83,6 +83,8 @@ static void testBc5OutputChannelsInitialized(void) {
     uint8_t output[4 * 4 * 4];
     memset(output, 0xCD, sizeof(output));
     BCDecoder_decode(compressed, output, 4, 4, 5, true, NULL);
+    assert(output[0] == 40);
+    assert(output[1] == 80);
     for (int pixel = 0; pixel < 16; pixel++) {
         assert(output[pixel * 4 + 2] == 0);
         assert(output[pixel * 4 + 3] == 255);

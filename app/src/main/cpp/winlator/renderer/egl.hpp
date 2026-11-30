@@ -139,6 +139,7 @@ class EGLRenderer {
         void renderWindows();
         void destroyEGLSurface();
         void destroyEGLContext();
+        void invalidateDrawableTexture(Drawable *drawable);
         void renderCursor();
         void waitReadbackFence(AHardwareBuffer *ahb);
         void renderDrawable(GLTexture *texture, int length, float xform[], bool isFromWindow, bool swapColors);

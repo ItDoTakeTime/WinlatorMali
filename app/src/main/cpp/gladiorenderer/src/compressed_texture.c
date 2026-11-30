@@ -3,6 +3,7 @@
 
 #include "compressed_texture.h"
 #include "bc_decoder.h"
+#include "dxt3_alpha.h"
 
 void compressTexImage2D(uint32_t format, int width, int height, void* imageData, void* compressedData) {
     static const uint8_t offsets[16][2] = {{0, 0}, {1, 0}, {2, 0}, {3, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {0, 2}, {1, 2}, {2, 2}, {3, 2}, {0, 3}, {1, 3}, {2, 3}, {3, 3}};
@@ -16,7 +17,13 @@ void compressTexImage2D(uint32_t format, int width, int height, void* imageData,
             for (i = 0; i < 16; i++) {
                 block[i] = (x+offsets[i][0]) < width && (y+offsets[i][1]) < height ? src[x+offsets[i][0]+(y+offsets[i][1])*width] : 0;
             }
-            stb_compress_dxt_block((uint8_t*)compressedData, (const uint8_t*)block, alpha, STB_DXT_NORMAL);
+            if (format == GL_COMPRESSED_RGBA_S3TC_DXT3_EXT) {
+                compressDxt3AlphaBlock((const uint8_t*)block, (uint8_t*)compressedData);
+                stb_compress_dxt_block((uint8_t*)compressedData + 8, (const uint8_t*)block, 0, STB_DXT_NORMAL);
+            }
+            else {
+                stb_compress_dxt_block((uint8_t*)compressedData, (const uint8_t*)block, alpha, STB_DXT_NORMAL);
+            }
             compressedData += blockSize;
         }
     }

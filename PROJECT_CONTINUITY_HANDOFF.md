@@ -50,6 +50,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Uri-copy methods use a 1 KiB buffer; not yet evaluated for performance.
 - No benchmark has been run; do not assume transferTo is slower or faster on Android storage.
 
+### Drawable copy-area overlap safety patch
+- File: `app/src/main/cpp/winlator/drawable.c`, JNI `Drawable_copyArea`.
+- Source inspection identified use of `memcpy` for pixel-region copies, including same-buffer rectangles. X drawable copy operations can have overlapping source/destination rectangles; overlapping `memcpy` is undefined behavior and may corrupt pixels.
+- Patch commit `e0d1c47eeb4ded8d74ac388849eec4195166941f`: switches row copies to `memmove`, and reverses row iteration for same-buffer downward copies to avoid overwriting source rows before they are read. Whole-buffer copy also uses `memmove`.
+- This is a correctness hardening, not a performance claim. The JNI routine has no runtime tests yet; buffer geometry, clipping and other copy paths remain unvalidated. No build/device test.
+
 ## Current status
 - Instrumentation patch is committed to the target branch.
 - This handoff file is being added now.

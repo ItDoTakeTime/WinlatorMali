@@ -120,8 +120,10 @@ public class PerfPriority {
                     originalStartTimes.remove(tid);
                 }
             } catch (Throwable t) {
-                originalNice.remove(tid);
-                originalStartTimes.remove(tid);
+                // Keep any identity-bound original value: setThreadPriority may have
+                // succeeded even if the subsequent read-back failed.
+                Log.w(TAG, "Priority boost failed for tid=" + tid + "; retaining restore snapshot", t);
+                return false;
             }
         }
         return false;

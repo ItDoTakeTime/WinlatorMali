@@ -445,3 +445,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Previously, `record()` reset its submission fence before command-buffer reset/begin, interpolation, and command-buffer end. Any subsequent early return left the fence unsignaled despite no submission, so a later attempt could wait on a fence that could never signal.
 - Fence reset is now deferred until command recording and interpolation have completed successfully, immediately before submission setup. The existing signaled state is preserved on earlier failure exits.
 - Submission failure after the reset remains a failure condition handled by the caller disabling generation. No build, fault-injection, or Mali-device validation was performed.
+
+
+### FrameGen completion-wait error handling
+- Commit `dc2377004a82d7de6db7bc697484ff96085bbd7c` updates `renderer/frame_gen.cpp`.
+- EGL wait-sync completion is checked; if it fails, code falls back to a bounded Vulkan fence wait. The Vulkan fence waits in the remaining presentation fallback branches are now checked as well.
+- A failed bounded wait disables frame generation for the session rather than returning a generated texture whose GPU work may still be in flight.
+- No compile, driver test or timing/fault-injection validation has been performed.

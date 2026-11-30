@@ -72,7 +72,7 @@ class PostFX {
         int sceneWidth() const { return width; }
         int sceneHeight() const { return height; }
         void presentTexture(GLuint texture, float xform[], float viewWidth, float viewHeight);
-        void destroy();
+        void destroy(bool contextLost = false);
 
     private:
         struct Pass {
@@ -107,7 +107,7 @@ class PostFX {
         void rebuildPasses();
         void init();
         bool ensureTargets(int width, int height);
-        void destroyTargets();
+        void destroyTargets(bool contextLost = false);
         Shader *getEffectShader(int effectId, bool present);
         void runPass(const Pass& pass);
         void setEffectUniforms(Shader *shader, const Pass& pass);

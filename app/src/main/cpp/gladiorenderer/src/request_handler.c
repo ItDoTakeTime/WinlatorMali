@@ -467,11 +467,20 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
     GLint imageSize = ArrayBuffer_getInt(&context->inputBuffer);
 
     void* decompressedData = NULL;
+    bool uploadValid = true;
     if (imageSize > 0) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
-            uint64_t pointer = ArrayBuffer_getInt(&context->inputBuffer);
-            decompressedData = decompressTexImage2D(internalformat, width, height, pixelUnpackBuffer->mappedData + pointer, context->threadPool);
+            int offset = ArrayBuffer_getInt(&context->inputBuffer);
+            if (offset < 0 || !pixelUnpackBuffer->mappedData || pixelUnpackBuffer->size < 0 ||
+                offset > pixelUnpackBuffer->size || imageSize > pixelUnpackBuffer->size - offset) {
+                if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+                uploadValid = false;
+            }
+            else {
+                decompressedData = decompressTexImage2D(internalformat, width, height,
+                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool);
+            }
             gl_send(context->clientRing, REQUEST_CODE_GL_COMPRESSED_TEX_IMAGE2D, NULL, 0);
         }
         else {
@@ -483,11 +492,11 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
     }
 
     target = parseTexTarget(target);
-    glTexImage2D(target, level, GL_BGRA, width, height, border, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
+    if (uploadValid) glTexImage2D(target, level, GL_BGRA, width, height, border, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 
     GLTexture* texture = GLTexture_getBound(target);
-    if (texture && level == 0) {
+    if (uploadValid && texture && level == 0) {
         texture->width = width;
         texture->height = height;
         texture->originFormat = internalformat;
@@ -506,11 +515,20 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
     GLint imageSize = ArrayBuffer_getInt(&context->inputBuffer);
 
     void* decompressedData = NULL;
+    bool uploadValid = true;
     if (imageSize > 0) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
-            uint64_t pointer = ArrayBuffer_getInt(&context->inputBuffer);
-            decompressedData = decompressTexImage2D(format, width, height, pixelUnpackBuffer->mappedData + pointer, context->threadPool);
+            int offset = ArrayBuffer_getInt(&context->inputBuffer);
+            if (offset < 0 || !pixelUnpackBuffer->mappedData || pixelUnpackBuffer->size < 0 ||
+                offset > pixelUnpackBuffer->size || imageSize > pixelUnpackBuffer->size - offset) {
+                if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+                uploadValid = false;
+            }
+            else {
+                decompressedData = decompressTexImage2D(format, width, height,
+                    (uint8_t*)pixelUnpackBuffer->mappedData + offset, context->threadPool);
+            }
             gl_send(context->clientRing, REQUEST_CODE_GL_COMPRESSED_TEX_SUB_IMAGE2D, NULL, 0);
         }
         else {
@@ -521,7 +539,7 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
         }
     }
 
-    glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
+    if (uploadValid) glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 }
 
@@ -1337,7 +1355,9 @@ void gd_handle_glGetCompressedTexImage(GLContext* context) {
 }
 
 void gd_handle_glGetError(GLContext* context) {
-    GLenum error = glGetError();
+    GLenum error = context->pendingError;
+    if (error != GL_NO_ERROR) context->pendingError = GL_NO_ERROR;
+    else error = glGetError();
 
     gl_send(context->clientRing, REQUEST_CODE_GL_GET_ERROR, &error, sizeof(GLenum));
 }

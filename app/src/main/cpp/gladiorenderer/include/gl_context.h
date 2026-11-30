@@ -23,6 +23,7 @@ typedef struct GLContext {
     ArrayBuffer outputBuffer;
 
     ThreadPool* threadPool;
+    GLenum pendingError;
 
     struct {
         GLuint renderbuffer;

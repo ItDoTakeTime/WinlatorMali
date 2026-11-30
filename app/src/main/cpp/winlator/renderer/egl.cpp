@@ -804,7 +804,8 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
         return;
 
     if (drawable->glTexture->isDirty) {
-        updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data);
+        if (!updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data))
+            return;
         drawable->glTexture->isDirty = false;
     }
 
@@ -1243,15 +1244,15 @@ void EGLRenderer::destroyTexture(GLTexture* texture) {
     texture->eglImage = nullptr;
 }
 
-void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data) {
+bool EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data) {
     if (texture == nullptr || texture->id == 0 || data == nullptr || width <= 0 || height <= 0 || stride < width)
-        return;
+        return false;
 
     const size_t rowBytes = static_cast<size_t>(width) * 4;
     const size_t sourceStrideBytes = static_cast<size_t>(stride) * 4;
     if (static_cast<size_t>(height) > std::numeric_limits<size_t>::max() / rowBytes ||
         static_cast<size_t>(height) > std::numeric_limits<size_t>::max() / sourceStrideBytes)
-        return;
+        return false;
 
     const uint8_t *source = static_cast<const uint8_t *>(data);
     const uint8_t *uploadData = source;
@@ -1264,7 +1265,7 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
         } catch (const std::exception& error) {
             printf("Unable to allocate %zu-byte drawable upload staging buffer: %s",
                    rowBytes * static_cast<size_t>(height), error.what());
-            return;
+            return false;
         }
 
         for (int y = 0; y < height; ++y) {
@@ -1285,11 +1286,19 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
         uploadData = textureUploadScratch.data();
     }
 
+    // Isolate this upload's result from errors left by earlier GL operations.
+    while (glGetError() != GL_NO_ERROR) {}
     glBindTexture(GL_TEXTURE_2D, texture->id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     const GLenum format = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, uploadData);
+    GLenum error = glGetError();
+    if (error != GL_NO_ERROR) {
+        printf("Drawable texture upload failed %dx%d (GL error 0x%x)", width, height, error);
+        return false;
+    }
     // Keep this texture bound: subsequent rendering/allocation paths explicitly bind their own texture.
+    return true;
 }
 void EGLRenderer::destroyEGLSurface() {
     if (surface != EGL_NO_SURFACE)

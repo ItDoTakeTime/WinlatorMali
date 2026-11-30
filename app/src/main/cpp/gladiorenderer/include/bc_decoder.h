@@ -3,7 +3,7 @@
 #ifndef BC_DECODER_H
 #define BC_DECODER_H
 
-#define BC_BLOCK 4u
+#define BC_BLOCK 4
 #define BC_DECODER_MAX_TASKS 8
 #define BC_ROUNDUP(x) (x + (-x & 3))
 #define BC_ROUNDDOWN(x) (x & ~3)

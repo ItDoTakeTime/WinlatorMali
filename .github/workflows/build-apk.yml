@@ -61,6 +61,9 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x ./gradlew
 
+      - name: Run CPU-affinity unit tests
+        run: ./gradlew :app:testStandardDebugUnitTest --no-daemon --stacktrace
+
       - name: Build APK(s)
         run: |
           FLAVOR="${{ github.event.inputs.flavor || 'standard' }}"

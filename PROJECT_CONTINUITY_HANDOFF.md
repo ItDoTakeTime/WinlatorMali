@@ -572,3 +572,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `createEGLSurface()` now returns the EGL error from failed window-surface creation or `eglMakeCurrent()` instead of discarding it. On `EGL_CONTEXT_LOST`, the render loop marks the context invalid and schedules its existing context teardown/recreation path. Other surface-creation errors are logged and left for a later surface/lifecycle update to retry, avoiding a tight retry loop when a native window is permanently invalid.
 - Invalid arguments return `EGL_BAD_PARAMETER`; successful surface creation and context binding return `EGL_SUCCESS`. A failed make-current still destroys the newly created surface before returning.
 - Source-only change; no Android build, EGL fault injection, Mali-device test, or performance measurement was performed.
+
+
+### EGL initialization and teardown lifecycle audit (review-only)
+- Re-fetched the current `renderer/egl.cpp` and `renderer/egl.hpp` after the surface-creation error-propagation change.
+- Reviewed `init()`, GLES 3-to-2 config/context fallback, EGL display initialization/termination, `createEGLSurface()`, context-loss teardown, EGLImage invalidation, and native-window ownership during stop/surface replacement.
+- The inspected paths retain the GLES2 fallback when GLES3 config/context creation fails, do not assume surfaceless-context support, and defer GL-object initialization until a real surface is current. Context-loss teardown abandons context-bound shader state, destroys PostFX/FrameGen resources through their context-loss paths, invalidates drawable EGLImages, and resets context/version state. Surface replacement and stop release the retained/pending native-window references without double-releasing an identical pointer.
+- No additional source change was made: the remaining retry behavior for non-context EGL initialization/surface errors is event-driven rather than a tight loop, and changing it without a bounded retry policy could create persistent failure churn on OEM drivers. The next useful validation is targeted EGL fault injection (initialize/config/context/window-surface/make-current failures), followed by Mali-device lifecycle testing.
+- This was source-level review only. No Android build, CI run, EGL fault injection, device test, or performance measurement was performed.

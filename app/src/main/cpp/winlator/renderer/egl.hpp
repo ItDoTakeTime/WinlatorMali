@@ -69,6 +69,8 @@ class EGLRenderer {
         ANativeWindow *surfaceWindow = nullptr;
         std::vector<std::unique_ptr<struct RenderableWindow>> renderableWindows;
         std::thread renderingThread;
+        // Renderer startup is one-shot; the detached thread must never be duplicated.
+        bool threadStarted = false;
         ViewTransformation viewTransformation;
         PostFX postFX;
         int surfaceWidth = 0;

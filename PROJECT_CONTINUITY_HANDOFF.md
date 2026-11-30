@@ -188,3 +188,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Shutdown now invokes `destroyEGLContext()` while the renderer context is still current so GL-owned objects can be deleted in their owning context, then unbinds, destroys the EGL surface, releases the retained ANativeWindow reference, terminates the display, and resets display/config state.
 - The context-destroy call occurs before unbinding; EGL defers final destruction of a current context until it is unbound. The subsequent unbind uses `EGL_NO_CONTEXT`, then surface/display teardown proceeds.
 - This is a source-level lifecycle correction. It has not been compiled or exercised through renderer stop/restart, Android surface recreation, pause/resume, or context-loss testing. In particular, stop/restart support should be tested because the rendering thread is detached and renderer state is shared.
+
+
+### EGL initialization retry and shutdown wakeup hardening
+- Commit `7d4bb67b0d7f4f0fb22955e3e524597c83a26ffe` updates `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- `EGLRenderer::init()` now refuses duplicate initialization when a display/context is already present, initializes the config/context-version state before selection, checks `eglBindAPI()`, logs EGL errors, and terminates/resets the display after initialization, API-bind, or context-creation failure.
+- This fixes a retry hazard: the previous init path could leave a non-null display after `eglInitialize()` or context creation failed; the next render request would call init again and overwrite that display handle.
+- Commit `f1a121232007304e15da7d8f1087e799062416c8` initializes the `EGLConfig` member to `nullptr` in `egl.hpp`, avoiding an indeterminate config member before successful selection.
+- Commit `aea600c3b6e401e32464962bfbdeb3fb9bda3cfc` updates `EGLRenderer::stop()` to set the atomic stop flag while holding the render condition-variable mutex before notifying. This closes a lost-wakeup window where the render thread could evaluate its wait predicate before the stop store and enter the wait after an unsynchronized notification.
+- These are source-level corrections only. No NDK build or Mali-device test has been performed. Remaining lifecycle risks include detached-thread restart/duplicate-start behavior, context-loss recovery, and surface creation failure retry behavior.

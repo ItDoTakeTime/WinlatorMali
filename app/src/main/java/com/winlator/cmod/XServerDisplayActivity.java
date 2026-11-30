@@ -639,7 +639,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         xServer.setWinHandler(winHandler);
         advertisePanelRefreshRates();
 
-        boolean[] winStarted = {false};
+        AtomicBoolean winStarted = new AtomicBoolean();
         android.os.Handler startupHandler = new android.os.Handler(getMainLooper());
 
         // Add the OnWindowModificationListener for dynamic workarounds
@@ -652,7 +652,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                         && firstDri3PresentLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_dri3_present", window);
                 }
-                if (!winStarted[0] && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
+                if (!winStarted.get() && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
                     Log.d("XServerDisplayActivity", "startup content (direct): " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight() + " app=" + window.isApplicationWindow());
                     onStartupContent();
                 }
@@ -673,7 +673,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                         && firstApplicationContentLogged.compareAndSet(false, true)) {
                     logStartupPerformanceEvent("first_application_content", window);
                 }
-                if (!winStarted[0] && window != null && window.isApplicationWindow()) {
+                if (!winStarted.get() && window != null && window.isApplicationWindow()) {
                     Log.d("XServerDisplayActivity", "startup content: " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight());
                     onStartupContent();
                 }
@@ -683,14 +683,13 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             // drawing has been still for a moment, at most a few seconds after the first content.
             private long firstContentAt = 0;
 
-            private void onStartupContent() {
+            private synchronized void onStartupContent() {
                 long now = android.os.SystemClock.uptimeMillis();
                 if (firstContentAt == 0) firstContentAt = now;
                 long closeAt = Math.min(now + 600, firstContentAt + 5000);
                 startupHandler.removeCallbacksAndMessages(null);
                 startupHandler.postAtTime(() -> {
-                    if (winStarted[0]) return;
-                    winStarted[0] = true;
+                    if (!winStarted.compareAndSet(false, true)) return;
                     Log.d("XServerDisplayActivity", "startup screen closed");
                     if (xServerView != null) xServerView.setCursorVisible(true);
                     preloaderDialog.closeOnUiThread();
@@ -707,7 +706,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 Log.d("XServerDisplayActivity", "onMapWindow: Mapping window: " + window.getClassName());
                 // A mapped window has nothing drawn yet (the Wine desktop takes seconds to paint): the startup screen
                 // stays until a window gets content (or the startup watchdog gives up).
-                if (!winStarted[0]) preloaderDialog.setStatus(getString(shortcut != null ? R.string.waiting_for_render : R.string.waiting_for_container_render));
+                if (!winStarted.get()) preloaderDialog.setStatus(getString(shortcut != null ? R.string.waiting_for_render : R.string.waiting_for_container_render));
                 assignTaskAffinity(window);
             }
 

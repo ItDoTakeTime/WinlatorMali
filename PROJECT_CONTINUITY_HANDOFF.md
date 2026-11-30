@@ -694,3 +694,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Removed the earlier wait. The GL blit remains ordered in the same context, and `generate()` still completes all preceding GL work before Vulkan reads the input. When no generated pair is requested, the host no longer blocks the CPU merely to retain a frame for future history.
 - This removes a redundant synchronization point from the CPU fallback path; no FPS or latency gain is claimed without device profiling. Source change requires CI confirmation and Mali runtime measurement.
 
+### FrameGen queries AHardwareBuffer usage before optional storage allocation
+- Commit 123b16c58b2232014a0f4ee1d0c83fb69b73b4c0 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The previous path allocated every output AHardwareBuffer with `AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER` before probing whether the exact external storage-image usage was importable. A device without AHB storage-image support could therefore fail allocation before reaching the intended sampled+transfer fallback.
+- `createShared()` now queries `VkAndroidHardwareBufferUsageANDROID` together with external-image properties for the mandatory base usage and, for the output, the optional storage usage. It retains driver-returned vendor usage bits, adds the GL framebuffer usage needed by the host, and requests GPU_DATA_BUFFER only when the storage query is importable, extent-compatible and explicitly returns both GPU_DATA_BUFFER and GPU_SAMPLED_IMAGE.
+- If the optional storage allocation or AHardwareBuffer import-properties query fails, it retries with the previously validated sampled+transfer base usage and clears `VK_IMAGE_USAGE_STORAGE_BIT`. The ZeroFG internal-image/transfer fallback is therefore reachable even when an OEM allocator rejects the optional storage usage.
+- The Vulkan specification's AHardwareBuffer usage-equivalence table maps GPU_DATA_BUFFER to VK_IMAGE_USAGE_STORAGE_BIT for non-BLOB image formats (footnote 4), and provides VkAndroidHardwareBufferUsageANDROID to query optimal usage flags. This does not imply that every Mali driver supports this storage path; the explicit fallback remains required.
+- Source change only; CI build, validation layers, AHardwareBuffer allocation/import, and Dimensity 8400 runtime behavior remain to be checked.
+

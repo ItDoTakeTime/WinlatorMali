@@ -917,6 +917,7 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `PerformanceManager` lifecycle, live-settings, PID-update, initialization, and support-query entry points are also synchronized. This serializes callbacks from the UI lifecycle and the guest-launcher termination thread around `currentGuestPid` and `isSessionActive`, as well as the downstream tuning snapshot operations.
 - Guest root affinity restoration now rechecks the captured `/proc/<pid>/stat` start-time identity immediately before invoking taskset, matching the existing identity check for child processes and narrowing the PID-reuse window.
 - Stale-session cleanup now handles a missing per-process start-time map without passing a null value to `ConcurrentHashMap.remove(key, value)`, avoiding a cleanup-time `NullPointerException` if the two snapshot maps ever become inconsistent.
+- Affinity application now also discards a saved mask when the root start-time map or root identity entry is missing. It no longer reuses an unverifiable old mask for a numeric PID that may have been recycled.
 - This is source-level hardening. Android build, lifecycle concurrency stress, taskset permission behavior, and device runtime validation remain pending; no affinity or FPS improvement is claimed.
 
 ### Affinity snapshot synchronization APK build verification

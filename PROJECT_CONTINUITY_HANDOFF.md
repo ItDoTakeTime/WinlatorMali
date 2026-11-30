@@ -499,3 +499,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The foreign-family acquire/release barriers are consistent with the intended external ownership contract at the code level, but the inter-API ownership/layout sequence still requires validation-layer and Mali-driver testing. No conclusion of runtime correctness is asserted.
 - No source change was warranted by this pass. A follow-up should consider robust physical-device enumeration/selection (currently the code asks for one physical device and uses the first), and should prioritize actual build/validation evidence over speculative edits.
 - No Android build, CI result, device test, or Vulkan validation-layer run was performed.
+
+
+### FrameGen device selection and feature-chain audit (review-only)
+- Reviewed the current physical-device enumeration, queue-family selection, feature negotiation chain, and ZeroFG image wrapping contract in `frame_gen.cpp` and `frame_gen.hpp`.
+- The Vulkan enumeration currently requests a single physical-device handle and uses that first result. This is valid for obtaining one enumerated device, but is not a robust selection policy if a loader exposes multiple devices; a future improvement could enumerate all and explicitly score for Vulkan 1.3, compute queue availability, required AHB/foreign-family extensions, and required feature support before creating the device. This is recorded as a potential portability issue, not a confirmed Dimensity failure.
+- Feature enablement appears conservative in the inspected chain: Vulkan 1.2 shaderFloat16 and Vulkan 1.3 synchronization2 are copied from queried support, and ZeroFG receives enabled capability flags; storage-image extended formats are likewise enabled only when queried. The implementation still depends on the engine's own compatibility checks.
+- No source change was made: no evidence from runtime or validation currently justifies modifying this selection/feature logic. No compile, APK CI, device test, or validation-layer run was performed.

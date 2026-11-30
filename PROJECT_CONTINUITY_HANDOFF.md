@@ -336,3 +336,17 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
   - Driver extraction uses `filesDir/contents/adrenotools/<driver-id>/`, matching the native path builder.
 - The selected custom-driver directory and temp directory are under app-internal `filesDir`, matching the adrenotools requirement that custom driver libraries not be loaded from shared/external storage. The hook directory is `ApplicationInfo.nativeLibraryDir`, matching the header's required hook location.
 - This resolves the previous source-inspection uncertainty about the adrenotools API and JNI signatures. It does not establish that a given custom driver is compatible with Mali; the feature is intended for driver packages explicitly selected by the app and remains diagnostic-loader code. No native build or device test was performed.
+
+
+### Drawable compositor shader failure handling
+- Commit `820cd6362d8ce97e0035ff6a41599634b134b54e` fixes a derived-constructor failure path in `DrawableShader`: uniform locations are queried only after the base `Shader` has compiled, linked, and created its vertex buffer successfully. Previously, a failed base constructor left `programId == 0`, but the derived constructor still called `glGetUniformLocation(0, ...)`.
+- Commit `74924fbba71b96d28153a94409ff4e09d13cc318` guards the compositor's frame and drawable entry points against a null or invalid `DrawableShader`. This prevents follow-on uniform updates and `glDrawArrays` calls when the Mali GLES compiler rejects the compositor program.
+- This is a safe-failure guard, not a rendering fallback: if the core compositor shader fails, the frame is skipped. A CPU compositor is not appropriate as an implicit fallback because it would be a substantial architecture and performance regression. Runtime shader diagnostics should be collected on the target driver if this occurs.
+- No NDK build or Mali-device shader compiler test has been run.
+
+### Branch-push APK CI
+- Commit `45d4240c6e24a7e80be2a928219361fda56aa164` updates `.github/workflows/build-apk.yml`.
+- The existing workflow was limited to `workflow_dispatch`; it now also runs on pushes to `winlator-mali-1.2-baseline`.
+- Push builds default to the `standard` flavor and `debug` build type. Manual workflow dispatch retains its flavor/build-type choices, including `all`.
+- The workflow uses the repository's configured Java 17, Android SDK 34, build-tools 35.0.0, CMake 3.22.1, and NDK 29.0.14206865.
+- No workflow run was present before enabling the push trigger. The next push should create the first CI run; check its result before treating any native change as build-verified.

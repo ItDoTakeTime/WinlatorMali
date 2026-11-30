@@ -23,6 +23,7 @@ class ParseWinlatorLogcatTest(unittest.TestCase):
         self.assertEqual("1840", rows[0]["elapsed_ms"])
         self.assertEqual("Main Gaming Container", rows[0]["container"])
         self.assertEqual("My Game", rows[0]["shortcut"])
+        self.assertEqual("4567", rows[0]["event_pid"])
         self.assertEqual("GameWindow", rows[0]["window_class"])
 
     def test_ignores_unrelated_and_malformed_lines(self):

@@ -56,6 +56,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Patch commit `e0d1c47eeb4ded8d74ac388849eec4195166941f`: switches row copies to `memmove`, and reverses row iteration for same-buffer downward copies to avoid overwriting source rows before they are read. Whole-buffer copy also uses `memmove`.
 - This is a correctness hardening, not a performance claim. The JNI routine has no runtime tests yet; buffer geometry, clipping and other copy paths remain unvalidated. No build/device test.
 
+### EGLImage-backed texture allocation hardening
+- File: `app/src/main/cpp/winlator/renderer/egl.cpp`, `EGLRenderer::allocateTextureDirect()`.
+- Commit `7c0281a8be8ad43845b09075c0ae7042561ae5f9`: drains pre-existing GLES errors before allocation so unrelated stale GL errors do not masquerade as texture creation failures; checks texture name generation and binding; checks the EGLImage attachment operation; and explicitly cleans up texture/image resources on failure.
+- Scope is allocation-path robustness only. This does not claim that the Android Mali blob supports all EGLImage/GL extension paths; existing extension availability and device validation remain required. No build or device test has run.
+
 ## Current status
 - Instrumentation patch is committed to the target branch.
 - This handoff file is being added now.

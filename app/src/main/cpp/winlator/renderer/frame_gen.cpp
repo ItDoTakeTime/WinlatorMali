@@ -496,11 +496,6 @@ bool FrameGen::generate(float phase) {
 bool FrameGen::record(float phase, VkSemaphore wait) {
     Shared &previous = slots[1 - current];
     Shared &latest = slots[current];
-    VkResult resetFence = vkResetFences(device, 1, &fence);
-    if (resetFence != VK_SUCCESS) {
-        FG_LOG("reset fence failed: %d", (int)resetFence);
-        return false;
-    }
     VkResult resetCommand = vkResetCommandBuffer(cmd, 0);
     if (resetCommand != VK_SUCCESS) {
         FG_LOG("reset command buffer failed: %d", (int)resetCommand);
@@ -569,6 +564,13 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
     }
     if (status != zerofg::Status::kSuccess) {
         FG_LOG("interpolate: %d", (int)status);
+        return false;
+    }
+    // Reset only once recording and interpolation have succeeded. Resetting earlier leaves
+    // an unsignaled fence behind if a recording error prevents submission.
+    VkResult resetFence = vkResetFences(device, 1, &fence);
+    if (resetFence != VK_SUCCESS) {
+        FG_LOG("reset fence failed: %d", (int)resetFence);
         return false;
     }
     const VkPipelineStageFlags waitStage = VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;

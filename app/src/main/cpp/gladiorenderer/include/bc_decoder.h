@@ -1,4 +1,5 @@
 #include <limits.h>
+#include <string.h>
 // based on SwiftShader (https://github.com/google/swiftshader/blob/master/src/Device/BC_Decoder.cpp)
 
 #ifndef BC_DECODER_H
@@ -133,63 +134,55 @@ static inline void BCDecoder_decodeThread(void* param) {
     const int stride = task->width * 4;
     const int dx = 4 * BC_BLOCK;
     const int dy = stride * BC_BLOCK;
+    const int blocksPerRow = BC_ROUNDUP(task->width) / BC_BLOCK;
+    const int blockSize = (task->bcN == 1 || task->bcN == 4) ? 8 : 16;
+    const uint8_t* srcRow = task->src;
 
-    switch (task->bcN) {
-        case 1: {
-            const BCColor* color = (const BCColor*)task->src;
-            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
-                uint8_t* dstRow = task->dst;
-                for (x = 0; x < task->width; x += BC_BLOCK, color++, dstRow += dx) {
-                    BCDecoder_decodeColor(color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, false);
+    for (int y = task->startY; y < task->endY; y += BC_BLOCK, srcRow += blocksPerRow * blockSize, task->dst += dy) {
+        uint8_t* dstRow = task->dst;
+        for (int x = 0; x < task->width; x += BC_BLOCK, dstRow += dx) {
+            const uint8_t* block = srcRow + (x / BC_BLOCK) * blockSize;
+            switch (task->bcN) {
+                case 1: {
+                    BCColor color;
+                    memcpy(&color, block, sizeof(color));
+                    BCDecoder_decodeColor(&color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, false);
+                    break;
+                }
+                case 2: {
+                    uint64_t alpha;
+                    BCColor color;
+                    memcpy(&alpha, block, sizeof(alpha));
+                    memcpy(&color, block + 8, sizeof(color));
+                    BCDecoder_decodeColor(&color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, true);
+                    BCDecoder_decodeAlpha(alpha, dstRow, x, y, task->width, task->endY, stride);
+                    break;
+                }
+                case 3: {
+                    uint64_t alpha;
+                    BCColor color;
+                    memcpy(&alpha, block, sizeof(alpha));
+                    memcpy(&color, block + 8, sizeof(color));
+                    BCDecoder_decodeColor(&color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, true);
+                    BCDecoder_decodeChannel(alpha, dstRow, x, y, task->width, task->endY, stride, 3, task->isSigned);
+                    break;
+                }
+                case 4: {
+                    uint64_t red;
+                    memcpy(&red, block, sizeof(red));
+                    BCDecoder_decodeChannel(red, dstRow, x, y, task->width, task->endY, stride, 0, task->isSigned);
+                    break;
+                }
+                case 5: {
+                    uint64_t red;
+                    uint64_t green;
+                    memcpy(&red, block, sizeof(red));
+                    memcpy(&green, block + 8, sizeof(green));
+                    BCDecoder_decodeChannel(red, dstRow, x, y, task->width, task->endY, stride, 0, task->isSigned);
+                    BCDecoder_decodeChannel(green, dstRow, x, y, task->width, task->endY, stride, 1, task->isSigned);
+                    break;
                 }
             }
-            break;
-        }
-        case 2: {
-            const uint64_t* alpha = (const uint64_t*)task->src;
-            const BCColor* color = (const BCColor*)(task->src + 8);
-            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
-                uint8_t* dstRow = task->dst;
-                for (x = 0; x < task->width; x += BC_BLOCK, alpha += 2, color += 2, dstRow += dx) {
-                    BCDecoder_decodeColor(color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, true);
-                    BCDecoder_decodeAlpha(*alpha, dstRow, x, y, task->width, task->endY, stride);
-                }
-            }
-            break;
-        }
-        case 3: {
-            const uint64_t* alpha = (const uint64_t*)task->src;
-            const BCColor* color = (const BCColor*)(task->src + 8);
-            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
-                uint8_t* dstRow = task->dst;
-                for (x = 0; x < task->width; x += BC_BLOCK, alpha += 2, color += 2, dstRow += dx) {
-                    BCDecoder_decodeColor(color, dstRow, x, y, task->width, task->endY, stride, task->isAlpha, true);
-                    BCDecoder_decodeChannel(*alpha, dstRow, x, y, task->width, task->endY, stride, 3, task->isSigned);
-                }
-            }
-            break;
-        }
-        case 4: {
-            const uint64_t* red = (const uint64_t*)task->src;
-            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
-                uint8_t* dstRow = task->dst;
-                for (x = 0; x < task->width; x += BC_BLOCK, red++, dstRow += dx) {
-                    BCDecoder_decodeChannel(*red, dstRow, x, y, task->width, task->endY, stride, 0, task->isSigned);
-                }
-            }
-            break;
-        }
-        case 5: {
-            const uint64_t* red = (const uint64_t*)task->src;
-            const uint64_t* green = (const uint64_t*)(task->src + 8);
-            for (int x, y = task->startY; y < task->endY; y += BC_BLOCK, task->dst += dy) {
-                uint8_t* dstRow = task->dst;
-                for (x = 0; x < task->width; x += BC_BLOCK, red += 2, green += 2, dstRow += dx) {
-                    BCDecoder_decodeChannel(*red, dstRow, x, y, task->width, task->endY, stride, 0, task->isSigned);
-                    BCDecoder_decodeChannel(*green, dstRow, x, y, task->width, task->endY, stride, 1, task->isSigned);
-                }
-            }
-            break;
         }
     }
 }

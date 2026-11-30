@@ -854,3 +854,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Artifact ID: `15404032853` (`winlator-mali--`, 407,392,861 bytes).
 - The built `PerformanceManager.java` blob SHA matches the current branch. This confirms compilation/packaging of restoration before PID replacement in both `onGameStart()` and `updateGuestPid()`. It does not validate overlapping sessions on a device.
 
+### Strict guest cpuset affinity APK build verification
+- Source commit: `9dc6f8408a08c20fe8180b50d23a952b6ca6bc25`.
+- GitHub Actions run `46473095647` completed successfully; APK build and artifact upload both succeeded.
+- Artifact ID: `15404985377` (`winlator-mali--`, 407,392,997 bytes).
+- Built-source blob SHAs for `CpuTopology.java`, `PerformanceManager.java`, and `ProcessHelper.java` exactly match the current branch. This confirms compilation/packaging of guest-specific cpuset validation, frequency-policy fallback, affinity snapshot/restore, full-width taskset masks, and game-start/PID-replacement tuning cleanup.
+- No Dimensity device test, taskset runtime test, or sustained thermal/performance benchmark has been run.
+

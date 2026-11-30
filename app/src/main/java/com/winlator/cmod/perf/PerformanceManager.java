@@ -33,7 +33,7 @@ public class PerformanceManager {
 
     public static void onGameStart(Activity activity, int guestRootPid, SharedPreferences prefs) {
         if (activity == null) return;
-        if (currentGuestPid > 0 && currentGuestPid != guestRootPid) {
+        if (currentGuestPid > 0 && (currentGuestPid != guestRootPid || !isSessionActive)) {
             PerfPriority.restore();
             CpuTopology.restoreGuestAffinity(currentGuestPid);
         }
@@ -76,7 +76,8 @@ public class PerformanceManager {
 
     public static void onGameResume(Activity activity, int guestRootPid) {
         if (activity == null) return;
-        if (guestRootPid > 0 && currentGuestPid > 0 && currentGuestPid != guestRootPid) {
+        if (guestRootPid > 0 && currentGuestPid > 0 &&
+                (currentGuestPid != guestRootPid || !isSessionActive)) {
             PerfPriority.restore();
             CpuTopology.restoreGuestAffinity(currentGuestPid);
         }
@@ -129,7 +130,15 @@ public class PerformanceManager {
         if (samsungDriver != null && samsungDriver.isSupported()) {
             samsungDriver.stopBoost();
         }
-        currentGuestPid = -1;
+        boolean pendingPriorityRestore = PerfPriority.hasPendingRestoration();
+        boolean pendingAffinityRestore = CpuTopology.hasPendingAffinityRestore(currentGuestPid);
+        if (!pendingPriorityRestore && !pendingAffinityRestore) {
+            currentGuestPid = -1;
+        } else {
+            Log.w(TAG, "Keeping guest PID " + currentGuestPid +
+                    " for a later restoration retry (priorityPending=" + pendingPriorityRestore +
+                    ", affinityPending=" + pendingAffinityRestore + ")");
+        }
         Log.d(TAG, "Performance profile restored on game stop");
     }
 
@@ -168,7 +177,7 @@ public class PerformanceManager {
 
     public static void updateGuestPid(Activity activity, int pid) {
         if (pid <= 0) return;
-        if (currentGuestPid > 0 && currentGuestPid != pid) {
+        if (currentGuestPid > 0 && (currentGuestPid != pid || !isSessionActive)) {
             PerfPriority.restore();
             CpuTopology.restoreGuestAffinity(currentGuestPid);
         }

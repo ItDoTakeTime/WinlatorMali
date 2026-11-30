@@ -33,6 +33,10 @@ public class PerformanceManager {
 
     public static void onGameStart(Activity activity, int guestRootPid, SharedPreferences prefs) {
         if (activity == null) return;
+        if (currentGuestPid > 0 && currentGuestPid != guestRootPid) {
+            PerfPriority.restore();
+            CpuTopology.restoreGuestAffinity(currentGuestPid);
+        }
         currentGuestPid = guestRootPid;
         isSessionActive = true;
 

@@ -329,10 +329,13 @@ void EGLRenderer::renderingThreadLoop() {
                 printf("Failed to draw frame");
 
                 int error = eglGetError();
-                if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW)
+                if (error == EGL_BAD_SURFACE || error == EGL_BAD_NATIVE_WINDOW) {
                     badSurface = true;
-                else if (error == EGL_CONTEXT_LOST)
+                    requestUpdate = true;
+                } else if (error == EGL_CONTEXT_LOST) {
                     badContext = true;
+                    requestUpdate = true;
+                }
             }
         }
     }

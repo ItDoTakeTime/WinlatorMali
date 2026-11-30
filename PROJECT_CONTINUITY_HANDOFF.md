@@ -903,3 +903,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - A guest child may daemonize/reparent after it was pinned. Dropping its snapshot merely because it left the current subtree would leave that still-running process on the temporary big-core mask.
 - Restoration now unions the saved per-process PID set with the current guest subtree. Previously saved detached descendants are restored only if their /proc/<pid>/stat start time still matches the captured identity; exited or PID-reused entries are discarded. New current descendants without a saved entry are restored to the root's original mask because they inherited the temporary mask.
 - This restores tracked descendants without blindly applying a PID-only snapshot to a reused identifier. Source-only; build and runtime process-reparenting/PID-reuse tests pending.
+### Pause/stop always restore process tuning even without an Activity reference
+- Commit `c22851dc7fd258dcef400c243491c1b43f20b878` updates `PerformanceManager.java`.
+- `onGamePause(null)` and `onGameStop(null)` previously returned before restoring thread priorities and guest affinity. These process-level operations do not require an Activity.
+- Lifecycle callbacks now guard only Activity-dependent Game Mode signaling; sustained-performance handling already accepts null. Priority restoration, affinity restoration, Samsung boost teardown, and session-state cleanup still run.
+- Source-only; APK build and null-Activity lifecycle testing pending.

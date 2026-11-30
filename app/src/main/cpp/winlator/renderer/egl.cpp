@@ -673,7 +673,8 @@ EGLBoolean EGLRenderer::drawFrame() {
                     glDisable(GL_SCISSOR_TEST);
                     captureFrame("gen", float(p));
                     presentAt(fgNextPresent);
-                    eglSwapBuffers(display, surface);
+                    if (eglSwapBuffers(display, surface) != EGL_TRUE)
+                        return EGL_FALSE;
                     fgNextPresent += step;
                     fgShownFrames++;
                 }

@@ -560,3 +560,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The frame-generation loop previously ignored the return value of `eglSwapBuffers()` for generated frames. A failed swap could therefore be followed by more generated-frame scheduling/presentation, while the outer render loop never received that failure to classify `EGL_BAD_SURFACE`, `EGL_BAD_NATIVE_WINDOW`, or `EGL_CONTEXT_LOST` and enter its existing recovery path.
 - Generated-frame swaps now return `EGL_FALSE` immediately on failure, matching the final real-frame swap contract and allowing `renderingThreadLoop()` to process the EGL error.
 - Source-level fix only. No Android build, EGL fault injection, Mali-device test, or performance measurement was performed.
+
+### EGL render-loop recovery wake-up
+- Commit 04a5f50f7a308e7ac2438da0c8056ec442275152 updates `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- The render loop's condition-variable predicate waits for stop/state/events/`requestUpdate`, but EGL draw failures previously only set the local `badSurface` or `badContext` flags. With no unrelated event, the next loop iteration could sleep before reaching the existing invalidation/recreation code.
+- Classification of `EGL_BAD_SURFACE`, `EGL_BAD_NATIVE_WINDOW`, and `EGL_CONTEXT_LOST` now also sets `requestUpdate`. The same render thread therefore immediately re-enters the loop, processes the recovery flags, and attempts the existing surface/context recreation path.
+- This complements commit 789d396119445c62fcbf87c35538e448f04231e6, which propagates generated-frame swap failures into this classifier. Source-level fix only; no build, EGL fault injection, Mali-device test, or performance measurement was performed.

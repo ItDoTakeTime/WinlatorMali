@@ -132,6 +132,32 @@ static void testBc4NonAlignedMultiBlockGrid(void) {
     }
 }
 
+static void testSignedBc4EndpointBytes(void) {
+    uint8_t compressed[8] = {0x80, 0x7F, 0, 0, 0, 0, 0, 0};
+    uint8_t output[4 * 4 * 4];
+    memset(output, 0, sizeof(output));
+    BCDecoder_decode(compressed, output, 4, 4, 4, false, NULL);
+    for (int pixel = 0; pixel < 16; pixel++) {
+        assert(output[pixel * 4] == 0x80);
+        assert(output[pixel * 4 + 1] == 0);
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
+static void testSignedBc5EndpointBytes(void) {
+    uint8_t compressed[16] = {0x81, 0x7F, 0, 0, 0, 0, 0, 0, 0xFE, 0x7F, 0, 0, 0, 0, 0, 0};
+    uint8_t output[4 * 4 * 4];
+    memset(output, 0, sizeof(output));
+    BCDecoder_decode(compressed, output, 4, 4, 5, false, NULL);
+    for (int pixel = 0; pixel < 16; pixel++) {
+        assert(output[pixel * 4] == 0x81);
+        assert(output[pixel * 4 + 1] == 0xFE);
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
 static void testParallelBc4MatchesSerial(void) {
     const int width = 9;
     const int height = 256;
@@ -204,7 +230,7 @@ int main(void) {
     testBc4OutputChannelsInitialized();
     testBc5OutputChannelsInitialized();
     testBc5PartialBlockDimensions();
-    testBc4NonAlignedMultiBlockGrid();
+    testBc4NonAlignedMultiBlockGrid();\n    testSignedBc4EndpointBytes();\n    testSignedBc5EndpointBytes();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     testParallelBc4MatchesSerial();

@@ -818,3 +818,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Artifact ID: `15403045324` (`winlator-mali--`, approximately 407 MB).
 - The built source blobs for `CpuTopology.java`, `ProcessHelper.java`, and `PerformanceManager.java` match the current branch. This verifies Android compilation/packaging of the cpuset-aware detector, per-process affinity snapshots/restoration, full mask handling, and pause/resume/live-toggle lifecycle. No device-level CPU placement or thermal benchmark has been run.
 
+### Box64/FEX custom preset storage and import validation
+- Commits: `2649b6365fca3eb63ea68fae5d6acd601880d508`, `e0e2f0dfdb90cfde24c55352640423836a07242f`.
+- Both preset managers parse saved records with a bounded three-field split, skip malformed records, and use the validated iterator for lookup, edit, removal, and export.
+- Import splits metadata at the first colon, preserving colons inside values; requires a non-empty name and an EnvVars field; sanitizes record delimiters/newlines; and persists only a complete record. Imported IDs are regenerated.
+- Export uses validated records and sanitizes filenames to keep them within the Presets directory.
+- Source-only; Android build and import/export round-trip tests pending.
+

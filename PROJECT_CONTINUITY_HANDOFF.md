@@ -663,3 +663,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The path now requires all three facts before enabling the extension and creating exportable semaphores. Otherwise the existing EGL/CPU synchronization fallback remains active.
 - This is a defensive capability-contract check; it does not alter the mandatory AHardwareBuffer path. Source-only change; no NDK build, Vulkan validation, or Mali-device sync-FD test has been performed.
 
+### FrameGen candidate selection filters exact AHardwareBuffer import usages
+- Commit 53fdc736b664562ac272467406b16d17a5531959 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- Extension advertisement and compatible generic format features do not prove that a device can import the actual AHardwareBuffer-backed image usages FrameGen creates.
+- Candidate qualification now calls the already-resolved `vkGetPhysicalDeviceImageFormatProperties2` for the packed A2B10 format with the Android HardwareBuffer external handle type. It requires importability and handle compatibility for both sampled input images and the output's sampled+transfer-destination base usage. Optional output storage remains a later capability probe with the existing transfer fallback.
+- Runtime extent limits and the exact allocated AHardwareBuffer properties remain checked in `createShared()`; this early filter only prevents choosing a device that cannot satisfy the mandatory base import contracts at all.
+- Source-level change only. No NDK build, Vulkan validation-layer run, AHardwareBuffer import test, or Dimensity 8400 device test has been performed.
+

@@ -66,8 +66,31 @@ static void testHeightBeyondUint16(void) {
     free(output);
 }
 
+static void testBc4OutputChannelsInitialized(void) {
+    uint8_t compressed[8] = {25, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t output[4 * 4 * 4];
+    memset(output, 0xCD, sizeof(output));
+    BCDecoder_decode(compressed, output, 4, 4, 4, true, NULL);
+    for (int pixel = 0; pixel < 16; pixel++) {
+        assert(output[pixel * 4 + 1] == 0);
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
+static void testBc5OutputChannelsInitialized(void) {
+    uint8_t compressed[16] = {40, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t output[4 * 4 * 4];
+    memset(output, 0xCD, sizeof(output));
+    BCDecoder_decode(compressed, output, 4, 4, 5, true, NULL);
+    for (int pixel = 0; pixel < 16; pixel++) {
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
 int main(void) {
-    testBc4UsesEightByteBlocks();
+    testBc4UsesEightByteBlocks();\n    testBc4OutputChannelsInitialized();\n    testBc5OutputChannelsInitialized();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     puts("BC decoder tests passed");

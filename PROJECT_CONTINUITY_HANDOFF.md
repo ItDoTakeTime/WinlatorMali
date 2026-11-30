@@ -404,3 +404,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `initVulkan()` now routes failures after any Vulkan instance/device/resource acquisition through a centralized cleanup lambda invoking `destroy()`. This addresses leaked partially initialized instance/device objects, command pools/buffers, fences, semaphores, query pools and engine state on early failure.
 - Device-extension enumeration now checks both Vulkan return codes instead of trusting the count/fill calls.
 - This is defensive cleanup and keeps FrameGen failure isolated so normal renderer operation can continue without interpolation. No compile or Mali-device validation was performed. Additional audit remains necessary for physical-device selection, Vulkan feature/API compatibility, AHardwareBuffer memory-type validation, and synchronization failure behavior.
+
+
+### FrameGen AHardwareBuffer memory-import guard
+- Commit `bf1b074dd60d94074c208775dd3658d6dfe88d4c` updates `frame_gen.cpp` to reject AHardwareBuffer Vulkan import-property results with zero memoryTypeBits or zero allocationSize before invoking `__builtin_ctz` or allocating Vulkan memory.
+- This avoids undefined behavior from a zero-bit mask and rejects invalid import metadata early; resize failure continues to tear down shared allocations and disable FrameGen for that resolution.
+- No build or device validation performed.

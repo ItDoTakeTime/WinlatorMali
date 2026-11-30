@@ -145,9 +145,18 @@ bool FrameGen::initVulkan() {
         importSemaphoreFd = (PFN_vkImportSemaphoreFdKHR)vkGetDeviceProcAddr(device, "vkImportSemaphoreFdKHR");
         getSemaphoreFd = (PFN_vkGetSemaphoreFdKHR)vkGetDeviceProcAddr(device, "vkGetSemaphoreFdKHR");
         dupNativeFenceFd = (PFNEGLDUPNATIVEFENCEFDANDROIDPROC)eglGetProcAddress("eglDupNativeFenceFDANDROID");
-        syncFiles = importSemaphoreFd && getSemaphoreFd && dupNativeFenceFd &&
-                    vkCreateSemaphore(device, &sci, nullptr, &glDone) == VK_SUCCESS &&
-                    vkCreateSemaphore(device, &vci, nullptr, &vkDone) == VK_SUCCESS;
+        syncFiles = importSemaphoreFd && getSemaphoreFd && dupNativeFenceFd;
+        if (syncFiles && vkCreateSemaphore(device, &sci, nullptr, &glDone) != VK_SUCCESS)
+            syncFiles = false;
+        if (syncFiles && vkCreateSemaphore(device, &vci, nullptr, &vkDone) != VK_SUCCESS)
+            syncFiles = false;
+        if (!syncFiles) {
+            if (glDone) vkDestroySemaphore(device, glDone, nullptr);
+            if (vkDone) vkDestroySemaphore(device, vkDone, nullptr);
+            glDone = VK_NULL_HANDLE;
+            vkDone = VK_NULL_HANDLE;
+            FG_LOG("sync-file semaphores unavailable; using CPU synchronization fallback");
+        }
     }
     // The GPU time of each generated frame (read back one generation later, when it is done anyway).
     VkQueryPoolCreateInfo qpci{VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO};

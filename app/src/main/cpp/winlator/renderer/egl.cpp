@@ -881,26 +881,28 @@ void EGLRenderer::updateWindowPosition(Window* window) {
 void EGLRenderer::init() {
     EGLBoolean result;
 
-    if (display != EGL_NO_DISPLAY || context != EGL_NO_CONTEXT)
+    if (context != EGL_NO_CONTEXT)
         return;
 
-    display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (display == EGL_NO_DISPLAY) {
-        printf("Failed to get default display (EGL error 0x%x)", eglGetError());
-        return;
-    }
+        display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+        if (display == EGL_NO_DISPLAY) {
+            printf("Failed to get default display (EGL error 0x%x)", eglGetError());
+            return;
+        }
 
-    EGLint major = 0, minor = 0;
-    result = eglInitialize(display, &major, &minor);
-    if (result != EGL_TRUE) {
-        EGLint error = eglGetError();
-        printf("Failed to initialize EGL (error 0x%x)", error);
-        eglTerminate(display);
-        display = EGL_NO_DISPLAY;
-        return;
-    }
+        EGLint major = 0, minor = 0;
+        result = eglInitialize(display, &major, &minor);
+        if (result != EGL_TRUE) {
+            EGLint error = eglGetError();
+            printf("Failed to initialize EGL (error 0x%x)", error);
+            eglTerminate(display);
+            display = EGL_NO_DISPLAY;
+            return;
+        }
 
-    printf("Initialized egl major %d minor %d", major, minor);
+        printf("Initialized egl major %d minor %d", major, minor);
+    }
 
     result = eglBindAPI(EGL_OPENGL_ES_API);
     if (result != EGL_TRUE) {

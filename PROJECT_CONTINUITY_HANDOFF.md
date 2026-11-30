@@ -459,3 +459,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The ownership-barrier helper previously used non-zero source and destination access masks on both foreign-family acquire and release barriers. It now applies the conventional Vulkan ownership-transfer semantics: acquire barriers use a zero source access mask and TOP_OF_PIPE source stage, with destination access/stage covering the Vulkan work; release barriers use a zero destination access mask and BOTTOM_OF_PIPE destination stage, with source access/stage covering Vulkan work.
 - This is paired with the existing EGL native-fence/glFinish synchronization contract; barriers themselves do not replace external GL synchronization. Layout transitions and family indices are retained.
 - Source-only change. No validation-layer run, APK build, Mali-device test, or performance measurement has been performed. Confirm external ownership/layout sequencing with Vulkan validation before enabling FrameGen broadly.
+
+
+### Follow-up FrameGen sync-FD audit (review-only)
+- Re-reviewed `FrameGen::generate()` FD/semaphore import/export and EGL wait fallbacks in `frame_gen.cpp`; no additional change was made because current paths appear to close unconsumed descriptors and fall back to GL finish or bounded Vulkan fence waits, but this remains source-level review rather than runtime validation.
+- Remaining audit focus: imported AHardwareBuffer image-format/usage compatibility and ZeroFG engine's actual output-write path, including fallback when storage-image usage is unavailable. Do not assume external-format query success alone proves all storage usage requirements without verifying the applicable Vulkan properties/features and engine contract.
+- No target-device or validation-layer verification; this review is not a claim of confirmed correctness.

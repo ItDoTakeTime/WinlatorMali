@@ -76,6 +76,10 @@ public class PerformanceManager {
 
     public static void onGameResume(Activity activity, int guestRootPid) {
         if (activity == null) return;
+        if (guestRootPid > 0 && currentGuestPid > 0 && currentGuestPid != guestRootPid) {
+            PerfPriority.restore();
+            CpuTopology.restoreGuestAffinity(currentGuestPid);
+        }
         if (guestRootPid > 0) currentGuestPid = guestRootPid;
         isSessionActive = true;
 

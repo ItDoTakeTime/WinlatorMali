@@ -584,10 +584,17 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
         return true;
     };
 
-    if (!createVulkanImage()) {
+    auto retryWithoutStorage = [&]() {
         if (!storageSupported) return false;
-
-        FG_LOG("AHardwareBuffer storage image setup failed; retrying transfer fallback");
+        FG_LOG("AHardwareBuffer storage path rejected; retrying sampled/transfer fallback");
+        if (shared.eglImage != EGL_NO_IMAGE_KHR && eglDisplay != EGL_NO_DISPLAY) {
+            eglDestroyImageKHR(eglDisplay, shared.eglImage);
+            shared.eglImage = EGL_NO_IMAGE_KHR;
+        }
+        if (shared.texture) {
+            glDeleteTextures(1, &shared.texture);
+            shared.texture = 0;
+        }
         destroyVulkanImage();
         AHardwareBuffer_release(shared.buffer);
         shared.buffer = nullptr;
@@ -603,23 +610,31 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
             FG_LOG("AHardwareBuffer transfer fallback import properties unavailable");
             return false;
         }
-        if (!createVulkanImage()) return false;
-    }
+        return createVulkanImage();
+    };
 
-    // The GL side: a texture over the same buffer, and for a real frame a framebuffer the scene is copied into.
-    const EGLint attribs[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
-    shared.eglImage = eglCreateImageKHR(eglDisplay, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID,
-                                        eglGetNativeClientBufferANDROID(shared.buffer), attribs);
-    if (shared.eglImage == EGL_NO_IMAGE_KHR) return false;
-    glGenTextures(1, &shared.texture);
-    glBindTexture(GL_TEXTURE_2D, shared.texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, shared.eglImage);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    if (glGetError() != GL_NO_ERROR) return false;
+    if (!createVulkanImage() && !retryWithoutStorage()) return false;
+
+    // The GL side imports the same allocation. If the optional storage usage is
+    // rejected by EGL/GLES, retry once with the sampled+framebuffer base allocation.
+    auto createGlTexture = [&]() {
+        const EGLint attribs[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
+        shared.eglImage = eglCreateImageKHR(eglDisplay, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID,
+                                            eglGetNativeClientBufferANDROID(shared.buffer), attribs);
+        if (shared.eglImage == EGL_NO_IMAGE_KHR) return false;
+        glGetError();
+        glGenTextures(1, &shared.texture);
+        glBindTexture(GL_TEXTURE_2D, shared.texture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, shared.eglImage);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return shared.texture != 0 && glGetError() == GL_NO_ERROR;
+    };
+    if (!createGlTexture() && (!retryWithoutStorage() || !createGlTexture())) return false;
+
     if (!isOutput) {
         glGenFramebuffers(1, &shared.framebuffer);
         glBindFramebuffer(GL_FRAMEBUFFER, shared.framebuffer);

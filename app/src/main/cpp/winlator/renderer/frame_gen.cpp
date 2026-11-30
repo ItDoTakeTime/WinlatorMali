@@ -59,30 +59,76 @@ bool FrameGen::initVulkan() {
         (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceExternalSemaphoreProperties");
     if (!getFeatures2 || !getProperties2 || !getImageFormatProperties2) return fail();
 
-    uint32_t count = 1;
-    if (vkEnumeratePhysicalDevices(instance, &count, &physicalDevice) < 0 || count == 0) return fail();
-    VkPhysicalDeviceProperties props;
-    vkGetPhysicalDeviceProperties(physicalDevice, &props);
-    if (props.apiVersion < VK_API_VERSION_1_3) {
-        FG_LOG("Vulkan 1.3 is required (device has %u.%u)", VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion));
+    uint32_t count = 0;
+    VkResult enumerateResult = vkEnumeratePhysicalDevices(instance, &count, nullptr);
+    if (enumerateResult != VK_SUCCESS || count == 0) return fail();
+    std::vector<VkPhysicalDevice> devices(count);
+    enumerateResult = vkEnumeratePhysicalDevices(instance, &count, devices.data());
+    if (enumerateResult != VK_SUCCESS) return fail();
+    devices.resize(count);
+
+    VkPhysicalDeviceProperties props{};
+    std::vector<VkExtensionProperties> extensions;
+    std::vector<VkQueueFamilyProperties> familyProps;
+    family = UINT32_MAX;
+    int bestScore = -1;
+    for (VkPhysicalDevice candidate : devices) {
+        VkPhysicalDeviceProperties candidateProps{};
+        vkGetPhysicalDeviceProperties(candidate, &candidateProps);
+        if (candidateProps.apiVersion < VK_API_VERSION_1_3) continue;
+
+        uint32_t candidateExtCount = 0;
+        VkResult candidateExtResult = vkEnumerateDeviceExtensionProperties(
+            candidate, nullptr, &candidateExtCount, nullptr);
+        if (candidateExtResult != VK_SUCCESS) continue;
+        std::vector<VkExtensionProperties> candidateExtensions(candidateExtCount);
+        candidateExtResult = vkEnumerateDeviceExtensionProperties(
+            candidate, nullptr, &candidateExtCount, candidateExtensions.data());
+        if (candidateExtResult != VK_SUCCESS ||
+            !HasExtension(candidateExtensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME) ||
+            !HasExtension(candidateExtensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME))
+            continue;
+
+        uint32_t candidateFamilyCount = 0;
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &candidateFamilyCount, nullptr);
+        if (candidateFamilyCount == 0) continue;
+        std::vector<VkQueueFamilyProperties> candidateFamilies(candidateFamilyCount);
+        vkGetPhysicalDeviceQueueFamilyProperties(candidate, &candidateFamilyCount, candidateFamilies.data());
+
+        uint32_t candidateQueue = UINT32_MAX;
+        int candidateScore = -1;
+        for (uint32_t i = 0; i < candidateFamilyCount; i++) {
+            if (candidateFamilies[i].queueCount == 0 ||
+                !(candidateFamilies[i].queueFlags & VK_QUEUE_COMPUTE_BIT))
+                continue;
+            const bool computeOnly = !(candidateFamilies[i].queueFlags & VK_QUEUE_GRAPHICS_BIT);
+            const int score = computeOnly ? 1 : 0;
+            if (score > candidateScore) {
+                candidateScore = score;
+                candidateQueue = i;
+            }
+        }
+        if (candidateQueue == UINT32_MAX) continue;
+
+        // Prefer a dedicated compute family, then the newest Vulkan API. Keep ties
+        // deterministic by preserving the loader's enumeration order.
+        const int score = candidateScore * 1000000 + int(candidateProps.apiVersion & 0xFFFF);
+        if (score > bestScore) {
+            bestScore = score;
+            physicalDevice = candidate;
+            family = candidateQueue;
+            props = candidateProps;
+            familyProps = std::move(candidateFamilies);
+            extensions = std::move(candidateExtensions);
+        }
+    }
+    if (physicalDevice == VK_NULL_HANDLE) {
+        FG_LOG("no Vulkan 1.3 device exposes AHardwareBuffer, FOREIGN ownership and a compute queue");
         return fail();
     }
-
-    uint32_t families = 0;
-    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &families, nullptr);
-    std::vector<VkQueueFamilyProperties> familyProps(families);
-    vkGetPhysicalDeviceQueueFamilyProperties(physicalDevice, &families, familyProps.data());
-    family = UINT32_MAX;
-    for (uint32_t i = 0; i < families && family == UINT32_MAX; i++)
-        if (familyProps[i].queueFlags & VK_QUEUE_COMPUTE_BIT) family = i;
-    if (family == UINT32_MAX) return fail();
-
-    uint32_t extCount = 0;
-    VkResult extResult = vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, nullptr);
-    if (extResult != VK_SUCCESS) return fail();
-    std::vector<VkExtensionProperties> extensions(extCount);
-    extResult = vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, extensions.data());
-    if (extResult != VK_SUCCESS) return fail();
+    FG_LOG("selected Vulkan device %s (API %u.%u, compute family %u)",
+           props.deviceName, VK_VERSION_MAJOR(props.apiVersion),
+           VK_VERSION_MINOR(props.apiVersion), family);
     std::vector<const char *> enabled;
     if (!HasExtension(extensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME)) return fail();
     enabled.push_back(VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);

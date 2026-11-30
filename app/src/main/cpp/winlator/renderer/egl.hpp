@@ -70,7 +70,8 @@ class EGLRenderer {
         ANativeWindow *surfaceWindow = nullptr;
         std::vector<std::unique_ptr<struct RenderableWindow>> renderableWindows;
         std::thread renderingThread;
-        // Renderer startup is one-shot; the detached thread must never be duplicated.
+        std::mutex threadLifecycleLock;
+        // Renderer startup is one-shot; restart is allowed only after a future explicit lifecycle implementation.
         bool threadStarted = false;
         ViewTransformation viewTransformation;
         PostFX postFX;
@@ -164,6 +165,7 @@ class EGLRenderer {
         JNIXServer *xServer;
 
         EGLRenderer() {}
+        ~EGLRenderer() { stop(); }
         EGLRenderer(WindowManager *manager, CursorManager *cm, JNICache *c) : windowManager(manager), cursorManager(cm), cache(c) {}
 
         void updateScene();

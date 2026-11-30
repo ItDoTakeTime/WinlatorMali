@@ -31,3 +31,17 @@ void CursorManager::setRootCursor(std::unique_ptr<struct Cursor> cursor) {
 Cursor* CursorManager::getRootCursor() {
     return this->rootCursor.get();
 }
+
+void CursorManager::forEachDrawable(const std::function<void(Drawable *)>& callback) {
+    if (!callback)
+        return;
+
+    auto lock = cursorLock.lock();
+    if (rootCursor && rootCursor->image)
+        callback(rootCursor->image.get());
+
+    for (auto& [id, cursor] : cursors) {
+        if (cursor && cursor->image)
+            callback(cursor->image.get());
+    }
+}

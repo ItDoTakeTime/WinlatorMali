@@ -625,3 +625,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Review of the preceding global-priority capability patch found that it called `vkGetPhysicalDeviceQueueFamilyProperties2` directly, despite the existing initialization code explicitly resolving Vulkan 1.1 entry points through `vkGetInstanceProcAddr` because Android's minimum-level Vulkan loader may not export every later core symbol as a direct linkable entry point.
 - The queue-family-properties2 function is now resolved from the created instance and called through its function pointer. If the entry point is unavailable, HIGH priority probing is skipped and FrameGen uses default queue priority; the required compute path remains available.
 - This preserves the optional scheduling fallback and avoids introducing a new direct-link dependency. Source-only correction; no NDK compile, loader/API-level test, validation-layer run, or Android device test has been performed.
+
+
+### FrameGen external-semaphore capability query uses instance dispatch
+- Commit 6e72129cfbc746fdf48550b3a22f72df3a2a6ffe updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- A follow-up scan of every Vulkan call in the FrameGen translation unit found another Vulkan 1.1 physical-device query, `vkGetPhysicalDeviceExternalSemaphoreProperties`, still called directly even though this project already resolves Vulkan 1.1 entry points dynamically for compatibility with Android loaders at the minimum API level.
+- The function is now loaded with `vkGetInstanceProcAddr`. Sync-FD interop is considered available only when that function pointer and the existing EGL/Vulkan extension/entry-point requirements are all present; otherwise FrameGen selects its existing `glFinish()`/fence CPU synchronization fallback without calling a missing function.
+- The change does not weaken required AHardwareBuffer/foreign-queue support; it only gates the optional sync-file fast path. Source-only correction; no NDK link/API-level test, Android device test, or Vulkan validation run has been performed.

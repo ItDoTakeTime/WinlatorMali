@@ -12,6 +12,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * CPU Cluster topology detection and affinity manager.
@@ -19,6 +20,7 @@ import java.util.Map;
  */
 public class CpuTopology {
     private static final String TAG = "CpuTopology";
+    private static final ConcurrentHashMap<Integer, Integer> originalAffinityMasks = new ConcurrentHashMap<>();
 
     public static List<Integer> detectBigCoreIndices() {
         return detectBigCoreIndices(0);
@@ -188,20 +190,82 @@ public class CpuTopology {
         int mask = getBigCoreMask(guestRootPid);
         if (mask == 0) return 0;
 
+        if (!originalAffinityMasks.containsKey(guestRootPid)) {
+            int originalMask = getAllowedCpuMask(guestRootPid);
+            if (originalMask == 0) {
+                Log.w(TAG, "Cannot save original affinity for guest pid=" + guestRootPid +
+                        "; leaving affinity unchanged");
+                return 0;
+            }
+            originalAffinityMasks.putIfAbsent(guestRootPid, originalMask);
+        }
+
         int count = 0;
         if (ProcessHelper.setLinuxAffinity(guestRootPid, mask)) {
             count++;
         }
 
-        // Apply to all child processes in the guest subtree
+        // Apply to all child processes in the guest subtree. New children inherit
+        // the root's affinity and are restored with the same saved session mask.
         List<Integer> childPids = collectGuestPids(guestRootPid);
         for (int pid : childPids) {
             if (ProcessHelper.setLinuxAffinity(pid, mask)) {
                 count++;
             }
         }
-        Log.d(TAG, "Applied Big-Core affinity (mask=0x" + Integer.toHexString(mask) + ") to " + count + " processes");
+        Log.d(TAG, "Applied Big-Core affinity (mask=0x" + Integer.toHexString(mask) +
+                ") to " + count + " processes");
         return count;
+    }
+
+    public static int restoreGuestAffinity(int guestRootPid) {
+        if (guestRootPid <= 0) return 0;
+        Integer originalMask = originalAffinityMasks.get(guestRootPid);
+        if (originalMask == null || originalMask == 0) return 0;
+
+        if (!new File("/proc/" + guestRootPid).exists()) {
+            originalAffinityMasks.remove(guestRootPid, originalMask);
+            return 0;
+        }
+
+        int count = 0;
+        boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, originalMask);
+        if (allRestored) count++;
+        for (int pid : collectGuestPids(guestRootPid)) {
+            if (!new File("/proc/" + pid).exists()) continue;
+            if (ProcessHelper.setLinuxAffinity(pid, originalMask)) {
+                count++;
+            } else {
+                allRestored = false;
+            }
+        }
+
+        if (allRestored) originalAffinityMasks.remove(guestRootPid, originalMask);
+        Log.d(TAG, "Restored guest affinity (mask=0x" + Integer.toHexString(originalMask) +
+                ") on " + count + " processes; complete=" + allRestored);
+        return count;
+    }
+
+    private static int getAllowedCpuMask(int targetPid) {
+        List<Integer> onlineCpus = readCpuList("/sys/devices/system/cpu/online");
+        List<Integer> allowedCpus = readAllowedCpuList(targetPid);
+        if (allowedCpus.isEmpty()) allowedCpus = readAllowedCpuList(0);
+        if (allowedCpus.isEmpty()) allowedCpus = onlineCpus;
+        if (allowedCpus.isEmpty()) {
+            int count = Runtime.getRuntime().availableProcessors();
+            for (int cpu = 0; cpu < count && cpu < Integer.SIZE; cpu++) {
+                allowedCpus.add(cpu);
+            }
+        }
+
+        int mask = 0;
+        for (int cpu : allowedCpus) {
+            if ((onlineCpus.isEmpty() || onlineCpus.contains(cpu)) &&
+                    cpu >= 0 && cpu < Integer.SIZE) {
+                mask |= (1 << cpu);
+            }
+        }
+        return mask;
     }
 
     private static List<Integer> collectGuestPids(int rootPid) {

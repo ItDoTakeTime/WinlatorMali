@@ -697,12 +697,16 @@ bool FrameGen::generate(float phase) {
                 }
             }
         } else {
+            FG_LOG("Vulkan sync-FD export failed; disabling GPU synchronization fast path");
             if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
                 broken = true;
 
                 deviceBroken = true;
                 return false;
             }
+            // A failed export can leave vkDone's binary semaphore signaled. Do not
+            // signal it again on the next frame; continue with the CPU fence fallback.
+            syncFiles = false;
         }
     } else {
         if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {

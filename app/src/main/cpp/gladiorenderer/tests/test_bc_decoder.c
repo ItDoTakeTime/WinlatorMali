@@ -159,6 +159,40 @@ static void testParallelBc4MatchesSerial(void) {
     free(parallel);
 }
 
+static void testParallelBc5MatchesSerial(void) {
+    const int width = 7;
+    const int height = 132;
+    const int blockColumns = (width + 3) / 4;
+    const int blockRows = (height + 3) / 4;
+    const size_t compressedSize = (size_t)blockColumns * blockRows * 16;
+    const size_t outputSize = (size_t)width * height * 4;
+    uint8_t* compressed = malloc(compressedSize);
+    uint8_t* serial = malloc(outputSize);
+    uint8_t* parallel = malloc(outputSize);
+    assert(compressed && serial && parallel);
+
+    for (int i = 0; i < blockColumns * blockRows; i++) {
+        uint8_t* block = compressed + (size_t)i * 16;
+        block[0] = (uint8_t)(i % 180 + 30);
+        block[1] = 0;
+        memset(block + 2, (uint8_t)(i & 0xFF), 6);
+        block[8] = (uint8_t)(i % 160 + 50);
+        block[9] = 0;
+        memset(block + 10, (uint8_t)((i * 3) & 0xFF), 6);
+    }
+
+    BCDecoder_decode(compressed, serial, width, height, 5, true, NULL);
+    ThreadPool* pool = ThreadPool_init(4);
+    assert(pool);
+    BCDecoder_decode(compressed, parallel, width, height, 5, true, pool);
+    assert(memcmp(serial, parallel, outputSize) == 0);
+
+    ThreadPool_destroy(pool);
+    free(compressed);
+    free(serial);
+    free(parallel);
+}
+
 int main(void) {
     testBc4UsesEightByteBlocks();
     testBc4OutputChannelsInitialized();
@@ -168,6 +202,7 @@ int main(void) {
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     testParallelBc4MatchesSerial();
+    testParallelBc5MatchesSerial();
     puts("BC decoder tests passed");
     return 0;
 }

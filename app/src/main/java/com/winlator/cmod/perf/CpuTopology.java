@@ -255,6 +255,10 @@ public class CpuTopology {
         return count;
     }
 
+    public static boolean hasPendingAffinityRestore(int guestRootPid) {
+        return guestRootPid > 0 && originalAffinityMasks.containsKey(guestRootPid);
+    }
+
     public static int restoreGuestAffinity(int guestRootPid) {
         if (guestRootPid <= 0) return 0;
         ConcurrentHashMap<Integer, Integer> sessionMasks = originalAffinityMasks.get(guestRootPid);
@@ -276,11 +280,22 @@ public class CpuTopology {
         Integer rootMask = sessionMasks.get(guestRootPid);
         if (rootMask == null || rootMask == 0) return 0;
 
+        List<Integer> currentChildren = collectGuestPids(guestRootPid);
+        HashSet<Integer> currentChildSet = new HashSet<>(currentChildren);
+        // Do not retain snapshots for descendants that exited or were reparented
+        // outside this guest tree. They are intentionally no longer restore targets.
+        for (Integer savedPid : new ArrayList<>(sessionMasks.keySet())) {
+            if (savedPid != guestRootPid && !currentChildSet.contains(savedPid)) {
+                sessionMasks.remove(savedPid);
+                sessionStartTimes.remove(savedPid);
+            }
+        }
+
         int count = 0;
         boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
         if (allRestored) count++;
 
-        for (int pid : collectGuestPids(guestRootPid)) {
+        for (int pid : currentChildren) {
             Long expectedStartTime = sessionStartTimes.get(pid);
             long currentStartTime = ProcIdentity.readStartTime(pid);
             if (expectedStartTime != null && currentStartTime != expectedStartTime) {

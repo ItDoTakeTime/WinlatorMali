@@ -175,11 +175,13 @@ static VkResult enumerate_physical_devices() {
         return VK_ERROR_OUT_OF_HOST_MEMORY;
 
     result = enumeratePhysicalDevices(instance, &deviceCount, pdevices);
-
-    if (result != VK_SUCCESS)
+    if (result != VK_SUCCESS) {
+        free(pdevices);
         return result;
+    }
 
     physicalDevice = pdevices[0];
+    free(pdevices);
 
     if (physicalDevice == VK_NULL_HANDLE)
         return VK_ERROR_INITIALIZATION_FAILED;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <functional>
 
 #include "drawable.hpp"
 #include "renderer_jni.hpp"
@@ -41,4 +42,5 @@ class CursorManager {
         void addCursor(int id, std::unique_ptr<struct Cursor> cursor);
         void removeCursor(JNIEnv *env, Cursor *cursor);
         Cursor *getCursor(int id);
+        void forEachDrawable(const std::function<void(Drawable *)>& callback);
 };

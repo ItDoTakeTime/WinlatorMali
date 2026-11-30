@@ -532,15 +532,21 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
     // Ownership of the shared buffers comes from GL (the foreign queue) and goes back to it afterwards.
     auto transfer = [&](VkImage image, VkImageLayout from, VkImageLayout to, uint32_t srcFamily, uint32_t dstFamily) {
         VkImageMemoryBarrier b{VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER};
-        b.srcAccessMask = VK_ACCESS_MEMORY_WRITE_BIT;
-        b.dstAccessMask = VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT;
+        const bool acquire = srcFamily == foreignFamily;
+        // External ownership barriers use acquire/release access-mask semantics: an acquire
+        // has no source access, while a release has no destination access. GL is synchronized
+        // by the native-fence path (or glFinish fallback), not by these access masks.
+        b.srcAccessMask = acquire ? 0 : (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT);
+        b.dstAccessMask = acquire ? (VK_ACCESS_MEMORY_READ_BIT | VK_ACCESS_MEMORY_WRITE_BIT) : 0;
         b.oldLayout = from;
         b.newLayout = to;
         b.srcQueueFamilyIndex = srcFamily;
         b.dstQueueFamilyIndex = dstFamily;
         b.image = image;
         b.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-        vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, VK_PIPELINE_STAGE_ALL_COMMANDS_BIT, 0, 0, nullptr, 0,
+        const VkPipelineStageFlags srcStage = acquire ? VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT : VK_PIPELINE_STAGE_ALL_COMMANDS_BIT;
+        const VkPipelineStageFlags dstStage = acquire ? VK_PIPELINE_STAGE_ALL_COMMANDS_BIT : VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT;
+        vkCmdPipelineBarrier(cmd, srcStage, dstStage, 0, 0, nullptr, 0,
                              nullptr, 1, &b);
     };
     const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;

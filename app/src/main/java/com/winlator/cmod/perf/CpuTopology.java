@@ -267,21 +267,14 @@ public class CpuTopology {
         if (sessionMasks == null) return 0;
 
         if (!new File("/proc/" + guestRootPid).exists()) {
-            originalAffinityMasks.remove(guestRootPid, sessionMasks);
-            originalAffinityStartTimes.remove(guestRootPid);
-            return 0;
+            return restoreOrphanedGuestAffinity(guestRootPid, sessionMasks,
+                    originalAffinityStartTimes.get(guestRootPid), "guest root exited");
         }
         ConcurrentHashMap<Integer, Long> sessionStartTimes = originalAffinityStartTimes.get(guestRootPid);
         Long expectedRootStartTime = sessionStartTimes != null ? sessionStartTimes.get(guestRootPid) : null;
         if (expectedRootStartTime == null || ProcIdentity.readStartTime(guestRootPid) != expectedRootStartTime) {
-            originalAffinityMasks.remove(guestRootPid, sessionMasks);
-            if (sessionStartTimes != null) {
-                originalAffinityStartTimes.remove(guestRootPid, sessionStartTimes);
-            } else {
-                originalAffinityStartTimes.remove(guestRootPid);
-            }
-            Log.w(TAG, "Guest root PID identity changed or identity snapshot missing; discarded stale affinity snapshot for pid=" + guestRootPid);
-            return 0;
+            return restoreOrphanedGuestAffinity(guestRootPid, sessionMasks,
+                    sessionStartTimes, "guest root identity changed or missing");
         }
         Integer rootMask = sessionMasks.get(guestRootPid);
         if (rootMask == null || rootMask == 0) return 0;
@@ -334,6 +327,56 @@ public class CpuTopology {
         Log.d(TAG, "Restored guest affinity on " + count +
                 " processes; complete=" + allRestored);
         return count;
+    }
+
+    private static int restoreOrphanedGuestAffinity(int guestRootPid,
+            ConcurrentHashMap<Integer, Integer> sessionMasks,
+            ConcurrentHashMap<Integer, Long> sessionStartTimes, String reason) {
+        if (sessionStartTimes == null) {
+            originalAffinityMasks.remove(guestRootPid, sessionMasks);
+            originalAffinityStartTimes.remove(guestRootPid);
+            Log.w(TAG, "Cannot verify orphaned guest descendants after " + reason +
+                    "; discarded unverifiable affinity snapshots for pid=" + guestRootPid);
+            return 0;
+        }
+
+        int rootMask = sessionMasks.getOrDefault(guestRootPid, 0);
+        sessionMasks.remove(guestRootPid);
+        sessionStartTimes.remove(guestRootPid);
+
+        int restored = 0;
+        boolean complete = true;
+        for (int pid : new HashSet<>(sessionMasks.keySet())) {
+            Long expectedStartTime = sessionStartTimes.get(pid);
+            long currentStartTime = ProcIdentity.readStartTime(pid);
+            if (expectedStartTime == null || currentStartTime <= 0 ||
+                    currentStartTime != expectedStartTime) {
+                sessionMasks.remove(pid);
+                sessionStartTimes.remove(pid);
+                continue;
+            }
+
+            int originalMask = sessionMasks.getOrDefault(pid, rootMask);
+            if (originalMask == 0 || !ProcessHelper.setLinuxAffinity(pid, originalMask)) {
+                complete = false;
+                continue;
+            }
+
+            sessionMasks.remove(pid);
+            sessionStartTimes.remove(pid);
+            restored++;
+        }
+
+        if (sessionMasks.isEmpty()) {
+            originalAffinityMasks.remove(guestRootPid, sessionMasks);
+            originalAffinityStartTimes.remove(guestRootPid, sessionStartTimes);
+        } else {
+            complete = false;
+        }
+
+        Log.w(TAG, "Restored " + restored + " identity-verified orphaned guest process(es) after " +
+                reason + "; complete=" + complete);
+        return restored;
     }
 
     private static int getAllowedCpuMask(int targetPid) {

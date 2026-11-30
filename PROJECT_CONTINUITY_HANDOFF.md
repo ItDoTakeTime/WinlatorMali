@@ -479,3 +479,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Image-format checks now chain `VkExternalImageFormatProperties` into the query result and validate external-memory importability and compatible AHB handle types for the exact base image usage (sampled input; sampled+transfer destination output).
 - The output storage-image usage is probed separately and enabled only when that expanded usage combination is also importable and compatible with the Android HardwareBuffer handle. Unsupported storage usage retains the prior non-storage fallback rather than assuming query success implies AHB compatibility.
 - Source-only fix. No build, validation-layer check, or Mali-device test has been performed; the ZeroFG output path/fallback semantics remain to be inspected.
+
+
+### FrameGen EGL extension-token parser correction
+- Source review found the extension-token boundary test in `HasEGLExtension()` comparing against a two-character escaped backslash-plus-zero literal (`'\\0'`) instead of the C++ null character (`'\0'`). That can make extension token parsing incorrect and is a compile-time warning/error risk depending on compiler settings.
+- Corrected the boundary comparison to the null character literal while preserving the space-token boundary check.
+- Source inspection only; compilation and EGL/Mali runtime validation remain outstanding.

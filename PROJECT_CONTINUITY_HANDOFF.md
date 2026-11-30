@@ -452,3 +452,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - EGL wait-sync completion is checked; if it fails, code falls back to a bounded Vulkan fence wait. The Vulkan fence waits in the remaining presentation fallback branches are now checked as well.
 - A failed bounded wait disables frame generation for the session rather than returning a generated texture whose GPU work may still be in flight.
 - No compile, driver test or timing/fault-injection validation has been performed.
+
+
+### FrameGen foreign-queue image ownership barrier semantics
+- Commit fb77f0f761f9b8a002780468ac2d151903046ec0 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The ownership-barrier helper previously used non-zero source and destination access masks on both foreign-family acquire and release barriers. It now applies the conventional Vulkan ownership-transfer semantics: acquire barriers use a zero source access mask and TOP_OF_PIPE source stage, with destination access/stage covering the Vulkan work; release barriers use a zero destination access mask and BOTTOM_OF_PIPE destination stage, with source access/stage covering Vulkan work.
+- This is paired with the existing EGL native-fence/glFinish synchronization contract; barriers themselves do not replace external GL synchronization. Layout transitions and family indices are retained.
+- Source-only change. No validation-layer run, APK build, Mali-device test, or performance measurement has been performed. Confirm external ownership/layout sequencing with Vulkan validation before enabling FrameGen broadly.

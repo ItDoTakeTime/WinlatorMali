@@ -784,6 +784,8 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
             drawable->glTexture = allocateTextureDirect(drawable->ahb);
         else if (drawable->data != nullptr) {
             drawable->glTexture = allocateTexture(drawable->width, drawable->height);
+            if (drawable->glTexture == nullptr)
+                return;
             drawable->glTexture->isDirty = true;
         }
     }
@@ -1117,23 +1119,55 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTextureDirect(AHardwareBuffer* h
 }
 
 std::unique_ptr<GLTexture> EGLRenderer::allocateTexture(int width, int height) {
+    if (width <= 0 || height <= 0)
+        return nullptr;
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    if (maxTextureSize <= 0 || width > maxTextureSize || height > maxTextureSize) {
+        printf("Drawable texture %dx%d exceeds GLES texture limit %d", width, height, maxTextureSize);
+        return nullptr;
+    }
+
     std::unique_ptr<GLTexture> texture = std::make_unique<GLTexture>();
 
+    while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(1, (GLuint *)&texture->id);
+    GLenum error = glGetError();
+    if (error != GL_NO_ERROR || texture->id == 0) {
+        printf("Failed to allocate drawable texture name (GL error 0x%x)", error);
+        return nullptr;
+    }
 
     glActiveTexture(GL_TEXTURE0);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, texture->id);
+    error = glGetError();
+    if (error != GL_NO_ERROR) {
+        printf("Failed to bind drawable texture (GL error 0x%x)", error);
+        glDeleteTextures(1, (GLuint *)&texture->id);
+        texture->id = 0;
+        return nullptr;
+    }
 
     const GLenum textureFormat = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
     glTexImage2D(GL_TEXTURE_2D, 0, textureFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, nullptr);
-
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    error = glGetError();
+    if (error == GL_NO_ERROR) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        error = glGetError();
+    }
 
     glBindTexture(GL_TEXTURE_2D, 0);
+    if (error != GL_NO_ERROR) {
+        printf("Failed to initialize drawable texture %dx%d (GL error 0x%x)", width, height, error);
+        glDeleteTextures(1, (GLuint *)&texture->id);
+        texture->id = 0;
+        return nullptr;
+    }
 
     return texture;
 }

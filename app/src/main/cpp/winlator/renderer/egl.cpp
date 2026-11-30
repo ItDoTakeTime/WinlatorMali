@@ -44,12 +44,12 @@ static bool hasGLExtension(const char *name, int contextVersion) {
 }
 
 void EGLRenderer::start() {
+    std::lock_guard<std::mutex> lifecycleLock(threadLifecycleLock);
     auto lock = renderLock.lock();
     if (threadStarted || stopped)
         return;
 
     renderingThread = std::thread(&EGLRenderer::renderingThreadLoop, this);
-    renderingThread.detach();
     threadStarted = true;
 }
 
@@ -99,9 +99,17 @@ void EGLRenderer::changeSurface(int width, int height) {
 }
 
 void EGLRenderer::stop() {
-    auto lock = renderLock.lock();
-    stopped = true;
-    renderLock.notify();
+    std::lock_guard<std::mutex> lifecycleLock(threadLifecycleLock);
+    {
+        auto lock = renderLock.lock();
+        stopped = true;
+        renderLock.notify();
+    }
+
+    // nativeStop() is a teardown boundary: do not return while the render thread
+    // can still touch the EGL display, native window, or renderer-owned GL objects.
+    if (renderingThread.joinable() && renderingThread.get_id() != std::this_thread::get_id())
+        renderingThread.join();
 }
 
 void EGLRenderer::pause() {

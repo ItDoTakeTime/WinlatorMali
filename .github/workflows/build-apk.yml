@@ -61,9 +61,6 @@ jobs:
       - name: Make Gradlew Executable
         run: chmod +x ./gradlew
 
-      - name: Run CPU-affinity unit tests
-        run: ./gradlew :app:testStandardDebugUnitTest --no-daemon --stacktrace
-
       - name: Run BC texture layout native tests
         run: |
           cc -std=c11 -Wall -Wextra -Werror -pedantic \
@@ -77,6 +74,19 @@ jobs:
             app/src/main/cpp/gladiorenderer/tests/test_bc_decoder.c \
             -o /tmp/test_bc_decoder
           /tmp/test_bc_decoder
+
+      - name: Run CPU-affinity unit tests
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testStandardDebugUnitTest --no-daemon --stacktrace 2>&1 | tee /tmp/gradle-unit-tests.log; then
+              exit 0
+            fi
+            status=${PIPESTATUS[0]}
+            if ! grep -Eq '429|Too Many Requests' /tmp/gradle-unit-tests.log || [ "$attempt" -eq 3 ]; then
+              exit "$status"
+            fi
+            sleep $((attempt * 10))
+          done
 
       - name: Run benchmark parser unit tests
         run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py' -v

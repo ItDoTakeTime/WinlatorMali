@@ -742,3 +742,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Artifact ID: `15401631617` (`winlator-mali--`, approximately 407 MB).
 - This source includes optional storage-to-transfer retries across AHardwareBuffer allocation/import, Vulkan image/view/memory creation, and EGL/GLES texture import, plus framebuffer completeness diagnostics. It confirms APK compilation/packaging only; no validation-layer or Dimensity 8400 runtime result is available.
 
+### CPU affinity detection respects online/allowed CPU IDs and avoids guessing
+- Commits 7ea557f540eceedb946aefd467977f7479bbb3f6 and 5b171f87da86176d4d2cef70600d8cf1b9fb6662 update `CpuTopology.java` and `ProcessHelper.java`.
+- The previous topology detector assumed CPU IDs were contiguous from zero and, when frequency data was unavailable, pinned the upper half of CPU IDs. Android CPU numbering and cpuset restrictions do not guarantee that ordering; on a big.LITTLE device this fallback can select the efficiency cluster or CPUs outside the app's allowed set.
+- Detection now parses `/sys/devices/system/cpu/online` and `Cpus_allowed_list` from `/proc/self/status`, intersects them, reads max-frequency sysfs values by actual CPU ID, and selects the top 90% frequency group. If no trustworthy frequency data exists, it returns an empty set and leaves affinity unchanged instead of guessing.
+- The affinity mask builder ignores IDs outside the supported 32-bit mask range, and `ProcessHelper.setLinuxAffinity()` no longer truncates the mask to its lowest eight bits. This preserves correct CPU IDs for the 8-core Dimensity 8400 and avoids silent truncation on wider systems.
+- Source change only; Android build, taskset availability/permission behavior, and actual Dimensity 8400 CPU placement remain to be validated.
+

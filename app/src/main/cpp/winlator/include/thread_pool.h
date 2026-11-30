@@ -13,8 +13,8 @@ typedef struct ThreadPool_Task {
 } ThreadPool_Task;
 
 typedef struct ThreadPool {
-    unsigned int numThreads;
-    unsigned int numThreadsWorking;
+    int numThreads;
+    int numThreadsWorking;
     bool running;
     pthread_mutex_t taskMutex;
     pthread_cond_t taskCond;

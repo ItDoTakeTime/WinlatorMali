@@ -207,6 +207,10 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
 
     VkAndroidHardwareBufferPropertiesANDROID props{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
     if (getBufferProperties(device, shared.buffer, &props) != VK_SUCCESS) return false;
+    if (props.memoryTypeBits == 0 || props.allocationSize == 0) {
+        FG_LOG("AHardwareBuffer import returned no compatible memory types or allocation size");
+        return false;
+    }
 
     // The generated frame is written in place when the driver allows storage on a shared buffer; otherwise the engine
     // resolves into its own image and copies.

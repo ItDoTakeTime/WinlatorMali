@@ -62,10 +62,12 @@ public class CpuTopology {
             }
         }
 
-        // Never infer fast cores from CPU numbering. If sysfs hides all max-frequency
-        // data, leave the scheduler untouched rather than pinning to an arbitrary cluster.
-        if (maxFreq <= 0) {
-            Log.w(TAG, "CPU frequency topology unavailable; leaving guest affinity unchanged");
+        // Require coverage across most of the allowed set. A single readable policy
+        // must not cause every guest thread to be pinned to one arbitrary CPU.
+        int requiredSamples = Math.max(1, (cpuIds.size() * 3 + 3) / 4);
+        if (maxFreq <= 0 || maxFreqs.size() < requiredSamples) {
+            Log.w(TAG, "CPU frequency topology incomplete (" + maxFreqs.size() + "/" +
+                    cpuIds.size() + "); leaving guest affinity unchanged");
             return new ArrayList<>();
         }
 
@@ -76,8 +78,9 @@ public class CpuTopology {
             if (freq != null && freq >= threshold) bigCores.add(cpu);
         }
 
-        Log.d(TAG, "Detected fast CPUs: " + bigCores + " allowed=" + cpuIds +
-                " (maxFreq=" + maxFreq + " MHz, threshold=" + threshold + " MHz)");
+        Log.d(TAG, "Detected fast CPUs for pid=" + targetPid + ": " + bigCores +
+                " allowed=" + cpuIds + " (maxFreq=" + maxFreq +
+                " MHz, threshold=" + threshold + " MHz)");
         return bigCores;
     }
 

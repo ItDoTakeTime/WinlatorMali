@@ -524,38 +524,87 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
         return false;
     }
 
-    VkExternalMemoryImageCreateInfo externalImage{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
-    externalImage.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
-    VkImageCreateInfo ici{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
-    ici.pNext = &externalImage;
-    ici.imageType = VK_IMAGE_TYPE_2D;
-    ici.format = format;
-    ici.extent = {uint32_t(width), uint32_t(height), 1};
-    ici.mipLevels = 1;
-    ici.arrayLayers = 1;
-    ici.samples = VK_SAMPLE_COUNT_1_BIT;
-    ici.tiling = VK_IMAGE_TILING_OPTIMAL;
-    ici.usage = shared.usage;
-    ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
-    if (vkCreateImage(device, &ici, nullptr, &shared.image) != VK_SUCCESS) return false;
+    auto destroyVulkanImage = [&]() {
+        if (shared.view) vkDestroyImageView(device, shared.view, nullptr);
+        if (shared.image) vkDestroyImage(device, shared.image, nullptr);
+        if (shared.memory) vkFreeMemory(device, shared.memory, nullptr);
+        shared.view = VK_NULL_HANDLE;
+        shared.image = VK_NULL_HANDLE;
+        shared.memory = VK_NULL_HANDLE;
+    };
+    auto createVulkanImage = [&]() {
+        VkExternalMemoryImageCreateInfo externalImage{
+            VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};
+        externalImage.handleTypes = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+        VkImageCreateInfo ici{VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO};
+        ici.pNext = &externalImage;
+        ici.imageType = VK_IMAGE_TYPE_2D;
+        ici.format = format;
+        ici.extent = {uint32_t(width), uint32_t(height), 1};
+        ici.mipLevels = 1;
+        ici.arrayLayers = 1;
+        ici.samples = VK_SAMPLE_COUNT_1_BIT;
+        ici.tiling = VK_IMAGE_TILING_OPTIMAL;
+        ici.usage = shared.usage;
+        ici.initialLayout = VK_IMAGE_LAYOUT_UNDEFINED;
+        if (vkCreateImage(device, &ici, nullptr, &shared.image) != VK_SUCCESS) {
+            destroyVulkanImage();
+            return false;
+        }
 
-    VkMemoryDedicatedAllocateInfo dedicated{VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
-    dedicated.image = shared.image;
-    VkImportAndroidHardwareBufferInfoANDROID import{VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID};
-    import.pNext = &dedicated;
-    import.buffer = shared.buffer;
-    VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
-    mai.pNext = &import;
-    mai.allocationSize = props.allocationSize;
-    mai.memoryTypeIndex = uint32_t(__builtin_ctz(props.memoryTypeBits));
-    if (vkAllocateMemory(device, &mai, nullptr, &shared.memory) != VK_SUCCESS) return false;
-    if (vkBindImageMemory(device, shared.image, shared.memory, 0) != VK_SUCCESS) return false;
-    VkImageViewCreateInfo vci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
-    vci.image = shared.image;
-    vci.viewType = VK_IMAGE_VIEW_TYPE_2D;
-    vci.format = format;
-    vci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
-    if (vkCreateImageView(device, &vci, nullptr, &shared.view) != VK_SUCCESS) return false;
+        VkMemoryDedicatedAllocateInfo dedicated{
+            VK_STRUCTURE_TYPE_MEMORY_DEDICATED_ALLOCATE_INFO};
+        dedicated.image = shared.image;
+        VkImportAndroidHardwareBufferInfoANDROID import{
+            VK_STRUCTURE_TYPE_IMPORT_ANDROID_HARDWARE_BUFFER_INFO_ANDROID};
+        import.pNext = &dedicated;
+        import.buffer = shared.buffer;
+        VkMemoryAllocateInfo mai{VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO};
+        mai.pNext = &import;
+        mai.allocationSize = props.allocationSize;
+        mai.memoryTypeIndex = uint32_t(__builtin_ctz(props.memoryTypeBits));
+        if (vkAllocateMemory(device, &mai, nullptr, &shared.memory) != VK_SUCCESS) {
+            destroyVulkanImage();
+            return false;
+        }
+        if (vkBindImageMemory(device, shared.image, shared.memory, 0) != VK_SUCCESS) {
+            destroyVulkanImage();
+            return false;
+        }
+
+        VkImageViewCreateInfo vci{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
+        vci.image = shared.image;
+        vci.viewType = VK_IMAGE_VIEW_TYPE_2D;
+        vci.format = format;
+        vci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
+        if (vkCreateImageView(device, &vci, nullptr, &shared.view) != VK_SUCCESS) {
+            destroyVulkanImage();
+            return false;
+        }
+        return true;
+    };
+
+    if (!createVulkanImage()) {
+        if (!storageSupported) return false;
+
+        FG_LOG("AHardwareBuffer storage image setup failed; retrying transfer fallback");
+        destroyVulkanImage();
+        AHardwareBuffer_release(shared.buffer);
+        shared.buffer = nullptr;
+        shared.usage &= ~VK_IMAGE_USAGE_STORAGE_BIT;
+        storageSupported = false;
+        desc.usage = baseAhbUsage.androidHardwareBufferUsage |
+                     AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                     AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+        if (AHardwareBuffer_allocate(&desc, &shared.buffer) != 0) return false;
+        props = {VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
+        propsResult = getBufferProperties(device, shared.buffer, &props);
+        if (propsResult != VK_SUCCESS || props.memoryTypeBits == 0 || props.allocationSize == 0) {
+            FG_LOG("AHardwareBuffer transfer fallback import properties unavailable");
+            return false;
+        }
+        if (!createVulkanImage()) return false;
+    }
 
     // The GL side: a texture over the same buffer, and for a real frame a framebuffer the scene is copied into.
     const EGLint attribs[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};

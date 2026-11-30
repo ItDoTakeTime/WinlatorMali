@@ -47,7 +47,6 @@ public class CpuTopology {
         }
 
         Map<Integer, Integer> maxFreqs = new HashMap<>();
-        int maxFreq = 0;
         for (int cpu : cpuIds) {
             int freq = readIntFromSysfs(
                     "/sys/devices/system/cpu/cpu" + cpu + "/cpufreq/cpuinfo_max_freq");
@@ -55,16 +54,22 @@ public class CpuTopology {
                 freq = readIntFromSysfs(
                         "/sys/devices/system/cpu/cpu" + cpu + "/cpufreq/scaling_max_freq");
             }
-            if (freq > 0) {
-                maxFreqs.put(cpu, freq);
-                if (freq > maxFreq) maxFreq = freq;
-            }
+            if (freq > 0) maxFreqs.put(cpu, freq);
         }
 
-        // Require coverage across most of the allowed set. A single readable policy
-        // must not cause every guest thread to be pinned to one arbitrary CPU.
-        int requiredSamples = Math.max(1, (cpuIds.size() * 3 + 3) / 4);
-        if (maxFreq <= 0 || maxFreqs.size() < requiredSamples) {
+        // Some Android kernels expose cpufreq data only through policy directories.
+        // Expand each policy's max frequency to its related CPUs before deciding that
+        // topology information is incomplete.
+        readPolicyFrequencies(cpuIds, maxFreqs);
+
+        int maxFreq = 0;
+        for (int freq : maxFreqs.values()) {
+            if (freq > maxFreq) maxFreq = freq;
+        }
+
+        // Do not pin to a partial cluster: every allowed online CPU must have a
+        // trustworthy max-frequency value, either per-CPU or via its cpufreq policy.
+        if (maxFreq <= 0 || maxFreqs.size() != cpuIds.size()) {
             Log.w(TAG, "CPU frequency topology incomplete (" + maxFreqs.size() + "/" +
                     cpuIds.size() + "); leaving guest affinity unchanged");
             return new ArrayList<>();
@@ -81,6 +86,32 @@ public class CpuTopology {
                 " allowed=" + cpuIds + " (maxFreq=" + maxFreq +
                 " MHz, threshold=" + threshold + " MHz)");
         return bigCores;
+    }
+
+    private static void readPolicyFrequencies(List<Integer> cpuIds, Map<Integer, Integer> maxFreqs) {
+        File policyRoot = new File("/sys/devices/system/cpu/cpufreq");
+        File[] policies = policyRoot.listFiles(
+                file -> file.isDirectory() && file.getName().matches("policy\\d+"));
+        if (policies == null) return;
+
+        for (File policy : policies) {
+            String related = readFirstLine(new File(policy, "related_cpus"));
+            if (related.trim().isEmpty()) related = readFirstLine(new File(policy, "affected_cpus"));
+            List<Integer> policyCpus = parseCpuList(related.trim().replaceAll("\\s+", ","));
+            if (policyCpus.isEmpty()) continue;
+
+            int freq = readIntFromSysfs(new File(policy, "cpuinfo_max_freq").getPath());
+            if (freq <= 0) {
+                freq = readIntFromSysfs(new File(policy, "scaling_max_freq").getPath());
+            }
+            if (freq <= 0) continue;
+
+            for (int cpu : policyCpus) {
+                if (cpuIds.contains(cpu) && !maxFreqs.containsKey(cpu)) {
+                    maxFreqs.put(cpu, freq);
+                }
+            }
+        }
     }
 
     private static List<Integer> readCpuList(String path) {

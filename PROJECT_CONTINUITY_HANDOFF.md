@@ -115,3 +115,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `e35289fa3f45eae0cc5f073f680fa9ca8f812c95` now captures/logs the EGL error code, destroys the failed surface, and resets the member to `EGL_NO_SURFACE`.
 - No automatic retry loop was added to avoid spinning on persistent OEM-driver/window failures. A later render request can re-enter surface creation.
 - This is a lifecycle cleanup, not a driver compatibility fix or performance claim. No build or device validation.
+
+
+### Follow-up EGL/JNI ownership audit
+- Render-loop review: renderer commands are serialized through the event/state loop, but `nativeCreateSurface()` obtains an `ANativeWindow*` via `ANativeWindow_fromSurface()` and passes it into `EGLRenderer::createSurface()`. That API returns a retained native-window reference; the JNI path does not itself release it.
+- `EGLRenderer::destroySurface()` currently nulls the stored pointer and requests EGL surface destruction via state, without an explicit `ANativeWindow_release()`. This is a probable native-window reference leak over surface recreation. Patch deferred: ownership must be handled on the render thread and must account for ordering of CREATE/DESTROY state requests and surface/context invalidation; do not release the pointer while EGL still references its window.
+- Context init also ignores the result of surfaceless `eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context)` before constructing `DrawableShader`. This is a compatibility risk if surfaceless contexts are unavailable. Fallback design needs to avoid shader/buffer creation until a valid current context exists; requires tracing startup and drawable shader/postFX initialization.
+- Shader constructor audit: compile/link failures are logged and `valid` is recorded, but buffer allocation and attribute lookup still proceed. This is a robustness candidate, not yet patched; callers should be audited for `isValid()` and GL state assumptions.
+- AHB EGLImage texture reallocation path currently destroys the previous EGLImage before proving replacement succeeds, and on attachment failure destroys the GL texture. This can drop a drawable's GPU resource rather than retain old content. Consider a transactional replacement (new image/texture attachment checked before replacing) after ownership/GL context constraints are verified.
+- No code change or device/build validation in this follow-up audit.

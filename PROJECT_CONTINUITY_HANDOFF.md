@@ -162,3 +162,21 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Build-system inspection confirms `app/src/main/cpp/CMakeLists.txt` builds `vulkan.c` into `winlator` and links Android system libraries plus adrenotools. pthread mutexes are provided by Android's libc; no separate pthread library addition was made.
 - The adrenotools header could not be retrieved at the guessed path via the GitHub file endpoint, so its exact implementation/argument semantics were not independently re-audited in this step. The include path in `vulkan.c` was preserved from the pre-existing source and `stdio.h` was added for `snprintf`/formatted allocation declarations.
 - Important: this is a broad source rewrite of diagnostic JNI code. It has NOT been compiled, run, or tested on Android/Mali. In particular, custom-driver path selection, JNI failure behavior, Vulkan loader fallback, and concurrency need build/device validation before treating this as release-ready. This does not change game Vulkan rendering or enable unsupported Mali extensions.
+
+
+### EGL native-window teardown ordering correction
+- Commit `84d8c3ac94c3d3e93d3f5c7ad212b72724c4408c` corrects the previous surface-window lifecycle patch in `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- Reinspection showed the prior `DESTROY_SURFACE` path released the renderer's `ANativeWindow` reference before setting `badSurface`; actual EGL surface destruction occurred on the next render-loop iteration. This contradicted the intended ownership ordering documented in the earlier entry.
+- The destroy-state handler now unbinds and destroys the EGL surface synchronously on the renderer thread before releasing `surfaceWindow`. The delayed `badSurface` teardown is disabled for this already-destroyed surface. The CREATE_SURFACE replacement path continues to destroy the previous EGL surface before releasing its previous native-window reference.
+- This ordering is based on source-level lifetime analysis; Android surface recreation still needs runtime testing.
+
+### EGL surfaceless-context compatibility fallback
+- Commit `12ff1a99d0fc3d853ae782fc634e5b1f765a74c1` changes `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- `EGLRenderer::init()` previously called `eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, context)` without checking whether the vendor EGL implementation supports surfaceless contexts, then immediately constructed `DrawableShader` (which performs GLES object creation and shader compilation).
+- The renderer no longer assumes surfaceless-context support. It defers `DrawableShader` construction until `createEGLSurface()` has successfully made a real Android window surface current. This avoids requiring `EGL_KHR_surfaceless_context` for startup and uses the already-required window-surface path as the fallback; no extension claim is made.
+- Other GL initialization remains on the render thread after successful `eglMakeCurrent`. No build or Mali-device test has been run.
+
+### JNI native-window acquisition guard
+- Commit `3eace9e17a1449c39b3d28828d1cecd586719546` changes `app/src/main/cpp/winlator/renderer/renderer_jni.cpp`.
+- `nativeCreateSurface()` now checks the result of `ANativeWindow_fromSurface()` and returns with a diagnostic log if it is null, rather than enqueueing a CREATE_SURFACE state with a null window and marking the renderer as having a surface.
+- No build or device test has been run.

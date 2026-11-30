@@ -423,3 +423,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `648bf244b8a5139779eb470f8a9bdbb18aedeb4` updates `frame_gen.cpp`: FrameGen now requires `VK_EXT_queue_family_foreign` rather than falling back to the generic EXTERNAL family. This is conservative for Android HardwareBuffer import/ownership barriers; unsupported devices cleanly disable FrameGen instead of attempting potentially mismatched ownership transfers.
 - Commit `660b28e44e8aa706e571b0c86e6a20d89670bceb` separates sync-FD semaphore creation into explicit steps. If function pointers or either semaphore creation fail, any semaphore created so far is destroyed, handles are reset, and the existing CPU synchronization fallback remains active. This avoids retaining partially initialized semaphore state when GPU sync-file mode is unavailable.
 - Extension/feature negotiation and barrier behavior still need deeper review, especially native EGL fence extension-string validation and device-loss paths. No build or device test was performed.
+
+
+### Continued renderer audit (read-only review)
+- Re-fetched `renderer/egl.cpp` and `renderer/postfx.cpp` on the baseline branch and reviewed the render-thread shutdown/event handling and PostFX target allocation/fallback paths.
+- Existing shutdown code drains accepted events before EGL teardown and releases pending/retained ANativeWindow references; no new change was made during this read-only pass.
+- Existing PostFX target allocation checks GLES texture limits, object allocation, GL errors and framebuffer completeness, and cleans up partial allocations; no new change was made during this read-only pass.
+- Remaining FrameGen audit priority: query external semaphore sync-FD import/export compatibility before enabling that path and validate EGL extension strings (native-fence sync and wait-sync) alongside entry points. No build or device validation has occurred.

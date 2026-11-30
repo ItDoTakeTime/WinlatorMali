@@ -67,10 +67,12 @@ bool FrameGen::initVulkan() {
     std::vector<const char *> enabled;
     if (!HasExtension(extensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME)) return fail();
     enabled.push_back(VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);
-    if (HasExtension(extensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) {
-        enabled.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
-        foreignFamily = VK_QUEUE_FAMILY_FOREIGN_EXT;
-    }
+    // Android HardwareBuffer ownership transfers require the FOREIGN family contract.
+    // Disable FrameGen cleanly if the device cannot expose that contract; do not substitute
+    // EXTERNAL and risk mismatched ownership barriers for imported AHardwareBuffer images.
+    if (!HasExtension(extensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) return fail();
+    enabled.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
+    foreignFamily = VK_QUEUE_FAMILY_FOREIGN_EXT;
     // The generated frame must be on time: it runs before the game's work in the GPU's queue (measured on a
     // Mali-G615: at the default priority it waited 23-40 ms behind a GPU-bound game).
     bool priority = HasExtension(extensions, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);

@@ -2,7 +2,11 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#include "../../winlator/include/thread_pool.h"
+#include "../include/bc_decoder.h"
 #include "../include/dxt1_alpha.h"
 
 static uint32_t readIndices(const uint8_t* block) {
@@ -38,6 +42,11 @@ static void testTransparentPixelsUseIndexThree(void) {
     for (int pixel = 2; pixel < 16; pixel++) {
         assert(((indices >> (pixel * 2)) & 3u) != 3u);
     }
+
+    uint8_t decoded[16 * 4];
+    BCDecoder_decode(encoded, decoded, 4, 4, 1, false, NULL);
+    assert(decoded[3] == 0);
+    for (int pixel = 1; pixel < 16; pixel++) assert(decoded[pixel * 4 + 3] == 255);
 }
 
 static void testOpaqueBlocksRemainFourColor(void) {

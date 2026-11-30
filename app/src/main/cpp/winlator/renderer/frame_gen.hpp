@@ -57,6 +57,7 @@ class FrameGen {
         };
 
         bool broken = false;
+        bool deviceBroken = false;
         float lastGenerateMs = 0;
         bool noVulkan = false;
         int failedWidth = 0, failedHeight = 0;

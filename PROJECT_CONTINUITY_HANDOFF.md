@@ -676,3 +676,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The probe now sizes its `VkQueueFamilyProperties2` and global-priority property arrays from `familyProps.size()`, and passes a local in/out count to the dynamically loaded query. The selected `family` index remains the same one chosen during candidate ranking.
 - This is a compile-correctness fix. CI/build outcome is checked separately; no Android device or GPU-priority runtime test has been performed.
 
+### FrameGen uses the Vulkan external-semaphore properties structure's direct fields
+- Commit 92cb279f5e9e29b1e69570d1e741c427c1365f21 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The first CI compile of the sync-FD compatibility guard reported that `VkExternalSemaphoreProperties` has no nested `externalSemaphoreProperties` member. Its `externalSemaphoreFeatures` and `compatibleHandleTypes` fields are direct members of the structure.
+- Corrected both accesses while retaining the requirement for importable, exportable and compatible SYNC_FD support. The earlier CI run also reported the stale `families` identifier; that was corrected separately in commit adc6633aa11ca1a0b2139fa2679049888526817b.
+- Await the build for this corrected branch head; no successful APK build or device test is claimed yet.
+

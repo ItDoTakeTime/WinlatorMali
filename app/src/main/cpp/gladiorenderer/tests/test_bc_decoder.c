@@ -145,6 +145,23 @@ static void testSignedBc4EndpointBytes(void) {
     }
 }
 
+static void testSignedBc4NegativeInterpolation(void) {
+    uint64_t block = 0xE2F6u;
+    uint8_t compressed[8];
+    uint8_t output[4 * 4 * 4];
+
+    for (int pixel = 0; pixel < 16; pixel++) {
+        block |= 2ull << (16 + pixel * 3);
+    }
+    memcpy(compressed, &block, sizeof(compressed));
+    memset(output, 0, sizeof(output));
+
+    BCDecoder_decode(compressed, output, 4, 4, 4, false, NULL);
+
+    // SwiftShader's BC4_SNORM interpolation: (6 * -10 + -30) / 7 = -12.
+    for (int pixel = 0; pixel < 16; pixel++) assert(output[pixel * 4] == (uint8_t)-12);
+}
+
 static void testSignedBc5EndpointBytes(void) {
     uint8_t compressed[16] = {0x81, 0x7F, 0, 0, 0, 0, 0, 0, 0xFE, 0x7F, 0, 0, 0, 0, 0, 0};
     uint8_t output[4 * 4 * 4];
@@ -250,6 +267,7 @@ int main(void) {
     testBc5PartialBlockDimensions();
     testBc4NonAlignedMultiBlockGrid();
     testSignedBc4EndpointBytes();
+    testSignedBc4NegativeInterpolation();
     testSignedBc5EndpointBytes();
     testWidthBeyondUint16();
     testHeightBeyondUint16();

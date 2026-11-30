@@ -3,6 +3,7 @@
 
 #include <chrono>
 #include <cstring>
+#include <limits>
 #include <unistd.h>
 
 #define LOG_TAG "EGLRenderer"
@@ -765,7 +766,7 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
         return;
 
     if (drawable->glTexture->isDirty) {
-        updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->data);
+        updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data);
         drawable->glTexture->isDirty = false;
     }
 
@@ -1157,29 +1158,49 @@ void EGLRenderer::destroyTexture(GLTexture* texture) {
     texture->eglImage = nullptr;
 }
 
-void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int height, void *data) {
-    if (data == nullptr || width <= 0 || height <= 0)
+void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data) {
+    if (texture == nullptr || texture->id == 0 || data == nullptr || width <= 0 || height <= 0 || stride < width)
         return;
 
-    glBindTexture(GL_TEXTURE_2D, texture->id);
-    if (bgraTextureFormatSupported) {
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data);
-    } else {
-        // GLES implementations without GL_EXT_texture_format_BGRA8888 cannot accept BGRA
-        // uploads. Convert CPU-backed X11 pixels to RGBA; imported AHardwareBuffers bypass this path.
-        const uint8_t *source = static_cast<const uint8_t *>(data);
-        std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
-        for (size_t i = 0, pixels = static_cast<size_t>(width) * height; i < pixels; ++i) {
-            rgba[i * 4] = source[i * 4 + 2];
-            rgba[i * 4 + 1] = source[i * 4 + 1];
-            rgba[i * 4 + 2] = source[i * 4];
-            rgba[i * 4 + 3] = source[i * 4 + 3];
+    const size_t rowBytes = static_cast<size_t>(width) * 4;
+    const size_t sourceStrideBytes = static_cast<size_t>(stride) * 4;
+    if (static_cast<size_t>(height) > std::numeric_limits<size_t>::max() / rowBytes ||
+        static_cast<size_t>(height) > std::numeric_limits<size_t>::max() / sourceStrideBytes)
+        return;
+
+    const uint8_t *source = static_cast<const uint8_t *>(data);
+    const uint8_t *uploadData = source;
+    std::vector<uint8_t> packed;
+
+    // ByteBuffer-backed drawables can have a GPUImage/AHardwareBuffer-derived row stride
+    // larger than their visible width. GLES2 has no core unpack-row-length state, so pack
+    // padded rows on the CPU instead of assuming tightly packed rows or requiring an extension.
+    if (stride != width || !bgraTextureFormatSupported) {
+        packed.resize(rowBytes * static_cast<size_t>(height));
+        for (int y = 0; y < height; ++y) {
+            const uint8_t *sourceRow = source + static_cast<size_t>(y) * sourceStrideBytes;
+            uint8_t *destinationRow = packed.data() + static_cast<size_t>(y) * rowBytes;
+            if (bgraTextureFormatSupported) {
+                std::memcpy(destinationRow, sourceRow, rowBytes);
+            } else {
+                for (int x = 0; x < width; ++x) {
+                    const size_t pixel = static_cast<size_t>(x) * 4;
+                    destinationRow[pixel] = sourceRow[pixel + 2];
+                    destinationRow[pixel + 1] = sourceRow[pixel + 1];
+                    destinationRow[pixel + 2] = sourceRow[pixel];
+                    destinationRow[pixel + 3] = sourceRow[pixel + 3];
+                }
+            }
         }
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        uploadData = packed.data();
     }
+
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    const GLenum format = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, uploadData);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
-
 void EGLRenderer::destroyEGLSurface() {
     if (surface != EGL_NO_SURFACE)
         eglDestroySurface(display, surface);

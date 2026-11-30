@@ -915,4 +915,5 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
   - `891d73d417251a89b1ab17184236ee6d73fa47cb` updates `PerfPriority.java`.
 - The public guest-affinity apply/restore/pending-state operations and thread-priority boost/restore/pending-state operations are now synchronized. This prevents concurrent lifecycle callbacks from interleaving snapshot creation, mutation, and cleanup across their respective state maps.
 - Guest root affinity restoration now rechecks the captured `/proc/<pid>/stat` start-time identity immediately before invoking taskset, matching the existing identity check for child processes and narrowing the PID-reuse window.
+- Stale-session cleanup now handles a missing per-process start-time map without passing a null value to `ConcurrentHashMap.remove(key, value)`, avoiding a cleanup-time `NullPointerException` if the two snapshot maps ever become inconsistent.
 - This is source-level hardening. Android build, lifecycle concurrency stress, taskset permission behavior, and device runtime validation remain pending; no affinity or FPS improvement is claimed.

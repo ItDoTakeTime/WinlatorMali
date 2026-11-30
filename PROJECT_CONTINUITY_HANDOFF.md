@@ -372,3 +372,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 
 ### CI validation trigger
 - A dedicated handoff-only commit was pushed after enabling the branch-push trigger to cause GitHub Actions to run the standard/debug APK build on the current baseline. This changes no application source; it is solely a CI trigger.
+
+
+### Vulkan probe JNI and instance-version hardening
+- Commits: `0248b89610aed28e5a82096da0c6156c12e47c47` and `f503fee4c251423b128785754f44f68770e69213`.
+- File: `app/src/main/cpp/winlator/vulkan.c`.
+- `get_library_name()` now checks each JNI method lookup and object/string allocation immediately, so it does not issue further JNI calls while an exception is pending.
+- Vulkan instance probing now deliberately requests Vulkan 1.0. This probe only needs core instance creation, physical-device properties, and device-extension enumeration; requesting the loader's maximum API version was unnecessary and could exceed the API contract expected by this build.
+- Extension-array creation checks the JNI `jsize` upper bound and clears allocation exceptions before falling back to an empty Java string array.
+- Source was re-fetched after the commits and the intended edits were verified textually. No Android/NDK build, CI run on this branch, or Mali device test has yet been verified; do not treat this as compile validation.

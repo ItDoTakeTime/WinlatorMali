@@ -930,3 +930,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Source commit `8cce5fe828adfecec649509062b6f67df83c9869` completed GitHub Actions run `46479913437` successfully.
 - Both `Build APK(s)` and `Upload Built APK Artifacts` succeeded; artifact `15406498420` (407,396,673 bytes).
 - The built head includes the null-safe cleanup path for an absent per-process start-time map. This confirms compilation and packaging, not a reproduced inconsistent-map runtime test.
+
+### Null-safe affinity identity-map cleanup APK build verification
+- Source commit `79a355a0ed6f9f99f56972f492887f1572389a75` completed GitHub Actions run `46479933730` successfully.
+- APK build and artifact upload both succeeded; artifact `15406939531` (407,396,674 bytes).
+- This confirms compilation/packaging of the defensive cleanup path for a missing per-process identity map; no inconsistent-map runtime fault injection was performed.

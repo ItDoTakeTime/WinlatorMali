@@ -491,3 +491,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `FrameGen::resize()` now rejects non-positive dimensions and dimensions above ZeroFG's 16384-pixel per-axis limit before clearing existing resources or converting dimensions into unsigned Vulkan/AHardwareBuffer fields.
 - This prevents invalid dimensions from flowing into AHardwareBuffer allocation and Vulkan resource sizing; the caller's existing failure path disables generation for that failed size and cleans partial allocations.
 - Source-only change; no APK build, validation-layer run, or device test.
+
+
+### FrameGen submit/ownership audit continuation (review-only)
+- Re-reviewed the current `frame_gen.cpp` implementation from Vulkan initialization through AHardwareBuffer import, resizing, frame capture, generation, recording, submission, and teardown.
+- Confirmed source-level fallback/cleanup patterns: resize failures are handled by the caller and clear partial shared allocations; sync-FD import failure closes the unconsumed FD and falls back to `glFinish()`; EGL sync creation/wait failures fall back to a bounded Vulkan fence wait; recording failures occur before submission and the fence reset is deferred until successful recording; submission failure marks generation broken so the unsignaled fence is not reused for another generation attempt.
+- The foreign-family acquire/release barriers are consistent with the intended external ownership contract at the code level, but the inter-API ownership/layout sequence still requires validation-layer and Mali-driver testing. No conclusion of runtime correctness is asserted.
+- No source change was warranted by this pass. A follow-up should consider robust physical-device enumeration/selection (currently the code asks for one physical device and uses the first), and should prioritize actual build/validation evidence over speculative edits.
+- No Android build, CI result, device test, or Vulkan validation-layer run was performed.

@@ -2,7 +2,11 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdbool.h>
 
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#include "../../winlator/include/thread_pool.h"
+#include "../include/bc_decoder.h"
 #include "../include/dxt3_alpha.h"
 
 static void testDxt3AlphaNibbleOrder(void) {
@@ -49,9 +53,32 @@ static void testDxt3AlphaRoundingAndExtremes(void) {
     for (int i = 4; i < 8; i++) assert(encoded[i] == 0);
 }
 
+static void testDxt3AlphaDecoderRoundTrip(void) {
+    static const uint8_t alphaValues[16] = {
+        0, 8, 127, 128, 136, 254, 255, 17,
+        34, 51, 68, 85, 102, 119, 153, 238
+    };
+    uint8_t rgba[16 * 4] = {0};
+    uint8_t compressed[16];
+    uint8_t decoded[16 * 4];
+    const uint8_t colorBlock[8] = {0x00, 0xF8, 0xE0, 0x07, 0, 0, 0, 0};
+
+    for (int pixel = 0; pixel < 16; pixel++) rgba[pixel * 4 + 3] = alphaValues[pixel];
+    compressDxt3AlphaBlock(rgba, compressed);
+    memcpy(compressed + 8, colorBlock, sizeof(colorBlock));
+
+    BCDecoder_decode(compressed, decoded, 4, 4, 2, true, NULL);
+
+    for (int pixel = 0; pixel < 16; pixel++) {
+        const unsigned int alpha4 = ((unsigned int)alphaValues[pixel] * 15u + 127u) / 255u;
+        assert(decoded[pixel * 4 + 3] == alpha4 * 17u);
+    }
+}
+
 int main(void) {
     testDxt3AlphaNibbleOrder();
     testDxt3AlphaRoundingAndExtremes();
+    testDxt3AlphaDecoderRoundTrip();
     puts("DXT3 alpha tests passed");
     return 0;
 }

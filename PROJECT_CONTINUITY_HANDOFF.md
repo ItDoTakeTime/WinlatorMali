@@ -397,3 +397,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Root cause: the bad-context path unbound the EGL context before destroying PostFX, FrameGen and DrawableShader. Their destructors could still issue GL deletion calls with no current context; EGLImage and Vulkan resources still require their own explicit cleanup.
 - Added `Shader::abandon()` to clear GL object names and cached locations without issuing GL calls. PostFX and FrameGen teardown now accept a context-lost flag and skip GL deletion in that case, while still releasing EGLImage, AHardwareBuffer, Vulkan and CPU resources where valid. The EGL renderer passes the flag only from the bad-context recovery path; normal shutdown retains regular GL deletion.
 - Source was re-fetched and checked for the context-lost branches and signatures. No Android/NDK build or device test has been run; compile validation remains outstanding.
+
+
+### FrameGen Vulkan partial-initialization cleanup
+- Commit `13e9ec6f5ea61065c4f22919152c99a7f3363965` updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- `initVulkan()` now routes failures after any Vulkan instance/device/resource acquisition through a centralized cleanup lambda invoking `destroy()`. This addresses leaked partially initialized instance/device objects, command pools/buffers, fences, semaphores, query pools and engine state on early failure.
+- Device-extension enumeration now checks both Vulkan return codes instead of trusting the count/fill calls.
+- This is defensive cleanup and keeps FrameGen failure isolated so normal renderer operation can continue without interpolation. No compile or Mali-device validation was performed. Additional audit remains necessary for physical-device selection, Vulkan feature/API compatibility, AHardwareBuffer memory-type validation, and synchronization failure behavior.

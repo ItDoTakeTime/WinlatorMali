@@ -229,7 +229,7 @@ public abstract class Box64PresetManager {
     private static String sanitizePresetField(String value) {
         if (value == null) return "";
         return value.replace("|", "").replace(",", "")
-                .replace("\\r", "").replace("\\n", "");
+                .replace("\r", "").replace("\n", "");
     }
 
     public static void duplicatePreset(String prefix, Context context, String id) {

@@ -6,11 +6,12 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <string.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <android/api-level.h>
-#include "adrenotools/include/adrenotools/driver.h"
+#include "../adrenotools/include/adrenotools/driver.h"
 
 #define LOG_TAG "WinlatorVulkan"
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)

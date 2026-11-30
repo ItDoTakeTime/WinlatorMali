@@ -478,17 +478,33 @@ bool FrameGen::generate(float phase) {
             const EGLint attribs[] = {EGL_SYNC_NATIVE_FENCE_FD_ANDROID, fd, EGL_NONE};
             EGLSyncKHR sync = eglCreateSyncKHR(eglDisplay, EGL_SYNC_NATIVE_FENCE_ANDROID, attribs);
             if (sync != EGL_NO_SYNC_KHR) {
-                eglWaitSyncKHR(eglDisplay, sync, 0);
+                EGLBoolean waited = eglWaitSyncKHR(eglDisplay, sync, 0);
                 eglDestroySyncKHR(eglDisplay, sync);
+                if (waited != EGL_TRUE) {
+                    FG_LOG("EGL wait-sync failed; waiting on Vulkan fence");
+                    if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
+                        broken = true;
+                        return false;
+                    }
+                }
             } else {
                 close(fd);
-                vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000);
+                if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
+                    broken = true;
+                    return false;
+                }
             }
         } else {
-            vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000);
+            if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
+                broken = true;
+                return false;
+            }
         }
     } else {
-        vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000);
+        if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
+            broken = true;
+            return false;
+        }
     }
     return true;
 }

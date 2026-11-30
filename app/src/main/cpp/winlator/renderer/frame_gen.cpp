@@ -88,10 +88,31 @@ bool FrameGen::initVulkan() {
     if (!HasExtension(extensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) return fail();
     enabled.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
     foreignFamily = VK_QUEUE_FAMILY_FOREIGN_EXT;
-    // The generated frame must be on time: it runs before the game's work in the GPU's queue (measured on a
-    // Mali-G615: at the default priority it waited 23-40 ms behind a GPU-bound game).
-    bool priority = HasExtension(extensions, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
-    if (priority) enabled.push_back(VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
+    // Request elevated queue priority only when the selected compute family explicitly
+    // advertises it. Extension presence alone does not guarantee HIGH is supported by
+    // this queue family; avoid making optional scheduling policy a device-init failure.
+    bool priority = false;
+    if (HasExtension(extensions, VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME)) {
+        std::vector<VkQueueFamilyProperties2> queueProperties2(families);
+        std::vector<VkQueueFamilyGlobalPriorityPropertiesKHR> globalPriorityProperties(families);
+        for (uint32_t i = 0; i < families; i++) {
+            queueProperties2[i] = {VK_STRUCTURE_TYPE_QUEUE_FAMILY_PROPERTIES_2};
+            globalPriorityProperties[i] = {VK_STRUCTURE_TYPE_QUEUE_FAMILY_GLOBAL_PRIORITY_PROPERTIES_KHR};
+            queueProperties2[i].pNext = &globalPriorityProperties[i];
+        }
+        vkGetPhysicalDeviceQueueFamilyProperties2(physicalDevice, &families, queueProperties2.data());
+        const auto &supported = globalPriorityProperties[family];
+        for (uint32_t i = 0; i < supported.priorityCount; i++) {
+            if (supported.priorities[i] == VK_QUEUE_GLOBAL_PRIORITY_HIGH_KHR) {
+                priority = true;
+                break;
+            }
+        }
+        if (priority)
+            enabled.push_back(VK_KHR_GLOBAL_PRIORITY_EXTENSION_NAME);
+        else
+            FG_LOG("HIGH global queue priority unavailable for compute family; using default");
+    }
     // GPU-side sync is only enabled when both EGL native-fence/wait-sync capabilities,
     // entry points, and Vulkan sync-FD import/export support are available.
     syncFiles = HasExtension(extensions, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME) &&

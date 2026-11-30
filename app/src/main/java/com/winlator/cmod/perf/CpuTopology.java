@@ -161,8 +161,9 @@ public class CpuTopology {
                     if (first < 0 || last < first || (long) last - first > 4096L) {
                         return new ArrayList<>();
                     }
-                    for (int cpu = first; cpu <= last; cpu++) {
+                    for (int cpu = first; ; cpu++) {
                         if (seen.add(cpu)) cpus.add(cpu);
+                        if (cpu == last) break;
                     }
                 }
             } catch (NumberFormatException ignored) {

@@ -281,10 +281,13 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
     return true;
 }
 
-void FrameGen::destroyShared(Shared &shared) {
-    if (shared.framebuffer) glDeleteFramebuffers(1, &shared.framebuffer);
-    if (shared.texture) glDeleteTextures(1, &shared.texture);
-    if (shared.eglImage != EGL_NO_IMAGE_KHR) eglDestroyImageKHR(eglDisplay, shared.eglImage);
+void FrameGen::destroyShared(Shared &shared, bool contextLost) {
+    if (!contextLost) {
+        if (shared.framebuffer) glDeleteFramebuffers(1, &shared.framebuffer);
+        if (shared.texture) glDeleteTextures(1, &shared.texture);
+    }
+    if (shared.eglImage != EGL_NO_IMAGE_KHR && eglDisplay != EGL_NO_DISPLAY)
+        eglDestroyImageKHR(eglDisplay, shared.eglImage);
     if (device != VK_NULL_HANDLE) {
         if (shared.view) vkDestroyImageView(device, shared.view, nullptr);
         if (shared.image) vkDestroyImage(device, shared.image, nullptr);
@@ -294,10 +297,10 @@ void FrameGen::destroyShared(Shared &shared) {
     shared = Shared{};
 }
 
-void FrameGen::destroySized() {
+void FrameGen::destroySized(bool contextLost) {
     if (device != VK_NULL_HANDLE) vkDeviceWaitIdle(device);
-    for (auto &slot : slots) destroyShared(slot);
-    destroyShared(output);
+    for (auto &slot : slots) destroyShared(slot, contextLost);
+    destroyShared(output, contextLost);
     width = height = 0;
     havePrevious = false;
 }
@@ -514,9 +517,9 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
     return vkQueueSubmit(queue, 1, &si, fence) == VK_SUCCESS;
 }
 
-void FrameGen::destroy() {
-    destroySized();
-    if (readFramebuffer) glDeleteFramebuffers(1, &readFramebuffer);
+void FrameGen::destroy(bool contextLost) {
+    destroySized(contextLost);
+    if (readFramebuffer && !contextLost) glDeleteFramebuffers(1, &readFramebuffer);
     readFramebuffer = 0;
     engine.reset();
     if (device != VK_NULL_HANDLE) {

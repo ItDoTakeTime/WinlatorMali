@@ -806,3 +806,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - When a new guest root PID replaces an active one, the manager now restores tracked thread priorities and the previous guest's saved CPU affinity before switching `currentGuestPid`. This prevents stale tuning state from being left on a still-running previous guest subtree.
 - Source-only; Android build and multi-session runtime validation pending.
 
+### CPU affinity restore includes saved guest processes that were reparented
+- Commit 855f9fc455708831a7c1eee626bc2153fc069c60 updates `CpuTopology.java`.
+- Restoration now unions the current guest subtree with every PID saved in the affinity session. This also attempts to restore a guest child that daemonized or was reparented after the initial affinity application, rather than silently leaving its saved big-core mask active.
+- Exited saved PIDs are pruned; the session snapshot remains until all still-existing saved/current processes are restored.
+- Source-only; Android build and runtime validation pending.
+

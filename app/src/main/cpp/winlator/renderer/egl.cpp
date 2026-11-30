@@ -103,6 +103,8 @@ void EGLRenderer::stop() {
     {
         auto lock = renderLock.lock();
         stopped = true;
+        // Release any JNI caller waiting for a surface/pause state transition.
+        state = State::NONE;
         renderLock.notify();
     }
 

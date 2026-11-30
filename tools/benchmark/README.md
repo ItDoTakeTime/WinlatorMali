@@ -17,9 +17,20 @@ The script starts filtered logcat capture without clearing the device log buffer
 
     ANDROID_SERIAL=DEVICE_SERIAL bash tools/benchmark/capture_launch_metrics.sh run-a.log run-a.csv
 
+The selected serial is now used for both the device preflight and logcat stream, so multi-device ADB setups do not fail the preflight with an ambiguous-device error.
+
 To parse an existing capture:
 
     python3 tools/benchmark/parse_winlator_logcat.py run-a.log run-a.csv
+
+## Summarize repeated trials
+
+Keep cold and warm captures separate. Pass all CSV files from one cohort to the summary tool:
+
+    python3 tools/benchmark/summarize_launch_metrics.py cold-*.csv -o cold-summary.csv
+    python3 tools/benchmark/summarize_launch_metrics.py warm-*.csv -o warm-summary.csv
+
+The summary reports sample count, median, minimum, maximum and nearest-rank p90 for each event/metric. It keeps launcher-stage metrics separate from XServer milestones; it never adds or compares timings that have different start markers. Only recognized event/metric pairs are summarized, and malformed or non-finite numeric values are rejected.
 
 ## Event meanings
 

@@ -55,6 +55,8 @@ bool FrameGen::initVulkan() {
     getImageFormatProperties2 = (PFN_vkGetPhysicalDeviceImageFormatProperties2)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceImageFormatProperties2");
     PFN_vkGetPhysicalDeviceQueueFamilyProperties2 getQueueFamilyProperties2 =
         (PFN_vkGetPhysicalDeviceQueueFamilyProperties2)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceQueueFamilyProperties2");
+    PFN_vkGetPhysicalDeviceExternalSemaphoreProperties getExternalSemaphoreProperties =
+        (PFN_vkGetPhysicalDeviceExternalSemaphoreProperties)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceExternalSemaphoreProperties");
     if (!getFeatures2 || !getProperties2 || !getImageFormatProperties2) return fail();
 
     uint32_t count = 1;
@@ -119,7 +121,8 @@ bool FrameGen::initVulkan() {
     }
     // GPU-side sync is only enabled when both EGL native-fence/wait-sync capabilities,
     // entry points, and Vulkan sync-FD import/export support are available.
-    syncFiles = HasExtension(extensions, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME) &&
+    syncFiles = getExternalSemaphoreProperties &&
+                HasExtension(extensions, VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME) &&
                 HasEGLExtension(eglDisplay, "EGL_ANDROID_native_fence_sync") &&
                 HasEGLExtension(eglDisplay, "EGL_KHR_wait_sync") &&
                 eglGetProcAddress("eglCreateSyncKHR") != nullptr &&
@@ -132,7 +135,7 @@ bool FrameGen::initVulkan() {
         externalInfo.handleType = VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT;
         VkExternalSemaphoreProperties externalProps{
             VK_STRUCTURE_TYPE_EXTERNAL_SEMAPHORE_PROPERTIES};
-        vkGetPhysicalDeviceExternalSemaphoreProperties(physicalDevice, &externalInfo, &externalProps);
+        getExternalSemaphoreProperties(physicalDevice, &externalInfo, &externalProps);
         const VkExternalSemaphoreFeatureFlags supported = externalProps.externalSemaphoreProperties.externalSemaphoreFeatures;
         syncFiles = (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT) &&
                     (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT);

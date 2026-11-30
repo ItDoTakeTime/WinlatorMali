@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.net.ConnectivityManager;
 import android.os.Process;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.preference.PreferenceManager;
@@ -209,12 +210,27 @@ public class GuestProgramLauncherComponent extends EnvironmentComponent {
     @Override
     public void start() {
         synchronized (lock) {
+            final long launchStartNs = SystemClock.elapsedRealtimeNanos();
+            long stageStartNs = launchStartNs;
             if (wineInfo.isArm64EC())
                 extractEmulatorsDlls();
             else
                 extractBox64Files();
+            final long emulatorSetupNs = SystemClock.elapsedRealtimeNanos() - stageStartNs;
+
+            stageStartNs = SystemClock.elapsedRealtimeNanos();
             checkDependencies();
+            final long dependencyCheckNs = SystemClock.elapsedRealtimeNanos() - stageStartNs;
+
+            stageStartNs = SystemClock.elapsedRealtimeNanos();
             pid = execGuestProgram();
+            final long launchExecNs = SystemClock.elapsedRealtimeNanos() - stageStartNs;
+            final long totalLaunchNs = SystemClock.elapsedRealtimeNanos() - launchStartNs;
+            Log.i("WinlatorLaunchPerf", "emulator_setup_ms=" + (emulatorSetupNs / 1000000L)
+                    + " dependency_check_ms=" + (dependencyCheckNs / 1000000L)
+                    + " exec_guest_ms=" + (launchExecNs / 1000000L)
+                    + " total_ms=" + (totalLaunchNs / 1000000L)
+                    + " pid=" + pid);
             if (pid > 0) {
                 com.winlator.cmod.perf.PerformanceManager.updateGuestPid(null, pid);
             }

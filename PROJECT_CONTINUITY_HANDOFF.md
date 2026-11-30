@@ -649,3 +649,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Among compatible candidates it prefers a dedicated compute-only family, then the higher Vulkan API version; enumeration order breaks ties deterministically. The selected device's queue-family and extension properties are retained for the existing initialization and feature-negotiation path.
 - If no candidate satisfies the hard requirements, FrameGen fails closed and leaves the renderer's normal non-FrameGen path available. No GPU-name assumptions or vendor-specific extensions were introduced.
 - Source-only change. No NDK build, Vulkan validation layers, multi-device test, or Dimensity 8400 device test has been performed.
+
+### FrameGen candidate selection filters ZeroFG's mandatory device features and formats
+- Commit d1b9a256631ec66e0a7e6ae9452c7f421d53e3f1 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The full-device selector previously filtered Vulkan 1.3, AHardwareBuffer/FOREIGN extensions and compute queues, but could still select a candidate that ZeroFG rejects later because its required `synchronization2`, `shaderStorageImageExtendedFormats`, or mandatory work-image format features are absent. That could prevent a later compatible physical device from being considered.
+- Candidate qualification now queries Vulkan 1.3 and core features through the already-resolved `vkGetPhysicalDeviceFeatures2` entry point, requiring both mandatory features. It also checks optimal-tiling support for the engine's required R8 storage+sampled image and A2B10G10R10 storage+blit-source image before ranking the candidate.
+- Runtime input-format filtering and exact AHardwareBuffer importability checks remain in the existing per-image setup; this early filter covers only ZeroFG's fixed device-level floor.
+- Source-level change only. No NDK build, Vulkan validation-layer run, multi-device test, or Dimensity 8400 device test has been performed.
+

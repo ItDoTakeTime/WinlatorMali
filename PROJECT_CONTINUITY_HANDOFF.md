@@ -682,3 +682,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Corrected both accesses while retaining the requirement for importable, exportable and compatible SYNC_FD support. The earlier CI run also reported the stale `families` identifier; that was corrected separately in commit adc6633aa11ca1a0b2139fa2679049888526817b.
 - Await the build for this corrected branch head; no successful APK build or device test is claimed yet.
 
+### FrameGen disables sync-FD reuse after a failed semaphore export
+- Commit d88bcea7accd32d90220eb2fd810c6a425190fcb updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The output path exports the signaled `vkDone` binary semaphore as a SYNC_FD. If `vkGetSemaphoreFdKHR` fails (or reports an invalid FD), the previous code waited on the Vulkan fence but left `syncFiles` enabled. The semaphore may therefore remain signaled and be signaled again by a later submission without an intervening wait, which is invalid for a binary semaphore.
+- After the fallback fence wait succeeds, the path now disables sync-FD synchronization for subsequent frames. The existing CPU `glFinish()`/Vulkan-fence path remains active, and the unused semaphores are reclaimed during normal FrameGen teardown.
+- Source-level synchronization-state fix. No Android build, Vulkan validation-layer test, injected export failure, or Mali-device runtime test has been performed.
+

@@ -506,3 +506,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The Vulkan enumeration currently requests a single physical-device handle and uses that first result. This is valid for obtaining one enumerated device, but is not a robust selection policy if a loader exposes multiple devices; a future improvement could enumerate all and explicitly score for Vulkan 1.3, compute queue availability, required AHB/foreign-family extensions, and required feature support before creating the device. This is recorded as a potential portability issue, not a confirmed Dimensity failure.
 - Feature enablement appears conservative in the inspected chain: Vulkan 1.2 shaderFloat16 and Vulkan 1.3 synchronization2 are copied from queried support, and ZeroFG receives enabled capability flags; storage-image extended formats are likewise enabled only when queried. The implementation still depends on the engine's own compatibility checks.
 - No source change was made: no evidence from runtime or validation currently justifies modifying this selection/feature logic. No compile, APK CI, device test, or validation-layer run was performed.
+
+
+### PostFX texture-filter state cache (performance pass)
+- Commits `1e0bea16f47d00ce25659d35fdaa6fc92898c5ba` and `b3742d4c80ea8a6f0fd294896855d50ccb3a860e` update `renderer/postfx.hpp` and `renderer/postfx.cpp`.
+- Each PostFX pass/presentation previously called `glTexParameteri` for both filter parameters every time, including when the same texture already had the requested filter. The render chain repeatedly samples the two ping-pong textures, so this state churn is avoidable.
+- Added a render-thread texture-name-to-filter cache. The current bound texture is queried, redundant MIN/MAG updates are skipped when the cached filter matches, and cache entries are invalidated whenever PostFX targets are destroyed/recreated (including context-loss cleanup).
+- GLES2/GLES3 core functionality only; no sampler-object or optional Mali extension dependency. This is intended to reduce driver state-update overhead, not to claim a measured speedup. Texture filtering still changes correctly between nearest and linear modes.
+- Source was re-fetched to verify the implementation. No APK build, CI confirmation, Mali-device validation, or benchmark has been performed; the cache's performance effect remains unmeasured.

@@ -387,6 +387,10 @@ void FrameGen::destroySized(bool contextLost) {
 }
 
 bool FrameGen::resize(int w, int h) {
+    if (w <= 0 || h <= 0 || w > 16384 || h > 16384) {
+        FG_LOG("refusing invalid resize %dx%d", w, h);
+        return false;
+    }
     destroySized();
     width = w;
     height = h;

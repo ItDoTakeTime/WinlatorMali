@@ -945,3 +945,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Handoff/source head `b90586121d27374009923ef4ce4c561fbb163b6b` completed GitHub Actions run `46480121806` successfully.
 - APK build and artifact upload both succeeded; artifact `15407112395` (407,397,092 bytes).
 - This build includes the synchronized affinity, thread-priority, and `PerformanceManager` lifecycle code. The subsequent fail-closed missing-root-identity change is tracked separately and has its own build run pending.
+
+### Fail-closed missing root identity snapshot APK build verification
+- Source commit `57d373bcb69c50a0369c2e3f16deb208d905799e` completed GitHub Actions run `46480395151` successfully; APK build and artifact upload both passed. Artifact `15407112601` (407,397,123 bytes).
+- Handoff follow-up commit `3e612a547af8b8680b18abe0a97bd0fc60b20ff3` completed run `46480419572` successfully; APK build and artifact upload both passed. Artifact `15408870025` (407,397,123 bytes).
+- Both built heads include fail-closed handling when the root affinity identity snapshot is missing. This confirms compilation/packaging, not PID-reuse fault injection or device affinity behavior.

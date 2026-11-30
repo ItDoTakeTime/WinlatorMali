@@ -702,3 +702,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The Vulkan specification's AHardwareBuffer usage-equivalence table maps GPU_DATA_BUFFER to VK_IMAGE_USAGE_STORAGE_BIT for non-BLOB image formats (footnote 4), and provides VkAndroidHardwareBufferUsageANDROID to query optimal usage flags. This does not imply that every Mali driver supports this storage path; the explicit fallback remains required.
 - Source change only; CI build, validation layers, AHardwareBuffer allocation/import, and Dimensity 8400 runtime behavior remain to be checked.
 
+### FrameGen candidate filtering checks the queried AHardwareBuffer sampled usage
+- Commit 0ea0a67f97deab776e50adc94e42da8fba132312 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- Extended the per-candidate external-image query with `VkAndroidHardwareBufferUsageANDROID` and require the returned usage to include `AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE`. A candidate that advertises importable external memory but does not return the mandatory sampled-image allocation usage is no longer selected ahead of another candidate that can satisfy FrameGen's actual AHB requirements.
+- Also mark optional storage support disabled immediately after either allocation/import fallback, so a failed storage attempt cannot trigger a redundant second base allocation.
+- Source-only change; CI and device validation remain pending.
+

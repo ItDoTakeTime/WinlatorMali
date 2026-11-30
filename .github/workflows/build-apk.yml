@@ -84,7 +84,7 @@ jobs:
 
       - name: Run DXT3 alpha encoding tests
         run: |
-          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all \
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=undefined -fno-sanitize-recover=all -pthread \
             app/src/main/cpp/gladiorenderer/tests/test_dxt3_alpha.c \
             -o /tmp/test_dxt3_alpha
           /tmp/test_dxt3_alpha

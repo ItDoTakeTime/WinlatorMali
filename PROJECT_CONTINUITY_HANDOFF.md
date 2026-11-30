@@ -866,3 +866,14 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - References: https://android.googlesource.com/platform/external/toybox/+/refs/heads/main/android/linux/generated/help.h and https://android.googlesource.com/platform/external/toybox/+/7a3f53b/toys/other/taskset.c
 - This confirms upstream Android Toybox syntax, not the exact vendor binary shipped on the Dimensity device; runtime command exit status still needs device verification.
 
+### CPU affinity and thread-priority snapshots validate Linux task identity
+- Commits:
+  - `b67e01aa1059d9cf079b424541dd6fedfe1a0b14` adds `app/src/main/java/com/winlator/cmod/perf/ProcIdentity.java`.
+  - `0fcc1703357150050b7c79d33d4dabc648fde823` adds process start-time checks to `CpuTopology.java`.
+  - `22b8056e661c553f082c4a467e55e1e9ade04fbc` adds thread start-time checks to `PerfPriority.java`.
+  - `7815a8809672bf287b0cd673299df7f2954d1ecb` fixes stale-map cleanup in `CpuTopology.java`.
+- PID/TID-only snapshots could be applied to unrelated processes or threads after Linux reused an identifier. `ProcIdentity.readStartTime()` parses field 22 from `/proc/<tid>/stat`, locating the end of the parenthesized command name first so spaces and ')' inside `comm` do not shift the fields.
+- `CpuTopology` now stores a start-time identity beside each original affinity mask. It discards an entire stale root session when the root PID identity changes, removes stale child entries when a child PID is reused, and checks identity immediately before applying affinity to each process.
+- `PerfPriority` stores start-time identity beside each original nice value and restores only when the current TID still has the captured identity. A reused TID is not boosted from or restored using a stale snapshot.
+- The implementation narrows the PID/TID reuse race by rechecking identity immediately before the numeric-ID operation; Linux taskset and Android's Java priority API do not accept pidfds, so a very small check-to-operation race remains. Reparented descendants outside the current guest subtree are deliberately not targeted during restore.
+- Source-only change at this point. APK build, Android procfs visibility, taskset behavior, and runtime PID/TID-reuse tests remain pending; no Dimensity device test or performance measurement is claimed.

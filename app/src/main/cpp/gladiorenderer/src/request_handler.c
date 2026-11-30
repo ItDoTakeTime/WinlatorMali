@@ -2654,12 +2654,14 @@ void gd_handle_glTexImage2D(GLContext* context) {
 
     target = parseTexTarget(target);
     int originFormat = internalformat;
+    bool uploadSucceeded = true;
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer)) {
+        uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer);
+        if (uploadSucceeded) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
-        glTexImage2D(target, level, internalformat, width, height, border, format, type, pixelUnpackBuffer->mappedData + pointer);
+            glTexImage2D(target, level, internalformat, width, height, border, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_IMAGE2D, NULL, 0);
     }
@@ -2672,7 +2674,7 @@ void gd_handle_glTexImage2D(GLContext* context) {
     }
 
     GLTexture* texture = GLTexture_getBound(target);
-    if (texture && level == 0) {
+    if (uploadSucceeded && texture && level == 0) {
         texture->width = width;
         texture->height = height;
         texture->originFormat = originFormat;

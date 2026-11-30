@@ -63,3 +63,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 4. Design and implement low-risk, isolated improvements only when evidence supports them.
 5. Continue graphics research focused on Mali-G720: validate Android Vulkan/GLES capabilities, identify bottleneck/compatibility paths and fallbacks.
 6. Update this handoff after each meaningful step, commit, and verified outcome.
+
+### Follow-up inspection — copy and process paths
+- `ContainerManager.duplicateContainer()` is the identified call site for the recursive File-to-File copy; it supplies a callback that chmods every copied destination node to 0771. That permission policy is part of duplication behavior and should not be casually changed.
+- Duplication runs via `duplicateContainerAsync()` on an executor and posts completion to a Handler; it's user-facing container duplication, not guest launch.
+- `FileUtils.copy(File,File,Callback)` has a concerning error contract: on a file IOException it logs the failure but returns true; directory recursion logs child failures and continues. This may yield partial copies that are treated as successful. Before changing it, inspect all usages and the UI/error expectations.
+- `ProcessHelper.exec()` uses ProcessBuilder, sets environment and working directory, redirects streams to /dev/null when debug callbacks are absent, and reflectively reads PID. It already logs command/env extensively; do not add sensitive environment logging.
+- `GuestProgramLauncherComponent.checkDependencies()` executes `ldd` on `usr/lib/libXau.so` on each start and reads stdout then stderr sequentially before waitFor. This merits separate investigation for launch overhead and pipe-blocking risk, but removing it or changing behavior needs validation.
+- Search tool code-search returned no matches on this fork for literal FileUtils.copy searches (search index limitation); direct source inspection confirmed the duplication call site.
+- Decision: no FileUtils behavior change yet. Build/device test and benchmark access are not established.

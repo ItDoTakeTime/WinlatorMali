@@ -600,3 +600,6 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Added sticky `deviceBroken` state. Fence-wait failures and generation/recording failures set it, and `pushReal()` refuses further use until full `destroy()`/reinitialization instead of clearing the failure on a size change. Recoverable size/allocation failures retain the existing different-size retry behavior. Vulkan initialization/engine-creation failures remain blocked through the existing `noVulkan` flag.
 - Full `destroy()` clears `deviceBroken` along with the other device state. This prevents reuse of potentially invalid command/fence state; it does not attempt unsafe in-place Vulkan device recovery.
 - Source-level change only. No Android build, Vulkan validation-layer run, failure injection, or Dimensity 8400 device test has been performed.
+
+
+- Follow-up verification refinement: ensured every fatal fence-wait branch in `FrameGen::generate()` (including the EGL wait-sync fallback branches) also sets the sticky `deviceBroken` flag. Allocation/resize failures outside `generate()` remain recoverable for a different size; the persistent device flag is reserved for failed execution/fence state.

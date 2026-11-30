@@ -282,3 +282,16 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `8176d6d2a09fb3e9737311e1c580288e6ab6de55` makes uniform/attribute lookups return `-1` for invalid programs and uses a non-inserting attribute lookup.
 - Mali rationale: vendor shader compiler failures or resource pressure should not cascade into invalid GL object calls, negative attribute enables, or repeated invalid program use. No extension is assumed.
 - This is defensive behavior only; it does not fix a shader that fails to compile. A failed drawable shader still means the renderer cannot composite windows, and a runtime diagnostic plus a clear fallback is still needed. No build or target-device test was run.
+
+
+### Post-stop JNI surface safety and event-queue teardown
+- Commit `8aea0f68be28926c71b58214754f97726252777c` guards `EGLRenderer::createSurface()`, `destroySurface()`, `changeSurface()`, `pause()`, and `resume()` against calls after the renderer has stopped.
+  - A late `createSurface()` releases the newly acquired `ANativeWindow` reference immediately instead of waiting for a renderer thread that no longer exists.
+  - Late destroy/resize/pause/resume calls return without entering a condition-variable wait. This protects the Java `SurfaceHolder.Callback` path if surface teardown callbacks arrive after `XServerView.onDestroy()` called `nativeStop()`.
+- Commit `addefda87ceccee395f9697ad28955e4698b0add` changes `queueEvent()` to report whether the event was accepted.
+- Commit `9c9db96f334d8889c9e36c4740416b5595653495` makes the render thread drain already-queued events before EGL teardown, while rejecting new events once `stopped` is set. This ensures accepted resource-release/update events are not silently skipped during shutdown and closes the race where an event could be queued after the render thread had decided to exit.
+- Commit `191e18e869fd32a6f9ca6d7b17d966120102daf0` handles the two event paths in `renderer_jni.cpp` that transfer newly acquired resources:
+  - If a resize event carrying a new `AHardwareBuffer` is rejected, its acquired reference is released immediately.
+  - If a new direct-content drawable event is rejected, its drawable's AHardwareBuffer/global JNI reference is released and its native allocation is destroyed.
+- Other non-owning event callsites may ignore the boolean result. Audit any future event that captures an acquired native resource and release that resource if enqueue fails.
+- No Android lifecycle stress test or build was performed. The renderer remains one-shot; reinitializing a new `XServerView` after `nativeStop()` in the same process is not enabled and must be checked against the Java activity/session lifecycle before release.

@@ -109,11 +109,35 @@ static void testBc5PartialBlockDimensions(void) {
     }
 }
 
+
+static void testBc4NonAlignedMultiBlockGrid(void) {
+    const int width = 5;
+    const int height = 5;
+    const int blockCount = 4;
+    uint8_t compressed[blockCount * 8];
+    uint8_t output[width * height * 4];
+    fillBc4Blocks(compressed, blockCount, 30);
+    memset(output, 0xCD, sizeof(output));
+
+    BCDecoder_decode(compressed, output, width, height, 4, true, NULL);
+
+    assert(output[0] == 30);
+    assert(output[(size_t)(width - 1) * 4] == 31);
+    assert(output[(size_t)(height - 1) * width * 4] == 32);
+    assert(output[(size_t)(height - 1) * width * 4 + (width - 1) * 4] == 33);
+    for (int pixel = 0; pixel < width * height; pixel++) {
+        assert(output[pixel * 4 + 1] == 0);
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
 int main(void) {
     testBc4UsesEightByteBlocks();
     testBc4OutputChannelsInitialized();
     testBc5OutputChannelsInitialized();
     testBc5PartialBlockDimensions();
+    testBc4NonAlignedMultiBlockGrid();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     puts("BC decoder tests passed");

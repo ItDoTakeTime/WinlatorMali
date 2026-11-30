@@ -410,8 +410,9 @@ bool FrameGen::resize(int w, int h) {
 
 bool FrameGen::pushReal(EGLDisplay display, GLuint scene, int w, int h) {
     // A size the engine could not take is not retried, another size is (an in-game resolution change).
+    if (deviceBroken || noVulkan) return false;
     if (broken) {
-        if (noVulkan || (w == failedWidth && h == failedHeight)) return false;
+        if (w == failedWidth && h == failedHeight) return false;
         broken = false;
     }
     eglDisplay = display;
@@ -468,6 +469,7 @@ bool FrameGen::generate(float phase) {
     // no wait in practice), and its GPU time is read.
     if (vkWaitForFences(device, 1, &fence, VK_TRUE, 200ull * 1000 * 1000) != VK_SUCCESS) {
         broken = true;
+        deviceBroken = true;
         return false;
     }
     if (timestamps != VK_NULL_HANDLE && timestampsWritten) {
@@ -502,6 +504,7 @@ bool FrameGen::generate(float phase) {
     if (!record(phase, wait)) {
         FG_LOG("generation failed");
         broken = true;
+        deviceBroken = true;
         return false;
     }
     if (syncFiles) {
@@ -678,4 +681,5 @@ void FrameGen::destroy(bool contextLost) {
     instance = VK_NULL_HANDLE;
     vulkanReady = false;
     broken = false;
+    deviceBroken = false;
 }

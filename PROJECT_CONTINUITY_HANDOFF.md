@@ -485,3 +485,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Source review found the extension-token boundary test in `HasEGLExtension()` comparing against a two-character escaped backslash-plus-zero literal (`'\\0'`) instead of the C++ null character (`'\0'`). That can make extension token parsing incorrect and is a compile-time warning/error risk depending on compiler settings.
 - Corrected the boundary comparison to the null character literal while preserving the space-token boundary check.
 - Source inspection only; compilation and EGL/Mali runtime validation remain outstanding.
+
+
+### FrameGen resize dimension guard
+- `FrameGen::resize()` now rejects non-positive dimensions and dimensions above ZeroFG's 16384-pixel per-axis limit before clearing existing resources or converting dimensions into unsigned Vulkan/AHardwareBuffer fields.
+- This prevents invalid dimensions from flowing into AHardwareBuffer allocation and Vulkan resource sizing; the caller's existing failure path disables generation for that failed size and cleans partial allocations.
+- Source-only change; no APK build, validation-layer run, or device test.

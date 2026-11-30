@@ -761,3 +761,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - If coverage is insufficient, the detector logs the sample count and leaves the guest's inherited affinity unchanged. Detection logs now identify the guest PID whose allowed CPU set was inspected.
 - Source-only; build and device validation pending.
 
+### CPU affinity skips topology scans for invalid guest PIDs
+- Commit b91d344bdf735db2c739776619aff001635a5f07 updates `CpuTopology.java`.
+- `applyBigCoreAffinity()` now rejects a non-positive guest PID before reading sysfs or scanning CPU topology, avoiding needless work and ensuring the allowed-CPU query is always tied to a real guest process.
+- Source-only; the latest CPU-affinity Android build is pending.
+

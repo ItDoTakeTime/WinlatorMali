@@ -842,23 +842,38 @@ void EGLRenderer::updateWindowPosition(Window* window) {
 void EGLRenderer::init() {
     EGLBoolean result;
 
+    if (display != EGL_NO_DISPLAY || context != EGL_NO_CONTEXT)
+        return;
+
     display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     if (display == EGL_NO_DISPLAY) {
-        printf("Failed to get default display");
+        printf("Failed to get default display (EGL error 0x%x)", eglGetError());
         return;
     }
 
-    EGLint major, minor;
+    EGLint major = 0, minor = 0;
     result = eglInitialize(display, &major, &minor);
     if (result != EGL_TRUE) {
-        printf("Failed to initialize egl");
+        EGLint error = eglGetError();
+        printf("Failed to initialize EGL (error 0x%x)", error);
+        eglTerminate(display);
+        display = EGL_NO_DISPLAY;
         return;
     }
 
     printf("Initialized egl major %d minor %d", major, minor);
 
-    eglBindAPI(EGL_OPENGL_ES_API);
+    result = eglBindAPI(EGL_OPENGL_ES_API);
+    if (result != EGL_TRUE) {
+        EGLint error = eglGetError();
+        printf("Failed to bind OpenGL ES API (error 0x%x)", error);
+        eglTerminate(display);
+        display = EGL_NO_DISPLAY;
+        return;
+    }
 
+    config = nullptr;
+    contextVersion = 0;
     int num_configs = 0;
 
     for (int version = 3; version >= 2 && context == EGL_NO_CONTEXT; version--) {
@@ -873,8 +888,10 @@ void EGLRenderer::init() {
             EGL_NONE
         };
 
+        num_configs = 0;
+        config = nullptr;
         result = eglChooseConfig(display, attrib_list, &config, 1, &num_configs);
-        if (result != EGL_TRUE || num_configs < 1)
+        if (result != EGL_TRUE || num_configs < 1 || config == nullptr)
             continue;
 
         const EGLint ctx_attrib_list[] = {
@@ -885,10 +902,16 @@ void EGLRenderer::init() {
         context = eglCreateContext(display, config, EGL_NO_CONTEXT, ctx_attrib_list);
         if (context != EGL_NO_CONTEXT)
             contextVersion = version;
+        else
+            printf("Failed to create GLES %d context (EGL error 0x%x)", version, eglGetError());
     }
 
     if (context == EGL_NO_CONTEXT) {
-        printf("Failed to create egl context");
+        printf("Failed to create EGL context");
+        eglTerminate(display);
+        display = EGL_NO_DISPLAY;
+        config = nullptr;
+        contextVersion = 0;
         return;
     }
 

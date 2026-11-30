@@ -196,18 +196,21 @@ void EGLRenderer::renderingThreadLoop() {
             if (display != EGL_NO_DISPLAY) {
                 eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
                 destroyEGLSurface();
-                ANativeWindow *retainedWindow = surfaceWindow;
-                ANativeWindow *pendingWindow = window;
-                if (retainedWindow != nullptr)
-                    ANativeWindow_release(retainedWindow);
-                if (pendingWindow != nullptr && pendingWindow != retainedWindow)
-                    ANativeWindow_release(pendingWindow);
-                surfaceWindow = nullptr;
-                window = nullptr;
                 eglTerminate(display);
                 display = EGL_NO_DISPLAY;
                 config = nullptr;
             }
+
+            // A CREATE_SURFACE request can be cancelled by stop before the render thread
+            // adopts its window into surfaceWindow. Release both references exactly once.
+            ANativeWindow *retainedWindow = surfaceWindow;
+            ANativeWindow *pendingWindow = window;
+            if (retainedWindow != nullptr)
+                ANativeWindow_release(retainedWindow);
+            if (pendingWindow != nullptr && pendingWindow != retainedWindow)
+                ANativeWindow_release(pendingWindow);
+            surfaceWindow = nullptr;
+            window = nullptr;
 
             cache->detachEnv();
             return;

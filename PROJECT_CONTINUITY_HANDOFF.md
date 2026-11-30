@@ -720,3 +720,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Artifact ID: `15399184601` (`winlator-mali--`, approximately 407 MB).
 - This confirms the Android APK build for the source state above. It does not provide Vulkan validation-layer coverage, AHardwareBuffer runtime coverage, or a Dimensity 8400 performance measurement.
 
+### FrameGen retries sampled AHardwareBuffer import if EGL rejects optional storage usage
+- Commit 2ac06ad4ae19389451fb7c5c73206d033d8fe75f updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The optional storage allocation and Vulkan image setup now have a transfer fallback. The shared AHardwareBuffer is also imported into EGL/GLES, however, and an OEM EGL implementation may reject the storage-enabled allocation even when the Vulkan queries and image creation succeed.
+- Added a single downgrade path that tears down any partial EGL image/texture and Vulkan view/image/memory, releases the storage AHardwareBuffer, reallocates with the queried sampled+framebuffer base usage, re-queries import properties, and recreates the Vulkan and EGL resources without storage usage.
+- The retry is only available while the optional storage path is active; the mandatory sampled+transfer path still fails cleanly if EGL or Vulkan cannot import it. Source-only change; CI and device validation are pending.
+

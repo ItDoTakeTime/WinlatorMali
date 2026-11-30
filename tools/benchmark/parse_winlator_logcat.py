@@ -14,7 +14,7 @@ FIELD = re.compile(r"(?P<key>[A-Za-z_][A-Za-z0-9_]*)=(?P<value>.*?)(?=\s+[A-Za-z
 COLUMNS = [
     "timestamp", "app_pid", "tag", "event", "elapsed_ms",
     "emulator_setup_ms", "dependency_check_ms", "exec_guest_ms",
-    "total_ms", "guest_pid", "container", "shortcut", "window_class",
+    "total_ms", "event_pid", "container", "shortcut", "window_class",
 ]
 
 
@@ -38,7 +38,7 @@ def parse_lines(lines):
             "dependency_check_ms": fields.get("dependency_check_ms", ""),
             "exec_guest_ms": fields.get("exec_guest_ms", ""),
             "total_ms": fields.get("total_ms", ""),
-            "guest_pid": fields.get("pid", ""),
+            "event_pid": fields.get("pid", ""),
             "container": fields.get("container", ""),
             "shortcut": fields.get("shortcut", ""),
             "window_class": fields.get("window_class", ""),

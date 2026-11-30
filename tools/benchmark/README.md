@@ -34,11 +34,13 @@ The summary reports sample count, median, minimum, maximum and nearest-rank p90 
 
 ## Event meanings
 
-- launch_complete: emulator setup, dependency check, guest-launch preparation/spawn, and launcher total time from WinlatorLaunchPerf. `exec_guest_ms` measures the synchronous `execGuestProgram()` path (environment construction, helper-library preparation/copying, command setup, and `ProcessHelper.exec()` handoff/PID return); it is not Wine initialization, guest application readiness, or first-frame time.
+- launch_complete: emulator setup, dependency check, guest-launch preparation/spawn, and launcher total time from WinlatorLaunchPerf. `exec_guest_ms` measures the synchronous `execGuestProgram()` path (environment construction, helper-library preparation/copying, command setup, and `ProcessHelper.exec()` handoff/PID return); it is not Wine initialization, guest application readiness, or first-frame time. Its `event_pid` is the PID returned by the guest-launch handoff.
 - first_application_window_mapped: first application window observed by XServer.
 - first_application_content: first application-window content update observed by XServer.
 - first_dri3_present: first qualifying DRI3 `PresentPixmap` submission for a direct hardware-buffer drawable from a non-root X window. This can capture GPU-rendered child surfaces that are not classified as application windows. It proves a DRI3 present request reached XServer, not that the submitted buffer contains visible/non-black pixels or that the game reached a stable first frame.
 - first_glx_present: first GLX swap-buffer request for a non-root X window whose framebuffer readback completed successfully in Gladio. This is a GLX-path milestone; it does not prove that the frame contains visible/non-black pixels or that the game reached a stable first frame. GLX pixmap swaps without a matching X window are intentionally not attributed to a window.
+
+The CSV `event_pid` column preserves the source log's `pid` value without assuming every event refers to the same process: launcher events report the PID returned by `ProcessHelper.exec()`, while XServer milestones report the window's process PID when available (falling back to the launcher PID). Do not use it as a cross-event launch-session key.
 
 All XServer milestones are measured from XServerDisplayActivity creation. The DRI3-present and GLX-present markers are separate graphics-path signals, not substitutes for the application-window marker. They should be compared only within matching workloads and configurations; neither is equivalent to first input response, completed shader compilation, or stable gameplay.
 

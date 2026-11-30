@@ -11,7 +11,7 @@ class ParseWinlatorLogcatTest(unittest.TestCase):
         self.assertEqual("launch_complete", rows[0]["event"])
         self.assertEqual("120", rows[0]["emulator_setup_ms"])
         self.assertEqual("235", rows[0]["total_ms"])
-        self.assertEqual("4567", rows[0]["guest_pid"])
+        self.assertEqual("4567", rows[0]["event_pid"])
 
     def test_parses_startup_milestones_and_labels_with_spaces(self):
         line = ("1796061601.250 3210 3210 I WinlatorStartupPerf: "

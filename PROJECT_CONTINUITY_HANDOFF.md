@@ -990,3 +990,15 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - In `restoreGuestAffinity()`, a newly discovered current descendant had no saved `expectedStartTime`. The code inserted its current start time into `sessionStartTimes` but left the local `expectedStartTime` null, then compared the procfs value against that null boxed value. Java unboxing could throw `NullPointerException` and abort restoration.
 - The local expected identity is now updated to the captured `currentStartTime` immediately after recording it. The existing second identity check and fallback-mask persistence remain in place.
 - This is a narrowly scoped runtime correctness fix. No build, automated test, taskset fault injection, or Dimensity device test has yet been performed for this commit.
+
+
+### Retry pending affinity snapshots across guest-session changes
+- Commit `7e0a636569e577cb00c9d18282306200b5885f7c` adds `CpuTopology.restoreAllPendingGuestAffinities()`, which snapshots the tracked root-PID keys and retries each session through the existing identity-checked restoration path.
+- Commit `9474e5d70686e443afcc8eb1578b74774c5ae98b` initially wired the retry helper into the lifecycle call sites; follow-up commit `3f0bbcd42d0953e5b880af9ad81bff7792295975` places the sweep at the start of game start, resume, pause, stop, and guest-PID update. This avoids losing the only retry handle when `currentGuestPid` moves to another session or is cleared while an older orphaned descendant snapshot remains pending.
+- The sweep reuses `restoreGuestAffinity()`; it does not bypass the captured `/proc/<pid>/stat` start-time checks or target unverified recycled PIDs. The helper is synchronized and iterates a snapshot so successful restoration can remove entries safely.
+- Source review only so far. Build validation for commits `7e0a636`, `9474e5d`, and `3f0bbcd`, lifecycle stress tests, taskset failure injection, and Dimensity device testing remain pending.
+
+### Confirmed APK workflow evidence
+- GitHub Actions run `46481955922` (run #210, push event, source/documentation head `98c6e3d8290989a0c5eade7e5f6b87d10e7ee58c`) completed with conclusion `success`. The `Build APK(s)` and `Upload Built APK Artifacts` steps both completed successfully.
+- Artifact `15408206863` (`winlator-mali--`, 407,398,147 bytes) was present and unexpired when checked on 2026-11-30.
+- Run `46482315159` (run #211, source commit `f5a16228895f5b60db011d1567291c73fa06af50`) was observed in progress during the continuation audit. It predates the later retry-sweep commits and does not validate them.

@@ -273,8 +273,12 @@ public class CpuTopology {
         Long expectedRootStartTime = sessionStartTimes != null ? sessionStartTimes.get(guestRootPid) : null;
         if (expectedRootStartTime == null || ProcIdentity.readStartTime(guestRootPid) != expectedRootStartTime) {
             originalAffinityMasks.remove(guestRootPid, sessionMasks);
-            originalAffinityStartTimes.remove(guestRootPid, sessionStartTimes);
-            Log.w(TAG, "Guest root PID identity changed; discarded stale affinity snapshot for pid=" + guestRootPid);
+            if (sessionStartTimes != null) {
+                originalAffinityStartTimes.remove(guestRootPid, sessionStartTimes);
+            } else {
+                originalAffinityStartTimes.remove(guestRootPid);
+            }
+            Log.w(TAG, "Guest root PID identity changed or identity snapshot missing; discarded stale affinity snapshot for pid=" + guestRootPid);
             return 0;
         }
         Integer rootMask = sessionMasks.get(guestRootPid);

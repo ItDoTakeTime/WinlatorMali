@@ -940,3 +940,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Source commit `e78acf93c67368a1c2feca2b7b1c99159a17dcb6` completed GitHub Actions run `46480098928` successfully.
 - Both APK build and artifact upload succeeded; artifact `15406709931` (407,397,099 bytes).
 - This verifies compilation/packaging of synchronized game start/resume/pause/stop, live-settings, PID-update, initialization, and support-query entry points. It does not stress-test overlapping UI and launcher-termination callbacks on device.
+
+### Combined performance lifecycle serialization APK build verification
+- Handoff/source head `b90586121d27374009923ef4ce4c561fbb163b6b` completed GitHub Actions run `46480121806` successfully.
+- APK build and artifact upload both succeeded; artifact `15407112395` (407,397,092 bytes).
+- This build includes the synchronized affinity, thread-priority, and `PerformanceManager` lifecycle code. The subsequent fail-closed missing-root-identity change is tracked separately and has its own build run pending.

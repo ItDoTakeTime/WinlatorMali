@@ -795,3 +795,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Restoration removes exited child entries and retains masks for processes that could not yet be restored, allowing pause/resume to retry without overwriting the original snapshot with the temporary big-core mask.
 - Source-only; build and runtime validation pending.
 
+### CPU affinity restore keeps all snapshots until the whole guest tree is restored
+- Commit 60074256a2918c18d3bf1f300179bc3c62071c18 updates `CpuTopology.java`.
+- Corrected the per-process restoration retry semantics: successful child restores no longer discard their saved mask while another process remains unrestored. The entire session snapshot is removed only after the root and every current child are restored; exited child entries are pruned individually.
+- Also avoids eagerly reading the current affinity mask when a saved root mask already exists.
+- Source-only; Android build and runtime validation pending.
+

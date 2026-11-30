@@ -384,6 +384,7 @@ void FrameGen::destroySized(bool contextLost) {
     destroyShared(output, contextLost);
     width = height = 0;
     havePrevious = false;
+    outputLayoutInitialized = false;
 }
 
 bool FrameGen::resize(int w, int h) {
@@ -587,7 +588,10 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
     const VkImageLayout read = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     transfer(previous.image, VK_IMAGE_LAYOUT_GENERAL, read, foreignFamily, family);
     transfer(latest.image, VK_IMAGE_LAYOUT_GENERAL, read, foreignFamily, family);
-    transfer(output.image, VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_GENERAL, foreignFamily, family);
+    // The AHardwareBuffer starts with undefined contents, but after the first submitted
+    // generation its layout is GENERAL when ownership returns from the foreign queue.
+    const VkImageLayout outputOldLayout = outputLayoutInitialized ? VK_IMAGE_LAYOUT_GENERAL : VK_IMAGE_LAYOUT_UNDEFINED;
+    transfer(output.image, outputOldLayout, VK_IMAGE_LAYOUT_GENERAL, foreignFamily, family);
 
     auto wrap = [&](const Shared &shared, VkImageLayout layout, VkFormat format) {
         zerofg::Image z;
@@ -639,7 +643,13 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
     si.pCommandBuffers = &cmd;
     si.signalSemaphoreCount = syncFiles ? 1 : 0;
     si.pSignalSemaphores = &vkDone;
-    return vkQueueSubmit(queue, 1, &si, fence) == VK_SUCCESS;
+    VkResult submitResult = vkQueueSubmit(queue, 1, &si, fence);
+    if (submitResult != VK_SUCCESS) {
+        FG_LOG("queue submit failed: %d", (int)submitResult);
+        return false;
+    }
+    outputLayoutInitialized = true;
+    return true;
 }
 
 void FrameGen::destroy(bool contextLost) {

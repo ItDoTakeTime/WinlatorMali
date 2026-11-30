@@ -65,6 +65,7 @@ void EGLRenderer::changeSurface(int width, int height) {
 }
 
 void EGLRenderer::stop() {
+    auto lock = renderLock.lock();
     stopped = true;
     renderLock.notify();
 }

@@ -755,3 +755,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `applyBigCoreAffinity(guestRootPid)` now derives its candidate CPUs from `/proc/<guestRootPid>/status`, intersected with the system online list. It falls back to the app's allowed list only if the guest status cannot be read. The public topology display helpers continue to use the app process.
 - This avoids asking `taskset` to assign guest processes to CPUs outside their own cpuset. Source-only; Android build and target-device affinity behavior remain pending.
 
+### CPU affinity requires broad enough frequency-data coverage
+- Commit d1e099dd166801ffb9093c9d6339c154e674ea32 updates `CpuTopology.java`.
+- Added a 75% per-CPU frequency-data coverage requirement (rounded up) before affinity is applied. This prevents a partially readable cpufreq sysfs tree from making a single readable CPU appear to be the entire fast cluster.
+- If coverage is insufficient, the detector logs the sample count and leaves the guest's inherited affinity unchanged. Detection logs now identify the guest PID whose allowed CPU set was inspected.
+- Source-only; build and device validation pending.
+

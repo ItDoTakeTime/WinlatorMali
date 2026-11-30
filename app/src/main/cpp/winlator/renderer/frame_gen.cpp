@@ -262,18 +262,45 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
     // The generated frame is written in place when the driver allows storage on a shared buffer; otherwise the engine
     // resolves into its own image and copies.
     shared.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
-    if (isOutput) {
+    if (isOutput)
         shared.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
-        VkPhysicalDeviceExternalImageFormatInfo external{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO};
-        external.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
-        VkPhysicalDeviceImageFormatInfo2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
-        query.pNext = &external;
-        query.format = format;
-        query.type = VK_IMAGE_TYPE_2D;
-        query.tiling = VK_IMAGE_TILING_OPTIMAL;
+
+    // Verify external-memory importability for the exact base image-usage combination.
+    // A successful format-properties query alone does not establish external AHB compatibility.
+    VkPhysicalDeviceExternalImageFormatInfo external{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO};
+    external.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
+    VkPhysicalDeviceImageFormatInfo2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
+    query.pNext = &external;
+    query.format = format;
+    query.type = VK_IMAGE_TYPE_2D;
+    query.tiling = VK_IMAGE_TILING_OPTIMAL;
+    query.usage = shared.usage;
+    VkExternalImageFormatProperties externalAnswer{VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+    VkImageFormatProperties2 answer{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+    answer.pNext = &externalAnswer;
+    VkResult formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
+    const VkExternalMemoryFeatureFlags baseFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
+    if (formatResult != VK_SUCCESS ||
+        !(baseFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) ||
+        !(externalAnswer.externalMemoryProperties.compatibleHandleTypes &
+          VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID)) {
+        FG_LOG("AHardwareBuffer base image usage is not externally importable");
+        return false;
+    }
+
+    // Probe storage separately; enable it only if the full output usage is importable
+    // for the AHB handle type. Otherwise retain the transfer/sample fallback.
+    if (isOutput) {
         query.usage = shared.usage | VK_IMAGE_USAGE_STORAGE_BIT;
-        VkImageFormatProperties2 answer{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
-        if (getImageFormatProperties2(physicalDevice, &query, &answer) == VK_SUCCESS)
+        externalAnswer = VkExternalImageFormatProperties{VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+        answer = VkImageFormatProperties2{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+        answer.pNext = &externalAnswer;
+        formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
+        const VkExternalMemoryFeatureFlags storageFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
+        if (formatResult == VK_SUCCESS &&
+            (storageFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) &&
+            (externalAnswer.externalMemoryProperties.compatibleHandleTypes &
+             VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID))
             shared.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     }
 

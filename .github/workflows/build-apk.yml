@@ -82,6 +82,13 @@ jobs:
             -o /tmp/test_bc_decoder
           /tmp/test_bc_decoder
 
+      - name: Run thread-pool concurrency tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread \
+            app/src/main/cpp/gladiorenderer/tests/test_thread_pool.c \
+            -o /tmp/test_thread_pool
+          /tmp/test_thread_pool
+
       - name: Run CPU-affinity unit tests
         run: |
           for attempt in 1 2 3; do

@@ -784,3 +784,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `PerformanceManager` restores affinity on game pause and stop, and when the live big-core preference is disabled. Resume/start can then save the restored cpuset again before applying the performance mask. If a process cannot be restored completely, the saved mask remains available for a later retry.
 - Source-only; Android build, taskset behavior, and pause/resume CPU placement need validation.
 
+### Game resume retries affinity restoration when big-core mode is disabled
+- Commit 20edcd4ca40c83dc4d9bbc05ce50df8530d957c6 updates `PerformanceManager.java`.
+- `onGameResume()` now retries `restoreGuestAffinity()` when the big-core preference is disabled. This covers a prior pause restoration that could not reach every guest process; the saved original mask remains cached until restoration succeeds.
+- Source-only; CI and pause/resume runtime validation pending.
+

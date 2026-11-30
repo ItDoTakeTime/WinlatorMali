@@ -1,6 +1,9 @@
 name: Build Winlator Mali APK
 
 on:
+  push:
+    branches:
+      - winlator-mali-1.2-baseline
   workflow_dispatch:
     inputs:
       flavor:
@@ -60,8 +63,8 @@ jobs:
 
       - name: Build APK(s)
         run: |
-          FLAVOR="${{ github.event.inputs.flavor }}"
-          BUILD_TYPE="${{ github.event.inputs.build_type }}"
+          FLAVOR="${{ github.event.inputs.flavor || 'standard' }}"
+          BUILD_TYPE="${{ github.event.inputs.build_type || 'debug' }}"
           
           # Capitalize build type for gradle task name (debug -> Debug, release -> Release)
           CAP_TYPE="$(echo ${BUILD_TYPE:0:1} | tr '[:lower:]' '[:upper:]')${BUILD_TYPE:1}"

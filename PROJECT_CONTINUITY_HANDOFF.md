@@ -526,3 +526,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `530de552f52e7a88e42b3a92bb547dc2fa06d103` removes the trailing `glBindTexture(GL_TEXTURE_2D, 0)` from the EGLRenderer drawable draw helper after `glDrawArrays`.
 - Each drawable call explicitly activates texture unit 0 and binds its own texture before drawing. Texture allocation and upload paths likewise explicitly bind the texture they operate on. Leaving the sampled texture bound therefore avoids one unnecessary bind-to-zero per drawable without changing which texture subsequent draws sample.
 - This change is confined to the drawable compositor helper, not PostFX presentation or texture upload routines. Source-level reasoning only; no runtime GL state tracing, APK build, device test, or performance measurement yet.
+
+
+### EGL drawable-upload bind churn reduction
+- Commit `0aab4c55a9d56ddf295f05674fc9c85b5f10b0dc` updates `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- Removed the trailing `glBindTexture(GL_TEXTURE_2D, 0)` after `glTexSubImage2D` in the drawable upload path. This avoids an unnecessary binding-state transition on each upload; renderer drawing, allocation and upload operations explicitly bind their own texture before use.
+- Kept `GL_UNPACK_ALIGNMENT` setup and upload format/stride packing unchanged. Source-only optimization; no build, GL tracing, device test, or performance measurement was performed.

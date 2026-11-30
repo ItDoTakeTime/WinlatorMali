@@ -1279,7 +1279,7 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     const GLenum format = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
     glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, format, GL_UNSIGNED_BYTE, uploadData);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    // Keep this texture bound: subsequent rendering/allocation paths explicitly bind their own texture.
 }
 void EGLRenderer::destroyEGLSurface() {
     if (surface != EGL_NO_SURFACE)

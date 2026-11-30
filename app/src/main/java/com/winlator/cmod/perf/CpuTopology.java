@@ -312,7 +312,15 @@ public class CpuTopology {
                 if (!currentChildSet.contains(pid)) continue;
                 sessionStartTimes.put(pid, currentStartTime);
             }
-            int originalMask = sessionMasks.getOrDefault(pid, rootMask);
+            // Persist the fallback mask before attempting taskset. If restoration
+            // fails and this child later reparents, the orphaned-descendant path must
+            // still know both its original mask and its identity.
+            int originalMask = sessionMasks.computeIfAbsent(pid, key -> rootMask);
+            if (ProcIdentity.readStartTime(pid) != expectedStartTime) {
+                sessionMasks.remove(pid);
+                sessionStartTimes.remove(pid);
+                continue;
+            }
             if (ProcessHelper.setLinuxAffinity(pid, originalMask)) {
                 count++;
             } else {
@@ -357,7 +365,8 @@ public class CpuTopology {
             }
 
             int originalMask = sessionMasks.getOrDefault(pid, rootMask);
-            if (originalMask == 0 || !ProcessHelper.setLinuxAffinity(pid, originalMask)) {
+            if (originalMask == 0 || ProcIdentity.readStartTime(pid) != expectedStartTime ||
+                    !ProcessHelper.setLinuxAffinity(pid, originalMask)) {
                 complete = false;
                 continue;
             }

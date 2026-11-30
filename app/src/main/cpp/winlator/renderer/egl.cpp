@@ -1231,6 +1231,20 @@ void EGLRenderer::destroyEGLSurface() {
     surface = EGL_NO_SURFACE;
 }
 
+void EGLRenderer::invalidateDrawableTexture(Drawable *drawable) {
+    if (drawable == nullptr || drawable->glTexture == nullptr)
+        return;
+
+    EGLImageKHR image = drawable->glTexture->eglImage;
+    if (display != EGL_NO_DISPLAY && image != EGL_NO_IMAGE_KHR)
+        eglDestroyImageKHR(display, image);
+
+    // The GL context is about to be destroyed (or has been lost), so its texture
+    // names are reclaimed with the context. EGLImage objects are display-owned and
+    // must be explicitly released independently of the GL texture namespace.
+    drawable->glTexture.reset();
+}
+
 void EGLRenderer::destroyEGLContext() {
     postFX.destroy();
     frameGen.destroy();
@@ -1242,13 +1256,18 @@ void EGLRenderer::destroyEGLContext() {
         auto lock = windowManager->windowLock.lock();
         for (auto& [id, window] : windowManager->getWindowTree()) {
             if (window->drawable)
-                window->drawable->glTexture = nullptr;
+                invalidateDrawableTexture(window->drawable.get());
             for (auto& [contentId, content] : window->directContents)
-                content->glTexture = nullptr;
+                invalidateDrawableTexture(content.get());
         }
     }
+
+    cursorManager->forEachDrawable([this](Drawable *drawable) {
+        invalidateDrawableTexture(drawable);
+    });
 
     eglDestroyContext(display, context);
     context = EGL_NO_CONTEXT;
     contextVersion = 0;
+    bgraTextureFormatSupported = false;
 }

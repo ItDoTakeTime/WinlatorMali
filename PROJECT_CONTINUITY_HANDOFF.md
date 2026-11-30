@@ -323,3 +323,16 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The staging allocation now grows only when a larger dirty drawable requires it, rather than allocating/freeing a temporary vector on every upload. The vector is only accessed by the EGL render thread, matching the existing upload ownership model.
 - This reduces allocator churn on the Mali fallback path; it does not remove the required CPU channel conversion when the BGRA extension is absent. Memory remains retained at the largest upload size until renderer destruction.
 - No profiling or device validation was performed.
+
+
+### Vulkan adrenotools API contract re-audit
+- Revisited the earlier unresolved header concern using the pinned Git submodule commit `8483dfdaa2abf97ee89ad0e5f337e7b508550c6b` from `.gitmodules` (`Pipetto-crypto/libadrenotools`).
+- Confirmed the exact header exists at `app/src/main/cpp/adrenotools/include/adrenotools/driver.h`, so the include in `app/src/main/cpp/winlator/vulkan.c` is valid relative to that source file.
+- Confirmed the declaration of `adrenotools_open_libvulkan` takes the eight arguments currently supplied: dlopen mode, feature flags, temp library directory, hook library directory, custom driver directory, custom driver soname, file redirect directory, and user mapping handle.
+- Verified the JNI metadata calls against Java source:
+  - `AppUtils.getNativeLibDir(Context)` is static and returns `String`.
+  - `AdrenotoolsManager(Context)` is the public constructor.
+  - `AdrenotoolsManager.getLibraryName(String)` returns the soname from the selected driver's `meta.json`.
+  - Driver extraction uses `filesDir/contents/adrenotools/<driver-id>/`, matching the native path builder.
+- The selected custom-driver directory and temp directory are under app-internal `filesDir`, matching the adrenotools requirement that custom driver libraries not be loaded from shared/external storage. The hook directory is `ApplicationInfo.nativeLibraryDir`, matching the header's required hook location.
+- This resolves the previous source-inspection uncertainty about the adrenotools API and JNI signatures. It does not establish that a given custom driver is compatible with Mali; the feature is intended for driver packages explicitly selected by the app and remains diagnostic-loader code. No native build or device test was performed.

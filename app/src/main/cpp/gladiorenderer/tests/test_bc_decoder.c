@@ -91,10 +91,29 @@ static void testBc5OutputChannelsInitialized(void) {
     }
 }
 
+
+static void testBc5PartialBlockDimensions(void) {
+    const int width = 3;
+    const int height = 2;
+    uint8_t compressed[16] = {90, 0, 0, 0, 0, 0, 0, 0, 120, 0, 0, 0, 0, 0, 0, 0};
+    uint8_t output[width * height * 4];
+    memset(output, 0xCD, sizeof(output));
+
+    BCDecoder_decode(compressed, output, width, height, 5, true, NULL);
+
+    for (int pixel = 0; pixel < width * height; pixel++) {
+        assert(output[pixel * 4] == 90);
+        assert(output[pixel * 4 + 1] == 120);
+        assert(output[pixel * 4 + 2] == 0);
+        assert(output[pixel * 4 + 3] == 255);
+    }
+}
+
 int main(void) {
     testBc4UsesEightByteBlocks();
     testBc4OutputChannelsInitialized();
     testBc5OutputChannelsInitialized();
+    testBc5PartialBlockDimensions();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     puts("BC decoder tests passed");

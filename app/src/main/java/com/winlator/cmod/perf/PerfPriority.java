@@ -38,7 +38,7 @@ public class PerfPriority {
     private static final ConcurrentHashMap<Integer, Integer> originalNice = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Integer, Long> originalStartTimes = new ConcurrentHashMap<>();
 
-    public static int boost(int guestRootPid) {
+    public static synchronized int boost(int guestRootPid) {
         int count = 0;
         for (int tid : collectAppThreadTids()) {
             if (boostTid(tid)) count++;
@@ -59,7 +59,7 @@ public class PerfPriority {
         return count;
     }
 
-    public static int restore() {
+    public static synchronized int restore() {
         int count = 0;
         int retained = 0;
         for (Map.Entry<Integer, Integer> entry : originalNice.entrySet()) {
@@ -85,7 +85,7 @@ public class PerfPriority {
         return count;
     }
 
-    public static boolean hasPendingRestoration() {
+    public static synchronized boolean hasPendingRestoration() {
         return !originalNice.isEmpty();
     }
 

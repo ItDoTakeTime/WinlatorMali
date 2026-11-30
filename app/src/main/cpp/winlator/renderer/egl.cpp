@@ -883,7 +883,10 @@ void EGLRenderer::createEGLSurface(ANativeWindow *window) {
 
     result = eglMakeCurrent(display, surface, surface, context);
     if (result != EGL_TRUE) {
-        printf("Failed to make context current");
+        EGLint error = eglGetError();
+        printf("Failed to make context current (EGL error 0x%x)", error);
+        eglDestroySurface(display, surface);
+        surface = EGL_NO_SURFACE;
         return;
     }
 

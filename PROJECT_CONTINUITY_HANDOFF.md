@@ -708,3 +708,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Also mark optional storage support disabled immediately after either allocation/import fallback, so a failed storage attempt cannot trigger a redundant second base allocation.
 - Source-only change; CI and device validation remain pending.
 
+### FrameGen retries the transfer path if optional storage-image creation fails
+- Commit 40ab86f28aff3f30583aa1d3a766fa5d23cd77ed updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The preceding AHardwareBuffer usage negotiation already fell back when the optional storage allocation or imported-buffer properties failed. A further OEM-driver failure could still occur later at `vkCreateImage`, `vkAllocateMemory`, `vkBindImageMemory`, or `vkCreateImageView`, after the storage usage had been accepted by the format query.
+- Vulkan image/view/memory creation is now grouped in a cleanup-safe helper. If that sequence fails while storage is enabled, partial Vulkan objects are destroyed, the storage AHB is released, the buffer is reallocated with the queried sampled+framebuffer base usage, its import properties are queried again, and the image/view/memory sequence is retried without `VK_IMAGE_USAGE_STORAGE_BIT`.
+- The normal sampled+transfer path still fails cleanly if its own allocation or Vulkan setup fails. This is a defensive fallback for inconsistent OEM capability reporting; no device runtime result is claimed.
+

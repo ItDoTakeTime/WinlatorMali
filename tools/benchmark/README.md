@@ -37,8 +37,9 @@ The summary reports sample count, median, minimum, maximum and nearest-rank p90 
 - launch_complete: emulator setup, dependency check, guest exec, and launcher total time from WinlatorLaunchPerf.
 - first_application_window_mapped: first application window observed by XServer.
 - first_application_content: first application-window content update observed by XServer.
+- first_direct_window_content: first qualifying direct drawable update from a non-root X window. This can capture GPU-rendered child surfaces that are not classified as application windows.
 
-The two XServer milestones are measured from XServerDisplayActivity creation. They are not equivalent to first input response, completed shader compilation, or stable gameplay.
+All XServer milestones are measured from XServerDisplayActivity creation. The direct-window marker is a separate signal, not a substitute for the application-window marker. None is equivalent to first input response, completed shader compilation, or stable gameplay.
 
 ## Comparison protocol
 

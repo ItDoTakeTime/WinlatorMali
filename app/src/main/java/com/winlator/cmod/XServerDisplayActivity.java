@@ -223,6 +223,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private long launchActivityStartNs;
     private boolean firstApplicationWindowLogged;
     private boolean firstApplicationContentLogged;
+    private boolean firstDirectWindowContentLogged;
 
     // Playtime stats tracking
     private long startTime;
@@ -644,6 +645,12 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
             @Override
             public void onUpdateWindowContentDirect(Window window, Drawable drawable) {
                 // A game drawing through the GPU (its window may be a child, not an application window).
+                if (!firstDirectWindowContentLogged && window != null
+                        && window.id != xServer.windowManager.rootWindow.id
+                        && window.getWidth() > 10 && window.getHeight() > 10) {
+                    firstDirectWindowContentLogged = true;
+                    logStartupPerformanceEvent("first_direct_window_content", window);
+                }
                 if (!winStarted[0] && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
                     Log.d("XServerDisplayActivity", "startup content (direct): " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight() + " app=" + window.isApplicationWindow());
                     onStartupContent();

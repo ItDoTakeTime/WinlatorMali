@@ -21,3 +21,9 @@
 3. Compare GameNative and Winlator only with the same game/prefix/driver/DXVK/Box64/resolution/thermal conditions. Label any GameNative manual timing separately if equivalent app instrumentation is unavailable.
 4. Measure in-game frame pacing independently; startup milestone timings are not FPS, 1% lows or game-ready proof.
 5. Continue to distinguish CI compilation from device validation. Do not claim a speedup without the paired raw measurements.
+
+## CI confirmation and direct-render milestone follow-up
+- The consolidated benchmark-capture commit `455351bbbfcb7049876a0d9a4e1b3631d11db861` completed GitHub Actions run #228 (`46489224939`) successfully. Java CPU-affinity tests, all eight Python benchmark tests, APK build and artifact upload passed.
+- Artifact: `winlator-mali--`, ID `15412555135`, 407,399,248 bytes, SHA-256 `d2b288e7f848364ba50ceb2314eea386128dd2c0557e18fbade500d142ee6bab`.
+- Code review found that the XServer direct-drawable callback (used by GPU-rendered child windows) could start the splash-screen close timer without emitting a dedicated timing event. Added a one-shot `first_direct_window_content` event separate from `first_application_content`, and taught the parser summary/tests to retain it. This avoids silently dropping the first visible GPU child-surface milestone when it is not an application-window event.
+- This follow-up is source/test work pending its own CI run. It does not change rendering behavior or claim a measured speed improvement.

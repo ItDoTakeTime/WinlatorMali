@@ -37,9 +37,10 @@ class ParseWinlatorLogcatTest(unittest.TestCase):
         lines = [
             "1796061600.000 3210 3210 I WinlatorStartupPerf: event=first_application_window_mapped elapsed_ms=1500 pid=4567",
             "1796061600.500 3210 3210 I WinlatorStartupPerf: event=first_application_content elapsed_ms=2000 pid=4567",
+            "1796061600.750 3210 3210 I WinlatorStartupPerf: event=first_direct_window_content elapsed_ms=2250 pid=4567 window_class=RenderSurface",
         ]
         self.assertEqual(
-            ["first_application_window_mapped", "first_application_content"],
+            ["first_application_window_mapped", "first_application_content", "first_direct_window_content"],
             [row["event"] for row in parse_lines(lines)],
         )
 

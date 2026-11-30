@@ -21,10 +21,12 @@ class SummarizeLaunchMetricsTest(unittest.TestCase):
             first = self.write_capture(directory, "cold-a.csv", [
                 {"event": "launch_complete", "emulator_setup_ms": "10", "dependency_check_ms": "20", "exec_guest_ms": "30", "total_ms": "60"},
                 {"event": "first_application_content", "elapsed_ms": "100"},
+                {"event": "first_direct_window_content", "elapsed_ms": "75"},
             ])
             second = self.write_capture(directory, "cold-b.csv", [
                 {"event": "launch_complete", "emulator_setup_ms": "20", "dependency_check_ms": "20", "exec_guest_ms": "40", "total_ms": "80"},
                 {"event": "first_application_content", "elapsed_ms": "200"},
+                {"event": "first_direct_window_content", "elapsed_ms": "125"},
             ])
             rows = summarize([first, second])
         indexed = {(row["event"], row["metric"]): row for row in rows}
@@ -35,6 +37,7 @@ class SummarizeLaunchMetricsTest(unittest.TestCase):
         self.assertEqual("80.000", total["max_ms"])
         self.assertEqual("80.000", total["p90_ms"])
         self.assertEqual("150.000", indexed[("first_application_content", "elapsed_ms")]["median_ms"])
+        self.assertEqual("100.000", indexed[("first_direct_window_content", "elapsed_ms")]["median_ms"])
 
     def test_ignores_unrecognized_events_and_empty_metrics(self):
         with tempfile.TemporaryDirectory() as directory:

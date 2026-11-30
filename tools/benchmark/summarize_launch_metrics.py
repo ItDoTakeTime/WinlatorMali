@@ -12,6 +12,7 @@ METRICS = {
     "launch_complete": ("emulator_setup_ms", "dependency_check_ms", "exec_guest_ms", "total_ms"),
     "first_application_window_mapped": ("elapsed_ms",),
     "first_application_content": ("elapsed_ms",),
+    "first_direct_window_content": ("elapsed_ms",),
 }
 OUTPUT_COLUMNS = ("event", "metric", "samples", "median_ms", "min_ms", "max_ms", "p90_ms")
 

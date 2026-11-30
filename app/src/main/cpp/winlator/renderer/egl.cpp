@@ -4,6 +4,7 @@
 #include <chrono>
 #include <cstring>
 #include <limits>
+#include <exception>
 #include <unistd.h>
 
 #define LOG_TAG "EGLRenderer"
@@ -1247,7 +1248,14 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
     // Reuse one render-thread-owned staging allocation. On the Mali fallback path this
     // avoids a heap allocation for every dirty drawable update.
     if (stride != width || !bgraTextureFormatSupported) {
-        textureUploadScratch.resize(rowBytes * static_cast<size_t>(height));
+        try {
+            textureUploadScratch.resize(rowBytes * static_cast<size_t>(height));
+        } catch (const std::exception& error) {
+            printf("Unable to allocate %zu-byte drawable upload staging buffer: %s",
+                   rowBytes * static_cast<size_t>(height), error.what());
+            return;
+        }
+
         for (int y = 0; y < height; ++y) {
             const uint8_t *sourceRow = source + static_cast<size_t>(y) * sourceStrideBytes;
             uint8_t *destinationRow = textureUploadScratch.data() + static_cast<size_t>(y) * rowBytes;

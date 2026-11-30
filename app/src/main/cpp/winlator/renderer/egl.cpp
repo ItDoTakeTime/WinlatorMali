@@ -1009,25 +1009,27 @@ void EGLRenderer::reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* h
         return;
     }
 
-    if (texture->eglImage)
-        eglDestroyImageKHR(display, texture->eglImage);
-
-    texture->eglImage = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribList);
-    if (!texture->eglImage) {
-        destroyTexture(texture);
+    EGLImageKHR replacementImage = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribList);
+    if (replacementImage == EGL_NO_IMAGE_KHR) {
         return;
     }
 
+    // Preserve the existing attachment until the replacement image can be attached successfully.
+    while (glGetError() != GL_NO_ERROR) {}
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->id);
-
-    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, texture->eglImage);
-    if (glGetError() != GL_NO_ERROR) {
-        destroyTexture(texture);
+    glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, replacementImage);
+    GLenum error = glGetError();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (error != GL_NO_ERROR) {
+        eglDestroyImageKHR(display, replacementImage);
         return;
     }
 
-    glBindTexture(GL_TEXTURE_2D, 0);
+    EGLImageKHR previousImage = texture->eglImage;
+    texture->eglImage = replacementImage;
+    if (previousImage != EGL_NO_IMAGE_KHR)
+        eglDestroyImageKHR(display, previousImage);
 }
 
 void EGLRenderer::destroyTexture(GLTexture* texture) {

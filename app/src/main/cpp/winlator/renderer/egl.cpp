@@ -196,10 +196,14 @@ void EGLRenderer::renderingThreadLoop() {
             if (display != EGL_NO_DISPLAY) {
                 eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
                 destroyEGLSurface();
-                if (surfaceWindow != nullptr) {
-                    ANativeWindow_release(surfaceWindow);
-                    surfaceWindow = nullptr;
-                }
+                ANativeWindow *retainedWindow = surfaceWindow;
+                ANativeWindow *pendingWindow = window;
+                if (retainedWindow != nullptr)
+                    ANativeWindow_release(retainedWindow);
+                if (pendingWindow != nullptr && pendingWindow != retainedWindow)
+                    ANativeWindow_release(pendingWindow);
+                surfaceWindow = nullptr;
+                window = nullptr;
                 eglTerminate(display);
                 display = EGL_NO_DISPLAY;
                 config = nullptr;

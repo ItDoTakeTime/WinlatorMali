@@ -670,3 +670,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Runtime extent limits and the exact allocated AHardwareBuffer properties remain checked in `createShared()`; this early filter only prevents choosing a device that cannot satisfy the mandatory base import contracts at all.
 - Source-level change only. No NDK build, Vulkan validation-layer run, AHardwareBuffer import test, or Dimensity 8400 device test has been performed.
 
+### FrameGen queue-priority probe uses the selected candidate's retained family count
+- Commit adc6633aa11ca1a0b2139fa2679049888526817b updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The multi-device selection refactor retained the selected candidate's queue-family properties in `familyProps`, but the optional global-priority probe still referenced the old local `families` count. That identifier no longer existed and would fail compilation.
+- The probe now sizes its `VkQueueFamilyProperties2` and global-priority property arrays from `familyProps.size()`, and passes a local in/out count to the dynamically loaded query. The selected `family` index remains the same one chosen during candidate ranking.
+- This is a compile-correctness fix. CI/build outcome is checked separately; no Android device or GPU-priority runtime test has been performed.
+

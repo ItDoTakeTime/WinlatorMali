@@ -110,8 +110,7 @@ public class PerformanceManager {
     }
 
     public static void onGamePause(Activity activity) {
-        if (activity == null) return;
-        GameModeSignal.exitGameplay(activity);
+        if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
         PerfPriority.restore();
         if (currentGuestPid > 0) CpuTopology.restoreGuestAffinity(currentGuestPid);
@@ -121,9 +120,8 @@ public class PerformanceManager {
     }
 
     public static void onGameStop(Activity activity) {
-        if (activity == null) return;
         isSessionActive = false;
-        GameModeSignal.exitGameplay(activity);
+        if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
         PerfPriority.restore();
         if (currentGuestPid > 0) CpuTopology.restoreGuestAffinity(currentGuestPid);

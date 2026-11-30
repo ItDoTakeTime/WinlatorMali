@@ -16,14 +16,14 @@ class ParseWinlatorLogcatTest(unittest.TestCase):
     def test_parses_startup_milestones_and_labels_with_spaces(self):
         line = ("1796061601.250 3210 3210 I WinlatorStartupPerf: "
                 "event=first_application_window_mapped elapsed_ms=1840 "
-                "container=Main Gaming Container shortcut=My Game pid=4567 window_class=GameWindow")
+                "container=Main Gaming Container shortcut=My Game pid=9876 window_class=GameWindow")
         rows = list(parse_lines([line]))
         self.assertEqual(1, len(rows))
         self.assertEqual("first_application_window_mapped", rows[0]["event"])
         self.assertEqual("1840", rows[0]["elapsed_ms"])
         self.assertEqual("Main Gaming Container", rows[0]["container"])
         self.assertEqual("My Game", rows[0]["shortcut"])
-        self.assertEqual("4567", rows[0]["event_pid"])
+        self.assertEqual("9876", rows[0]["event_pid"])
         self.assertEqual("GameWindow", rows[0]["window_class"])
 
     def test_ignores_unrelated_and_malformed_lines(self):

@@ -918,3 +918,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Guest root affinity restoration now rechecks the captured `/proc/<pid>/stat` start-time identity immediately before invoking taskset, matching the existing identity check for child processes and narrowing the PID-reuse window.
 - Stale-session cleanup now handles a missing per-process start-time map without passing a null value to `ConcurrentHashMap.remove(key, value)`, avoiding a cleanup-time `NullPointerException` if the two snapshot maps ever become inconsistent.
 - This is source-level hardening. Android build, lifecycle concurrency stress, taskset permission behavior, and device runtime validation remain pending; no affinity or FPS improvement is claimed.
+
+### Affinity snapshot synchronization APK build verification
+- Guest-affinity serialization commit `3a3439bd5388c6807d4ad0684fa193f455eb18f9`: GitHub Actions run `46479795290` completed successfully; APK build and artifact upload both passed. Artifact `15405759344` (407,396,321 bytes).
+- Thread-priority serialization commit `891d73d417251a89b1ab17184236ee6d73fa47cb`: run `46479813840` completed successfully; APK build and artifact upload both passed. Artifact `15405174902` (407,396,510 bytes).
+- Combined affinity/priority snapshot hardening and handoff commit `9841be45d96f784b647eac558b2357bbc3da8699`: run `46479839662` completed successfully; APK build and artifact upload both passed. Artifact `15407017904` (407,396,510 bytes).
+- These runs verify Android compilation/packaging of the synchronized affinity and priority code and the missing-identity-map cleanup guard present at the corresponding heads. They do not validate concurrent lifecycle behavior, device taskset permissions, or runtime PID-reuse races.

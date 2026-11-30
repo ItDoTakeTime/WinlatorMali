@@ -78,6 +78,35 @@ bool FrameGen::initVulkan() {
         vkGetPhysicalDeviceProperties(candidate, &candidateProps);
         if (candidateProps.apiVersion < VK_API_VERSION_1_3) continue;
 
+        // ZeroFG's hard floor is more than an API-version check: it requires
+        // synchronization2 and shaderStorageImageExtendedFormats to be enabled.
+        // Filter candidates here so an incompatible first device cannot hide a
+        // later device that can actually run the engine.
+        VkPhysicalDeviceVulkan13Features candidate13{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES};
+        VkPhysicalDeviceFeatures2 candidateFeatures{
+            VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
+        candidateFeatures.pNext = &candidate13;
+        getFeatures2(candidate, &candidateFeatures);
+        if (!candidate13.synchronization2 ||
+            !candidateFeatures.features.shaderStorageImageExtendedFormats)
+            continue;
+
+        VkFormatProperties r8Properties{};
+        vkGetPhysicalDeviceFormatProperties(candidate, VK_FORMAT_R8_UNORM, &r8Properties);
+        const VkFormatFeatureFlags r8Required =
+            VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT;
+        if ((r8Properties.optimalTilingFeatures & r8Required) != r8Required)
+            continue;
+
+        VkFormatProperties packedProperties{};
+        vkGetPhysicalDeviceFormatProperties(
+            candidate, VK_FORMAT_A2B10G10R10_UNORM_PACK32, &packedProperties);
+        const VkFormatFeatureFlags packedRequired =
+            VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT | VK_FORMAT_FEATURE_BLIT_SRC_BIT;
+        if ((packedProperties.optimalTilingFeatures & packedRequired) != packedRequired)
+            continue;
+
         uint32_t candidateExtCount = 0;
         VkResult candidateExtResult = vkEnumerateDeviceExtensionProperties(
             candidate, nullptr, &candidateExtCount, nullptr);

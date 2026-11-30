@@ -422,7 +422,7 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowGeometry(JNIEnv *env
         }
 
         int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        renderer.queueEvent([id, newAhb, newData, width, height, newStride, now] {
+        bool queued = renderer.queueEvent([id, newAhb, newData, width, height, newStride, now] {
             auto window = windowManager.getWindow(id);
             if (!window || !window->drawable) {
                 if (newAhb != nullptr) AHardwareBuffer_release(newAhb);
@@ -455,6 +455,8 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowGeometry(JNIEnv *env
                     drawable->glTexture->sizeChanged = true;
             }
         });
+        if (!queued && newAhb != nullptr)
+            AHardwareBuffer_release(newAhb);
     }
 
     if (resized) {
@@ -637,7 +639,7 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_winlator_cmod_widget_XServerView_nativeAddDirectContent(JNIEnv *env, jobject thiz, jint windowId, jobject drawableObj) {
     Drawable *drawable = createDrawable(env, drawableObj, true).release();
 
-    renderer.queueEvent([windowId, drawable] {
+    bool queued = renderer.queueEvent([windowId, drawable] {
         std::unique_ptr<struct Drawable> content(drawable);
         auto window = windowManager.getWindow(windowId);
         if (!window) {
@@ -657,6 +659,10 @@ Java_com_winlator_cmod_widget_XServerView_nativeAddDirectContent(JNIEnv *env, jo
 
         window->directContents[content->id] = std::move(content);
     });
+    if (!queued) {
+        std::unique_ptr<Drawable> content(drawable);
+        releaseDrawable(env, content.get());
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL

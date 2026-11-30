@@ -370,11 +370,9 @@ public class GLXExtension implements Extension {
 
     @Keep
     private boolean updateWindowContent(int drawableId, short width, short height, boolean flipY) {
+        Window window = xServer.windowManager.getWindow(drawableId);
         Drawable drawable = xServer.drawableManager.getDrawable(drawableId);
-        if (drawable == null) {
-            Window window = xServer.windowManager.getWindow(drawableId);
-            if (window != null) drawable = window.getContent();
-        }
+        if (drawable == null && window != null) drawable = window.getContent();
         if (drawable == null) return true;
 
         synchronized (drawable.renderLock) {
@@ -383,8 +381,12 @@ public class GLXExtension implements Extension {
                 return false;
             }
 
-            if (!drawable.blitReadBuffer(width, height, flipY)) {
+            boolean frameCopied = drawable.blitReadBuffer(width, height, flipY);
+            if (!frameCopied) {
                 Log.w("GLXExtension", "updateWindowContent: failed to copy frame into drawable " + drawableId);
+            } else if (window != null) {
+                // This callback is reached from Gladio's GLX swap-buffer request after readback succeeds.
+                xServer.windowManager.triggerOnGLXPresent(window);
             }
             Runnable onDrawListener = drawable.getOnDrawListener();
             if (onDrawListener != null) onDrawListener.run();

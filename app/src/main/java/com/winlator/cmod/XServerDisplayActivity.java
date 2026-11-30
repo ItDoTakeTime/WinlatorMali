@@ -224,6 +224,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     private boolean firstApplicationWindowLogged;
     private boolean firstApplicationContentLogged;
     private boolean firstDri3PresentLogged;
+    private boolean firstGlxPresentLogged;
 
     // Playtime stats tracking
     private long startTime;
@@ -654,6 +655,16 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
                 if (!winStarted[0] && window != null && window.id != xServer.windowManager.rootWindow.id && window.getWidth() > 10 && window.getHeight() > 10) {
                     Log.d("XServerDisplayActivity", "startup content (direct): " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight() + " app=" + window.isApplicationWindow());
                     onStartupContent();
+                }
+            }
+
+            @Override
+            public void onGLXPresent(Window window) {
+                if (!firstGlxPresentLogged && window != null
+                        && window.id != xServer.windowManager.rootWindow.id
+                        && window.getWidth() > 10 && window.getHeight() > 10) {
+                    firstGlxPresentLogged = true;
+                    logStartupPerformanceEvent("first_glx_present", window);
                 }
             }
 

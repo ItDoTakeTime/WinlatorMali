@@ -13,6 +13,7 @@ METRICS = {
     "first_application_window_mapped": ("elapsed_ms",),
     "first_application_content": ("elapsed_ms",),
     "first_dri3_present": ("elapsed_ms",),
+    "first_glx_present": ("elapsed_ms",),
 }
 OUTPUT_COLUMNS = ("event", "metric", "samples", "median_ms", "min_ms", "max_ms", "p90_ms")
 

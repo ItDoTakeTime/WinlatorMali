@@ -277,6 +277,7 @@ void PostFX::destroyTargets(bool contextLost) {
             glDeleteTextures(1, &textures[1]);
     }
 
+    textureFilterCache.clear();
     framebuffers[0] = framebuffers[1] = 0;
     textures[0] = textures[1] = 0;
     width = height = 0;
@@ -399,8 +400,18 @@ void PostFX::present(float xform[], float viewWidth, float viewHeight) {
 }
 
 void PostFX::setFilter(GLint filter) {
+    GLint boundTexture = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTexture);
+    if (boundTexture <= 0)
+        return;
+
+    auto it = textureFilterCache.find(static_cast<GLuint>(boundTexture));
+    if (it != textureFilterCache.end() && it->second == filter)
+        return;
+
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+    textureFilterCache[static_cast<GLuint>(boundTexture)] = filter;
 }
 
 void PostFX::destroy(bool contextLost) {

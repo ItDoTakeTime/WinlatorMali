@@ -68,6 +68,13 @@ jobs:
             -o /tmp/test_bc_texture_layout
           /tmp/test_bc_texture_layout
 
+      - name: Run PBO range native tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \\
+            app/src/main/cpp/gladiorenderer/tests/test_pbo_range.c \\
+            -o /tmp/test_pbo_range
+          /tmp/test_pbo_range
+
       - name: Run BC decoder native tests
         run: |
           cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread \

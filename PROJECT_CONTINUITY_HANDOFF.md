@@ -973,3 +973,13 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 2. If no workflow dispatch/read interface is exposed, document that limitation and use the existing build workflow from the repository UI; do not claim it was triggered.
 3. After compilation is verified, review `restoreOrphanedGuestAffinity()` for taskset behavior and add focused tests where feasible. Runtime validation still needs to cover root exit, PID reuse, detached descendants, retry after taskset failure, and procfs visibility.
 4. Keep the separate game-loading/C:-versus-D:/A:-drive work parked until the active CPU-affinity correctness changes are built and the project scope is explicitly switched back.
+
+
+### Orphaned guest affinity retry snapshot fix
+- Commit `3d3d949524295bdcf0c451611c77fc1efe99f7ff` updates `app/src/main/java/com/winlator/cmod/perf/CpuTopology.java`.
+- Found a retry-state gap in `restoreGuestAffinity()`: a newly discovered descendant had its start-time identity saved before restoration, but its fallback original mask was not inserted into `sessionMasks`. If taskset restoration failed and that child later reparented, the orphaned-descendant pass iterated `sessionMasks.keySet()` and could miss the still-running child.
+- The fallback root mask is now persisted with `computeIfAbsent()` before attempting taskset, so a failed restore remains discoverable if the child later leaves the root subtree.
+- Added a second `/proc/<pid>/stat` start-time check immediately before taskset in both the live-subtree and orphaned-descendant restore paths. This narrows the PID-reuse window; it cannot eliminate the check-to-operation race because Toybox taskset accepts a numeric PID rather than a pidfd.
+- Reviewed the patch diff after commit; only the intended two restoration blocks changed. This is a source-level correctness fix, not a performance optimization.
+- The branch's push-triggered workflow is configured to run `.github/workflows/build-apk.yml` on every push. The GitHub connector exposed no workflow-dispatch or general workflow-run listing action; its commit-run lookup returns only PR-triggered runs and returned an empty list. Therefore the push-triggered build is expected to have started, but its run state and artifact are not verified here. Check the Actions page for commit `3d3d949524295bdcf0c451611c77fc1efe99f7ff`.
+- Android build, taskset failure injection, detached-child restoration, PID-reuse testing, and Dimensity 8400 runtime validation remain pending.

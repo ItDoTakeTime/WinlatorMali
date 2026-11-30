@@ -261,6 +261,18 @@ public class CpuTopology {
         return guestRootPid > 0 && originalAffinityMasks.containsKey(guestRootPid);
     }
 
+    /**
+     * Retry every identity-tracked affinity snapshot, including sessions whose
+     * guest root PID is no longer the currently active session.
+     */
+    public static synchronized int restoreAllPendingGuestAffinities() {
+        int restored = 0;
+        for (int guestRootPid : new ArrayList<>(originalAffinityMasks.keySet())) {
+            restored += restoreGuestAffinity(guestRootPid);
+        }
+        return restored;
+    }
+
     public static synchronized int restoreGuestAffinity(int guestRootPid) {
         if (guestRootPid <= 0) return 0;
         ConcurrentHashMap<Integer, Integer> sessionMasks = originalAffinityMasks.get(guestRootPid);

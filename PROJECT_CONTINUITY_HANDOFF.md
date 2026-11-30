@@ -532,3 +532,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `0aab4c55a9d56ddf295f05674fc9c85b5f10b0dc` updates `app/src/main/cpp/winlator/renderer/egl.cpp`.
 - Removed the trailing `glBindTexture(GL_TEXTURE_2D, 0)` after `glTexSubImage2D` in the drawable upload path. This avoids an unnecessary binding-state transition on each upload; renderer drawing, allocation and upload operations explicitly bind their own texture before use.
 - Kept `GL_UNPACK_ALIGNMENT` setup and upload format/stride packing unchanged. Source-only optimization; no build, GL tracing, device test, or performance measurement was performed.
+
+
+### Drawable resize failure handling
+- Commit `3ca2d46d23b16a9da045bef1588f06542c3391d4` changes `egl.cpp`; commit `85932def9ef136d329c865b0e8b8d39c2db381bb` updates `egl.hpp` signatures.
+- CPU-backed texture reallocation now validates texture/dimensions and GL_MAX_TEXTURE_SIZE, drains stale GL errors before its allocation, checks the allocation error, and reports success/failure.
+- Direct AHardwareBuffer resize now returns success only after creating and attaching the replacement EGLImage; failed replacements preserve the old attachment and are retried because `sizeChanged` is no longer cleared on failure. Drawable rendering skips the resize-failed texture for that frame.
+- This is source-level robustness work. No APK build, Mali device test, GL trace or performance measurement has been run.

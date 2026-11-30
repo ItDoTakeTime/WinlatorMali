@@ -351,9 +351,15 @@ void PostFX::applyEffects() {
 
 void PostFX::presentTexture(GLuint texture, float xform[], float viewWidth, float viewHeight) {
     GLuint scene = textures[current];
+
+    // Generated textures are owned by FrameGen, not PostFX. Their GL names can be
+    // deleted and reused independently of the PostFX targets, so never retain a
+    // filter-cache entry for an external name across presentations.
+    textureFilterCache.erase(texture);
     textures[current] = texture;
     present(xform, viewWidth, viewHeight);
     textures[current] = scene;
+    textureFilterCache.erase(texture);
 }
 
 void PostFX::present(float xform[], float viewWidth, float viewHeight) {

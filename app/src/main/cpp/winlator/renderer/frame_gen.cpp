@@ -246,6 +246,10 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
     desc.layers = 1;
     desc.format = ahbFormat;
     desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+    // Vulkan storage-image usage maps to AHardwareBuffer GPU_DATA_BUFFER. Include it on the
+    // output allocation up front so the later imported VkImage usage is allocation-compatible.
+    // Input slots remain framebuffer+sampled only because Vulkan reads them, not stores to them.
+    if (isOutput) desc.usage |= AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER;
     if (AHardwareBuffer_allocate(&desc, &shared.buffer) != 0) return false;
 
     VkAndroidHardwareBufferPropertiesANDROID props{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};

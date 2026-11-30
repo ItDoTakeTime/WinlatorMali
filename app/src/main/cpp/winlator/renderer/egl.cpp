@@ -1201,16 +1201,14 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
 
     const uint8_t *source = static_cast<const uint8_t *>(data);
     const uint8_t *uploadData = source;
-    std::vector<uint8_t> packed;
 
-    // ByteBuffer-backed drawables can have a GPUImage/AHardwareBuffer-derived row stride
-    // larger than their visible width. GLES2 has no core unpack-row-length state, so pack
-    // padded rows on the CPU instead of assuming tightly packed rows or requiring an extension.
+    // Reuse one render-thread-owned staging allocation. On the Mali fallback path this
+    // avoids a heap allocation for every dirty drawable update.
     if (stride != width || !bgraTextureFormatSupported) {
-        packed.resize(rowBytes * static_cast<size_t>(height));
+        textureUploadScratch.resize(rowBytes * static_cast<size_t>(height));
         for (int y = 0; y < height; ++y) {
             const uint8_t *sourceRow = source + static_cast<size_t>(y) * sourceStrideBytes;
-            uint8_t *destinationRow = packed.data() + static_cast<size_t>(y) * rowBytes;
+            uint8_t *destinationRow = textureUploadScratch.data() + static_cast<size_t>(y) * rowBytes;
             if (bgraTextureFormatSupported) {
                 std::memcpy(destinationRow, sourceRow, rowBytes);
             } else {
@@ -1223,7 +1221,7 @@ void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int heigh
                 }
             }
         }
-        uploadData = packed.data();
+        uploadData = textureUploadScratch.data();
     }
 
     glBindTexture(GL_TEXTURE_2D, texture->id);

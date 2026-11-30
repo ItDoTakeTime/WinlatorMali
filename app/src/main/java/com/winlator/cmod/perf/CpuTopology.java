@@ -243,10 +243,7 @@ public class CpuTopology {
         boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
         if (allRestored) count++;
 
-        HashSet<Integer> restorePids = new HashSet<>(sessionMasks.keySet());
-        restorePids.addAll(collectGuestPids(guestRootPid));
-        restorePids.remove(guestRootPid);
-        for (int pid : restorePids) {
+        for (int pid : collectGuestPids(guestRootPid)) {
             if (!new File("/proc/" + pid).exists()) {
                 sessionMasks.remove(pid);
                 continue;

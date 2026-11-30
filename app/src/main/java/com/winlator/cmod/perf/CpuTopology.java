@@ -213,7 +213,7 @@ public class CpuTopology {
         if (originalRootMask == 0) {
             if (sessionMasks.isEmpty()) {
                 originalAffinityMasks.remove(guestRootPid, sessionMasks);
-                originalAffinityStartTimes.remove(guestRootPid, sessionStartTimes);
+                originalAffinityStartTimes.remove(guestRootPid);
             }
             Log.w(TAG, "Cannot save original affinity for guest pid=" + guestRootPid +
                     "; leaving affinity unchanged");

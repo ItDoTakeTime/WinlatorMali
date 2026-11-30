@@ -20,11 +20,14 @@ public class EnvVars implements Iterable<String> {
 
     public void putAll(String values) {
         if (values == null || values.isEmpty()) return;
-        String[] parts = values.split(" ");
+        String trimmed = values.trim();
+        if (trimmed.isEmpty()) return;
+        String[] parts = trimmed.split("\\s+");
         for (String part : parts) {
-            int index = part.indexOf("=");
+            int index = part.indexOf('=');
+            if (index <= 0) continue;
             String name = part.substring(0, index);
-            String value = part.substring(index+1);
+            String value = part.substring(index + 1);
             data.put(name, value);
         }
     }

@@ -314,8 +314,12 @@ void EGLRenderer::renderingThreadLoop() {
         lock.unlock();
 
         if (createEGLSurface) {
-            this->createEGLSurface(this->surfaceWindow);
+            EGLint error = this->createEGLSurface(this->surfaceWindow);
             createEGLSurface = false;
+            if (error == EGL_CONTEXT_LOST) {
+                badContext = true;
+                requestUpdate = true;
+            }
         }
 
         if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE)
@@ -1016,25 +1020,23 @@ void EGLRenderer::init() {
     // GL objects are initialized after a real window surface has been made current.
 }
 
-void EGLRenderer::createEGLSurface(ANativeWindow *window) {
-    EGLBoolean result;
-
+EGLint EGLRenderer::createEGLSurface(ANativeWindow *window) {
     if (window == nullptr || context == EGL_NO_CONTEXT)
-        return;
+        return EGL_BAD_PARAMETER;
 
     surface = eglCreateWindowSurface(display, config, window, nullptr);
     if (surface == EGL_NO_SURFACE) {
-        printf("Failed to create window surface");
-        return;
+        EGLint error = eglGetError();
+        printf("Failed to create window surface (EGL error 0x%x)", error);
+        return error;
     }
 
-    result = eglMakeCurrent(display, surface, surface, context);
-    if (result != EGL_TRUE) {
+    if (eglMakeCurrent(display, surface, surface, context) != EGL_TRUE) {
         EGLint error = eglGetError();
         printf("Failed to make context current (EGL error 0x%x)", error);
         eglDestroySurface(display, surface);
         surface = EGL_NO_SURFACE;
-        return;
+        return error;
     }
 
     bgraTextureFormatSupported = hasGLExtension("GL_EXT_texture_format_BGRA8888", contextVersion);
@@ -1052,6 +1054,7 @@ void EGLRenderer::createEGLSurface(ANativeWindow *window) {
     glEnable(GL_BLEND);
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    return EGL_SUCCESS;
 }
 
 void EGLRenderer::renderDrawable(GLTexture *texture, int length, float xform[], bool isFromWindow, bool swapColors) {

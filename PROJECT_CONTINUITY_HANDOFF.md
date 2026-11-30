@@ -603,3 +603,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 
 
 - Follow-up verification refinement: ensured every fatal fence-wait branch in `FrameGen::generate()` (including the EGL wait-sync fallback branches) also sets the sticky `deviceBroken` flag. Allocation/resize failures outside `generate()` remain recoverable for a different size; the persistent device flag is reserved for failed execution/fence state.
+
+
+### FrameGen global queue-priority capability gating
+- Commit 22a76abece958f86de0d485597dc9ebf5d400364 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The prior initialization path enabled `VK_KHR_global_priority` whenever the device advertised the extension, then unconditionally requested `VK_QUEUE_GLOBAL_PRIORITY_HIGH_KHR` on the first compute family. Extension presence does not establish that HIGH is supported for that particular queue family.
+- Initialization now chains `VkQueueFamilyGlobalPriorityPropertiesKHR` into `VkQueueFamilyProperties2` for each family and enables the extension/request only when the selected compute family explicitly lists HIGH. Otherwise FrameGen uses the normal queue priority, preserving the optional scheduling fallback on OEM drivers.
+- The existing `VK_ERROR_NOT_PERMITTED_KHR` retry remains as a runtime policy/permission fallback even when HIGH was advertised.
+- Source-level change only. No NDK compile, Vulkan validation-layer run, Android device test, or GPU scheduling benchmark has been performed. The first-enumerated physical-device selection remains a documented portability limitation; do not assume it causes a failure on the Dimensity 8400 without device evidence.

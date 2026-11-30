@@ -22,47 +22,102 @@ public class CpuTopology {
     private static final String TAG = "CpuTopology";
 
     public static List<Integer> detectBigCoreIndices() {
-        int count = Runtime.getRuntime().availableProcessors();
-        if (count <= 0) return new ArrayList<>();
+        List<Integer> onlineCpus = readCpuList("/sys/devices/system/cpu/online");
+        List<Integer> allowedCpus = readAllowedCpuList();
+        List<Integer> cpuIds = new ArrayList<>();
 
-        int[] maxFreqs = new int[count];
+        if (!allowedCpus.isEmpty()) {
+            for (int cpu : allowedCpus) {
+                if (onlineCpus.isEmpty() || onlineCpus.contains(cpu)) cpuIds.add(cpu);
+            }
+            // An explicit allowed-list with no online intersection must not be guessed.
+            if (cpuIds.isEmpty()) {
+                Log.w(TAG, "No online CPUs intersect the process Cpus_allowed_list; affinity disabled");
+                return cpuIds;
+            }
+        } else if (!onlineCpus.isEmpty()) {
+            cpuIds.addAll(onlineCpus);
+        } else {
+            int count = Runtime.getRuntime().availableProcessors();
+            for (int cpu = 0; cpu < count; cpu++) cpuIds.add(cpu);
+        }
+
+        Map<Integer, Integer> maxFreqs = new HashMap<>();
         int maxFreq = 0;
-
-        for (int i = 0; i < count; i++) {
-            int freq = CPUStatus.getMaxClockSpeed(i);
+        for (int cpu : cpuIds) {
+            int freq = readIntFromSysfs(
+                    "/sys/devices/system/cpu/cpu" + cpu + "/cpufreq/cpuinfo_max_freq");
             if (freq <= 0) {
-                // Try direct read from sysfs if CPUStatus returned 0
-                freq = readIntFromSysfs("/sys/devices/system/cpu/cpu" + i + "/cpufreq/cpuinfo_max_freq");
-                if (freq <= 0) {
-                    freq = readIntFromSysfs("/sys/devices/system/cpu/cpu" + i + "/cpufreq/scaling_max_freq");
-                }
+                freq = readIntFromSysfs(
+                        "/sys/devices/system/cpu/cpu" + cpu + "/cpufreq/scaling_max_freq");
             }
-            maxFreqs[i] = freq;
-            if (freq > maxFreq) {
-                maxFreq = freq;
+            if (freq > 0) {
+                maxFreqs.put(cpu, freq);
+                if (freq > maxFreq) maxFreq = freq;
             }
+        }
+
+        // Never infer fast cores from CPU numbering. If sysfs hides all max-frequency
+        // data, leave the scheduler untouched rather than pinning to an arbitrary cluster.
+        if (maxFreq <= 0) {
+            Log.w(TAG, "CPU frequency topology unavailable; leaving guest affinity unchanged");
+            return new ArrayList<>();
         }
 
         List<Integer> bigCores = new ArrayList<>();
-        if (maxFreq > 0) {
-            // Include cores matching the highest max frequency or within 10% of max
-            int threshold = (int) (maxFreq * 0.90f);
-            for (int i = 0; i < count; i++) {
-                if (maxFreqs[i] >= threshold) {
-                    bigCores.add(i);
+        int threshold = maxFreq * 90 / 100;
+        for (int cpu : cpuIds) {
+            Integer freq = maxFreqs.get(cpu);
+            if (freq != null && freq >= threshold) bigCores.add(cpu);
+        }
+
+        Log.d(TAG, "Detected fast CPUs: " + bigCores + " allowed=" + cpuIds +
+                " (maxFreq=" + maxFreq + " MHz, threshold=" + threshold + " MHz)");
+        return bigCores;
+    }
+
+    private static List<Integer> readCpuList(String path) {
+        return parseCpuList(readFirstLine(new File(path)));
+    }
+
+    private static List<Integer> readAllowedCpuList() {
+        try (BufferedReader reader = new BufferedReader(new FileReader("/proc/self/status"))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                if (line.startsWith("Cpus_allowed_list:")) {
+                    return parseCpuList(line.substring("Cpus_allowed_list:".length()).trim());
                 }
             }
+        } catch (Throwable ignored) {}
+        return new ArrayList<>();
+    }
+
+    private static List<Integer> parseCpuList(String value) {
+        List<Integer> cpus = new ArrayList<>();
+        HashSet<Integer> seen = new HashSet<>();
+        if (value == null || value.trim().isEmpty()) return cpus;
+
+        for (String part : value.split(",")) {
+            String token = part.trim();
+            if (token.isEmpty()) continue;
+            try {
+                int separator = token.indexOf('-');
+                if (separator < 0) {
+                    int cpu = Integer.parseInt(token);
+                    if (cpu >= 0 && seen.add(cpu)) cpus.add(cpu);
+                } else {
+                    int first = Integer.parseInt(token.substring(0, separator).trim());
+                    int last = Integer.parseInt(token.substring(separator + 1).trim());
+                    if (first < 0 || last < first || last - first > 4096) continue;
+                    for (int cpu = first; cpu <= last; cpu++) {
+                        if (seen.add(cpu)) cpus.add(cpu);
+                    }
+                }
+            } catch (NumberFormatException ignored) {}
         }
 
-        // Fallback: If detection couldn't find distinct big cores, use upper half of cores
-        if (bigCores.isEmpty() && count > 1) {
-            for (int i = count / 2; i < count; i++) {
-                bigCores.add(i);
-            }
-        }
-
-        Log.d(TAG, "Detected Big Cores: " + bigCores + " (maxFreq=" + maxFreq + " MHz)");
-        return bigCores;
+        java.util.Collections.sort(cpus);
+        return cpus;
     }
 
     public static String getBigCoreCpuList() {
@@ -80,7 +135,7 @@ public class CpuTopology {
         List<Integer> bigCores = detectBigCoreIndices();
         int mask = 0;
         for (int core : bigCores) {
-            mask |= (1 << core);
+            if (core >= 0 && core < Integer.SIZE) mask |= (1 << core);
         }
         return mask;
     }

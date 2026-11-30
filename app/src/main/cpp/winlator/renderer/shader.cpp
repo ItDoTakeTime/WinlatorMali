@@ -143,6 +143,9 @@ int Shader::getUniformLoc(const std::string& name) {
 }
 
 DrawableShader::DrawableShader() : Shader(drawable_vert, drawable_frag) {
+    if (!isValid())
+        return;
+
     uniformLocations["viewSize"] = glGetUniformLocation(programId, "viewSize");
     uniformLocations["texture"] = glGetUniformLocation(programId, "texture");
     uniformLocations["xform"] = glGetUniformLocation(programId, "xform");

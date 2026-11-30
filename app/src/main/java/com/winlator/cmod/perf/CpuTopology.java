@@ -311,6 +311,7 @@ public class CpuTopology {
             if (expectedStartTime == null) {
                 if (!currentChildSet.contains(pid)) continue;
                 sessionStartTimes.put(pid, currentStartTime);
+                expectedStartTime = currentStartTime;
             }
             // Persist the fallback mask before attempting taskset. If restoration
             // fails and this child later reparents, the orphaned-descendant path must

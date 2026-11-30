@@ -180,3 +180,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `3eace9e17a1449c39b3d28828d1cecd586719546` changes `app/src/main/cpp/winlator/renderer/renderer_jni.cpp`.
 - `nativeCreateSurface()` now checks the result of `ANativeWindow_fromSurface()` and returns with a diagnostic log if it is null, rather than enqueueing a CREATE_SURFACE state with a null window and marking the renderer as having a surface.
 - No build or device test has been run.
+
+
+### EGL renderer shutdown resource cleanup
+- Commit `ffbc48fa0fe4278ec39795313e93d3bd18e77c52` updates the renderer stop path in `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- Source inspection found shutdown previously unbound the EGL context and destroyed the context, but did not destroy the EGL window surface, release the retained `surfaceWindow` reference, or terminate the EGL display. This could leak EGL/native-window resources when the renderer stopped with a live surface.
+- Shutdown now invokes `destroyEGLContext()` while the renderer context is still current so GL-owned objects can be deleted in their owning context, then unbinds, destroys the EGL surface, releases the retained ANativeWindow reference, terminates the display, and resets display/config state.
+- The context-destroy call occurs before unbinding; EGL defers final destruction of a current context until it is unbound. The subsequent unbind uses `EGL_NO_CONTEXT`, then surface/display teardown proceeds.
+- This is a source-level lifecycle correction. It has not been compiled or exercised through renderer stop/restart, Android surface recreation, pause/resume, or context-loss testing. In particular, stop/restart support should be tested because the rendering thread is detached and renderer state is shared.

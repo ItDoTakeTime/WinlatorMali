@@ -417,3 +417,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `record()` now checks the results of fence reset, command-buffer reset, command-buffer begin and command-buffer end rather than proceeding with potentially invalid recording state.
 - Each failure is logged and returns false so the caller disables interpolation for the failing session rather than issuing a queue submission with an invalid command buffer.
 - These checks do not address device-loss recovery or validate ownership-barrier correctness. No build or Mali-device test has been run.
+
+
+### FrameGen external ownership and semaphore-init fallback audit
+- Commit `648bf244b8a5139779eb470f8a9bdbb18aedeb4` updates `frame_gen.cpp`: FrameGen now requires `VK_EXT_queue_family_foreign` rather than falling back to the generic EXTERNAL family. This is conservative for Android HardwareBuffer import/ownership barriers; unsupported devices cleanly disable FrameGen instead of attempting potentially mismatched ownership transfers.
+- Commit `660b28e44e8aa706e571b0c86e6a20d89670bceb` separates sync-FD semaphore creation into explicit steps. If function pointers or either semaphore creation fail, any semaphore created so far is destroyed, handles are reset, and the existing CPU synchronization fallback remains active. This avoids retaining partially initialized semaphore state when GPU sync-file mode is unavailable.
+- Extension/feature negotiation and barrier behavior still need deeper review, especially native EGL fence extension-string validation and device-loss paths. No build or device test was performed.

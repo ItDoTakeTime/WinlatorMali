@@ -520,3 +520,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `3c61ff499dd74ef3e97edd5183224078ffa571d3` replaces the cache lookup based on `glGetIntegerv(GL_TEXTURE_BINDING_2D)` with an explicit texture ID parameter to `setFilter`, and commit `f304c985a6b51ac5547f2081e892306cb2a0e072` updates the declaration in `postfx.hpp`.
 - This avoids introducing a GL state-query call in the hot path: the existing PostFX callers already bind the texture being sampled immediately before setting its filter, so the texture name is passed directly. The cache still skips redundant MIN/MAG parameter writes and is invalidated when PostFX targets are destroyed.
 - Re-fetched source confirms the implementation and three call sites use explicit texture IDs. This refinement is source-verified; build, CI, device runtime, validation, and benchmark remain unverified.
+
+
+### EGL compositor: avoid redundant per-draw texture unbind
+- Commit `530de552f52e7a88e42b3a92bb547dc2fa06d103` removes the trailing `glBindTexture(GL_TEXTURE_2D, 0)` from the EGLRenderer drawable draw helper after `glDrawArrays`.
+- Each drawable call explicitly activates texture unit 0 and binds its own texture before drawing. Texture allocation and upload paths likewise explicitly bind the texture they operate on. Leaving the sampled texture bound therefore avoids one unnecessary bind-to-zero per drawable without changing which texture subsequent draws sample.
+- This change is confined to the drawable compositor helper, not PostFX presentation or texture upload routines. Source-level reasoning only; no runtime GL state tracing, APK build, device test, or performance measurement yet.

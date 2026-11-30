@@ -307,3 +307,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
   - BGRA extension capability state is reset so it is queried again after the replacement context becomes current.
 - GL texture names are not explicitly deleted in this helper because the context is immediately being destroyed (or is already lost); context teardown reclaims that namespace. EGLImage destruction remains explicit.
 - No context-loss injection, Android build, or target-device test was performed. Validate cursor rendering, AHardwareBuffer-backed cursor images, direct-content imports, and repeated context loss/recreation on Mali.
+
+
+### Pending ANativeWindow reference release during shutdown
+- Commit `32157f9e03806939e8f41ab42052b53d59746d6e` and follow-up `22d2a675163551a4dc7941aba8b4c38b3ebe3cd8` harden the EGL renderer stop path in `egl.cpp`.
+- A race existed when `nativeCreateSurface()` had acquired an `ANativeWindow` and entered `createSurface()`, but `stop()` cancelled the pending state before the render thread adopted the reference into `surfaceWindow`. The caller was released by the stop-time state reset, but the unadopted `window` reference was not released.
+- Shutdown now snapshots and releases both the renderer-retained `surfaceWindow` and the pending JNI handoff `window`, avoiding a double release when both pointers refer to the same acquired reference.
+- The native-window releases are outside the `display != EGL_NO_DISPLAY` block, so a surface request cancelled before EGL initialization is also cleaned up.
+- No Android Surface lifecycle stress test or native build was run.

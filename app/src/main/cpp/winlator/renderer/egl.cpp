@@ -246,7 +246,7 @@ void EGLRenderer::renderingThreadLoop() {
 
         if (badContext) {
             printf("Destroying invalid context");
-            destroyEGLContext();
+            destroyEGLContext(true);
             // An EGLSurface may outlive its context, but it is not current after context loss.
             // Recreate both together so the next frame never uses a fresh, non-current context.
             destroyEGLSurface();
@@ -1300,10 +1300,12 @@ void EGLRenderer::invalidateDrawableTexture(Drawable *drawable) {
     drawable->glTexture.reset();
 }
 
-void EGLRenderer::destroyEGLContext() {
-    postFX.destroy();
-    frameGen.destroy();
+void EGLRenderer::destroyEGLContext(bool contextLost) {
+    postFX.destroy(contextLost);
+    frameGen.destroy(contextLost);
 
+    if (contextLost && drawableShader)
+        drawableShader->abandon();
     delete drawableShader;
     drawableShader = nullptr;
 

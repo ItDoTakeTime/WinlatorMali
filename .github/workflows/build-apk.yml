@@ -64,6 +64,9 @@ jobs:
       - name: Run CPU-affinity unit tests
         run: ./gradlew :app:testStandardDebugUnitTest --no-daemon --stacktrace
 
+      - name: Run benchmark parser unit tests
+        run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py' -v
+
       - name: Build APK(s)
         run: |
           FLAVOR="${{ github.event.inputs.flavor || 'standard' }}"

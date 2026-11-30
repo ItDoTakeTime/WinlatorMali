@@ -1028,3 +1028,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - This supersedes the earlier statements above that the procfs tests had not yet run. Run #224 confirms both the existing ProcIdentity tests and the new ShortcutDriveMapping path-validation tests compile and pass, and that the APK packages successfully. It does not test symlink creation on-device or Android scoped-storage access.
 - Added structured `WinlatorStartupPerf` events for the first application window mapped and first application-window content update, measured from XServerDisplayActivity creation. These are launch-stage milestones, not a claim that the game is fully playable or that FPS has been measured. Existing `WinlatorLaunchPerf` still reports emulator setup, dependency check, guest exec, and total launcher time.
 - Restored CRLF line endings in the three pre-existing Java files touched by the A: change so their Git diffs remain reviewable. The next CI run validates the combined formatting correction and startup instrumentation.
+
+
+### Repeatable launch-log capture harness
+- Branch head before this batch: `bdf2cff09f1433b4a3bbd69f31e3a7bfe93409d1`.
+- Added `tools/benchmark/capture_launch_metrics.sh` to capture only `WinlatorLaunchPerf` and `WinlatorStartupPerf` through ADB without clearing the device log buffer. It stops capture on Ctrl-C and converts the raw log to CSV.
+- Added `tools/benchmark/parse_winlator_logcat.py`, which emits one CSV row per launch-complete or startup milestone event, preserving host timestamp, Android app PID, guest PID, container/shortcut labels, and timing fields. It deliberately does not infer game-ready time or FPS.
+- Added parser unit tests and wired them into GitHub Actions alongside the Java unit tests.
+- Added a repeatable comparison protocol in `tools/benchmark/README.md`: same device/game/prefix/graphics configuration, separate cold and warm launches, repeated trials, medians, and independent in-game frame-pacing measurements. No benchmark numbers are claimed until logs from actual device runs are supplied.
+- Latest CI run before this batch: #226 (`46486888330`) completed successfully on `bdf2cff09f1433b4a3bbd69f31e3a7bfe93409d1`; unit tests, APK build, and artifact upload all passed.

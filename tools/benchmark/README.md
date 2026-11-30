@@ -1,0 +1,42 @@
+# Winlator launch timing capture
+
+This harness captures existing diagnostic milestones. It does not inject a workload, alter CPU/GPU settings, clear shader caches, or claim an FPS measurement.
+
+## Requirements
+
+- ADB-authorized Android device with the Winlator Mali build installed
+- adb and Python 3 on the host computer
+
+## Capture
+
+From the repository root:
+
+    bash tools/benchmark/capture_launch_metrics.sh
+
+The script starts filtered logcat capture without clearing the device log buffer. Launch the test shortcut while capture is active, repeat trials, then press Ctrl-C. It writes a raw log and normalized CSV. Set ANDROID_SERIAL when more than one device is connected:
+
+    ANDROID_SERIAL=DEVICE_SERIAL bash tools/benchmark/capture_launch_metrics.sh run-a.log run-a.csv
+
+To parse an existing capture:
+
+    python3 tools/benchmark/parse_winlator_logcat.py run-a.log run-a.csv
+
+## Event meanings
+
+- launch_complete: emulator setup, dependency check, guest exec, and launcher total time from WinlatorLaunchPerf.
+- first_application_window_mapped: first application window observed by XServer.
+- first_application_content: first application-window content update observed by XServer.
+
+The two XServer milestones are measured from XServerDisplayActivity creation. They are not equivalent to first input response, completed shader compilation, or stable gameplay.
+
+## Comparison protocol
+
+1. Use the same Dimensity 8400 device, OS build, game version/data, Wine prefix state, resolution, graphics driver/wrapper, DXVK version, Box64 configuration, and game settings for both builds.
+2. Keep thermal state, refresh rate, and power mode consistent; record device temperature where possible.
+3. Run at least five cold launches per build after force-stopping the app. Do not delete game data or shader caches between trials.
+4. Run at least five warm launches per build without changing configuration. Keep cold and warm samples separate.
+5. Capture Winlator events for each set. For GameNative, collect equivalent launch milestones if exposed; otherwise record the same externally defined start and ready points manually and label the method.
+6. Compare medians and spread, not the fastest single run. Do not combine launcher total with first-window time as though they share a start marker.
+7. Measure gameplay frame pacing separately with the same in-game benchmark/replay and a frame-timeline-capable capture method. Report average FPS, 1% low, frame-time percentiles, and thermal clock behavior only when raw measurements exist.
+
+CSV rows are event records in capture order. Keep the raw log alongside the CSV so results remain auditable.

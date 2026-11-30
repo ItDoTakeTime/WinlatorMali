@@ -381,3 +381,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Vulkan instance probing now deliberately requests Vulkan 1.0. This probe only needs core instance creation, physical-device properties, and device-extension enumeration; requesting the loader's maximum API version was unnecessary and could exceed the API contract expected by this build.
 - Extension-array creation checks the JNI `jsize` upper bound and clears allocation exceptions before falling back to an empty Java string array.
 - Source was re-fetched after the commits and the intended edits were verified textually. No Android/NDK build, CI run on this branch, or Mali device test has yet been verified; do not treat this as compile validation.
+
+
+### Drawable upload staging allocation failure handling
+- Commit: `813fcc19407c4853e5e941214c39f45dff15c0fc`.
+- File: `app/src/main/cpp/winlator/renderer/egl.cpp`.
+- The CPU upload path reuses a persistent staging vector when row packing or BGRA-to-RGBA conversion is required. Its `resize()` could throw `std::bad_alloc` or `std::length_error` and terminate the native render thread/process.
+- Added exception handling around the resize. On allocation failure the drawable update is skipped and a diagnostic is logged instead of allowing an uncaught C++ exception to escape the render thread. The existing direct upload path is unchanged when staging is unnecessary.
+- Source commit recorded; no Android/NDK build or Mali device test has been run.

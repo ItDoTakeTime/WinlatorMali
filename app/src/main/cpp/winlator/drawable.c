@@ -114,12 +114,18 @@ Java_com_winlator_cmod_xserver_Drawable_copyArea(JNIEnv *env, jclass obj, jshort
 
     if (srcX != 0 || srcY != 0 || dstX != 0 || dstY != 0 || srcLength != dstLength) {
         int copyAmount = width * 4;
-        for (int16_t y = 0; y < height; y++) {
-            memcpy(dstDataAddr + (dstX + (y + dstY) * dstStride) * 4,
-                   srcDataAddr + (srcX + (y + srcY) * srcStride) * 4, copyAmount);
+        // X CopyArea permits overlapping source and destination regions in the same drawable.
+        // Use memmove per row and reverse row order for downward overlapping copies.
+        int sameBuffer = srcDataAddr == dstDataAddr;
+        int startY = sameBuffer && dstY > srcY ? height - 1 : 0;
+        int endY = sameBuffer && dstY > srcY ? -1 : height;
+        int stepY = sameBuffer && dstY > srcY ? -1 : 1;
+        for (int y = startY; y != endY; y += stepY) {
+            memmove(dstDataAddr + (dstX + (y + dstY) * dstStride) * 4,
+                    srcDataAddr + (srcX + (y + srcY) * srcStride) * 4, copyAmount);
         }
     } else {
-        memcpy(dstDataAddr, srcDataAddr, dstLength);
+        memmove(dstDataAddr, srcDataAddr, dstLength);
     }
 }
 

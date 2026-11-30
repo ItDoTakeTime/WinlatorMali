@@ -622,7 +622,7 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
         shared.eglImage = eglCreateImageKHR(eglDisplay, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID,
                                             eglGetNativeClientBufferANDROID(shared.buffer), attribs);
         if (shared.eglImage == EGL_NO_IMAGE_KHR) {
-            FG_LOG("EGL AHardwareBuffer image import failed: 0x%x", eglGetError());
+            FG_LOG("EGL AHardwareBuffer image import failed: 0x%x", static_cast<unsigned int>(eglGetError()));
             return false;
         }
         glGetError();
@@ -646,11 +646,18 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
 
     if (!isOutput) {
         glGenFramebuffers(1, &shared.framebuffer);
+        if (shared.framebuffer == 0) {
+            FG_LOG("AHardwareBuffer framebuffer allocation failed");
+            return false;
+        }
         glBindFramebuffer(GL_FRAMEBUFFER, shared.framebuffer);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, shared.texture, 0);
-        bool complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+        const GLenum framebufferStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        if (!complete) return false;
+        if (framebufferStatus != GL_FRAMEBUFFER_COMPLETE) {
+            FG_LOG("AHardwareBuffer framebuffer incomplete: 0x%x", framebufferStatus);
+            return false;
+        }
     }
     return true;
 }

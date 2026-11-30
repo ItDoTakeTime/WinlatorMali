@@ -230,7 +230,9 @@ int main(void) {
     testBc4OutputChannelsInitialized();
     testBc5OutputChannelsInitialized();
     testBc5PartialBlockDimensions();
-    testBc4NonAlignedMultiBlockGrid();\n    testSignedBc4EndpointBytes();\n    testSignedBc5EndpointBytes();
+    testBc4NonAlignedMultiBlockGrid();
+    testSignedBc4EndpointBytes();
+    testSignedBc5EndpointBytes();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
     testParallelBc4MatchesSerial();

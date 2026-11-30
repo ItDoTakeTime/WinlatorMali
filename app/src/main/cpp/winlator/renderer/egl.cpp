@@ -54,10 +54,13 @@ void EGLRenderer::start() {
     threadStarted = true;
 }
 
-void EGLRenderer::queueEvent(std::function<void()> func) {
+bool EGLRenderer::queueEvent(std::function<void()> func) {
     auto lock = renderLock.lock();
-    eventQueue.push(func);
+    if (stopped)
+        return false;
+    eventQueue.push(std::move(func));
     renderLock.notify();
+    return true;
 }
 
 void EGLRenderer::requestRenderer() {
@@ -175,6 +178,14 @@ void EGLRenderer::renderingThreadLoop() {
         state = State::NONE;
 
         if (stopped) {
+            if (!eventQueue.empty()) {
+                func = std::move(eventQueue.front());
+                eventQueue.pop();
+                lock.unlock();
+                func();
+                continue;
+            }
+
             printf("Stopping renderingThread");
             lock.unlock();
 

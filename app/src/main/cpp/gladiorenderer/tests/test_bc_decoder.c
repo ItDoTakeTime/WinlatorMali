@@ -1,0 +1,75 @@
+#include <assert.h>
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+#include "../../winlator/include/thread_pool.h"
+#include "../include/bc_decoder.h"
+
+static void fillBc4Blocks(uint8_t* data, int blockCount, uint8_t firstValue) {
+    for (int i = 0; i < blockCount; i++) {
+        uint8_t* block = data + i * 8;
+        block[0] = (uint8_t)(firstValue + i);
+        block[1] = 0;
+        memset(block + 2, 0, 6);
+    }
+}
+
+static void testBc4UsesEightByteBlocks(void) {
+    const int width = 8;
+    const int height = 4;
+    uint8_t compressed[16];
+    uint8_t output[width * height * 4];
+    memset(output, 0, sizeof(output));
+    fillBc4Blocks(compressed, 2, 10);
+
+    BCDecoder_decode(compressed, output, width, height, 4, true, NULL);
+
+    assert(output[0] == 10);
+    assert(output[4 * 4] == 11);
+}
+
+static void testWidthBeyondUint16(void) {
+    const int width = 65536;
+    const int height = 1;
+    const int blockCount = width / 4;
+    uint8_t* compressed = calloc((size_t)blockCount, 8);
+    uint8_t* output = calloc((size_t)width, 4);
+    assert(compressed && output);
+    fillBc4Blocks(compressed, blockCount, 1);
+
+    BCDecoder_decode(compressed, output, width, height, 4, true, NULL);
+
+    assert(output[0] == 1);
+    assert(output[(size_t)(width - 4) * 4] == (uint8_t)(1 + blockCount - 1));
+    free(compressed);
+    free(output);
+}
+
+static void testHeightBeyondUint16(void) {
+    const int width = 1;
+    const int height = 65536;
+    const int blockCount = height / 4;
+    uint8_t* compressed = calloc((size_t)blockCount, 8);
+    uint8_t* output = calloc((size_t)width * height, 4);
+    assert(compressed && output);
+    fillBc4Blocks(compressed, blockCount, 1);
+
+    BCDecoder_decode(compressed, output, width, height, 4, true, NULL);
+
+    assert(output[0] == 1);
+    assert(output[(size_t)(height - 1) * 4] == (uint8_t)(1 + blockCount - 1));
+    free(compressed);
+    free(output);
+}
+
+int main(void) {
+    testBc4UsesEightByteBlocks();
+    testWidthBeyondUint16();
+    testHeightBeyondUint16();
+    puts("BC decoder tests passed");
+    return 0;
+}

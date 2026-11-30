@@ -71,6 +71,13 @@ jobs:
             -o /tmp/test_bc_texture_layout
           /tmp/test_bc_texture_layout
 
+      - name: Run BC decoder native tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic -pthread \
+            app/src/main/cpp/gladiorenderer/tests/test_bc_decoder.c \
+            -o /tmp/test_bc_decoder
+          /tmp/test_bc_decoder
+
       - name: Run benchmark parser unit tests
         run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py' -v
 

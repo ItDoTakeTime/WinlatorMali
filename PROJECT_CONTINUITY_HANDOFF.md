@@ -778,3 +778,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Added support for Android kernels that expose frequencies at `/sys/devices/system/cpu/cpufreq/policyN` rather than through every `cpuN/cpufreq` path. The detector expands each policy's `related_cpus` (or `affected_cpus`) list using its max frequency, then requires every allowed CPU to have a value before applying affinity.
 - Source-only; Android build and Dimensity 8400 sysfs validation pending.
 
+### CPU affinity is restored on pause, stop, and live preference disable
+- Commits ce34e89f160091eb92b5a6b7b8a5743198494ece and 0f6e674fda8f291ec5028756026d18a33c6c8d25 update `CpuTopology.java` and `PerformanceManager.java`.
+- Big-core affinity previously had no restoration path: the process remained pinned after pause or when the user disabled the preference live. The topology manager now saves the guest root's original allowed CPU mask once per active affinity session, applies the fast-core mask to the guest subtree, and restores the saved mask to the root and current children.
+- `PerformanceManager` restores affinity on game pause and stop, and when the live big-core preference is disabled. Resume/start can then save the restored cpuset again before applying the performance mask. If a process cannot be restored completely, the saved mask remains available for a later retry.
+- Source-only; Android build, taskset behavior, and pause/resume CPU placement need validation.
+

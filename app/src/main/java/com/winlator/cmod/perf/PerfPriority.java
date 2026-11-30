@@ -54,19 +54,27 @@ public class PerfPriority {
 
     public static int restore() {
         int count = 0;
+        int retained = 0;
         for (Map.Entry<Integer, Integer> entry : originalNice.entrySet()) {
             int tid = entry.getKey();
             Long expectedStartTime = originalStartTimes.get(tid);
+            long currentStartTime = ProcIdentity.readStartTime(tid);
+            if (expectedStartTime == null || currentStartTime != expectedStartTime) {
+                originalNice.remove(tid, entry.getValue());
+                if (expectedStartTime != null) originalStartTimes.remove(tid, expectedStartTime);
+                continue;
+            }
             try {
-                if (expectedStartTime != null && ProcIdentity.readStartTime(tid) == expectedStartTime) {
-                    Process.setThreadPriority(tid, entry.getValue());
-                    count++;
-                }
-            } catch (Throwable ignored) {}
+                Process.setThreadPriority(tid, entry.getValue());
+                originalNice.remove(tid, entry.getValue());
+                originalStartTimes.remove(tid, expectedStartTime);
+                count++;
+            } catch (Throwable ignored) {
+                // Keep the identity-bound snapshot so pause/resume or stop can retry.
+                retained++;
+            }
         }
-        Log.d(TAG, "Priority boost: restored " + count + " thread(s)");
-        originalNice.clear();
-        originalStartTimes.clear();
+        Log.d(TAG, "Priority boost: restored " + count + " thread(s), retained " + retained + " for retry");
         return count;
     }
 

@@ -612,9 +612,8 @@ bool FrameGen::pushReal(EGLDisplay display, GLuint scene, int w, int h) {
     glBlitFramebuffer(0, 0, w, h, 0, 0, w, h, GL_COLOR_BUFFER_BIT, GL_NEAREST);
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     slots[current].sequence = ++sequence;
-    // Without sync files the copy must be done before Vulkan reads it; with them, generate() makes Vulkan wait on the GPU.
-    if (!syncFiles) glFinish();
-
+    // GL orders this blit with later work in the same context. generate() performs
+    // the CPU wait or imports the native fence immediately before Vulkan reads it.
     bool pair = havePrevious;
     havePrevious = true;
     return pair;

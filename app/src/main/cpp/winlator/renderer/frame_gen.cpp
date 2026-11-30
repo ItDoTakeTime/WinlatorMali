@@ -27,25 +27,26 @@ FrameGen::~FrameGen() {
 }
 
 bool FrameGen::initVulkan() {
+    auto fail = [this]() { destroy(); return false; };
     VkApplicationInfo app{VK_STRUCTURE_TYPE_APPLICATION_INFO};
     app.pApplicationName = "Winlator FrameGen";
     app.apiVersion = VK_API_VERSION_1_3;
     VkInstanceCreateInfo ici{VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO};
     ici.pApplicationInfo = &app;
-    if (vkCreateInstance(&ici, nullptr, &instance) != VK_SUCCESS) return false;
+    if (vkCreateInstance(&ici, nullptr, &instance) != VK_SUCCESS) return fail();
     // Vulkan 1.1 entry points: the libvulkan of the minimum API level does not export them.
     getFeatures2 = (PFN_vkGetPhysicalDeviceFeatures2)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceFeatures2");
     getProperties2 = (PFN_vkGetPhysicalDeviceProperties2)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceProperties2");
     getImageFormatProperties2 = (PFN_vkGetPhysicalDeviceImageFormatProperties2)vkGetInstanceProcAddr(instance, "vkGetPhysicalDeviceImageFormatProperties2");
-    if (!getFeatures2 || !getProperties2 || !getImageFormatProperties2) return false;
+    if (!getFeatures2 || !getProperties2 || !getImageFormatProperties2) return fail();
 
     uint32_t count = 1;
-    if (vkEnumeratePhysicalDevices(instance, &count, &physicalDevice) < 0 || count == 0) return false;
+    if (vkEnumeratePhysicalDevices(instance, &count, &physicalDevice) < 0 || count == 0) return fail();
     VkPhysicalDeviceProperties props;
     vkGetPhysicalDeviceProperties(physicalDevice, &props);
     if (props.apiVersion < VK_API_VERSION_1_3) {
         FG_LOG("Vulkan 1.3 is required (device has %u.%u)", VK_VERSION_MAJOR(props.apiVersion), VK_VERSION_MINOR(props.apiVersion));
-        return false;
+        return fail();
     }
 
     uint32_t families = 0;
@@ -55,14 +56,16 @@ bool FrameGen::initVulkan() {
     family = UINT32_MAX;
     for (uint32_t i = 0; i < families && family == UINT32_MAX; i++)
         if (familyProps[i].queueFlags & VK_QUEUE_COMPUTE_BIT) family = i;
-    if (family == UINT32_MAX) return false;
+    if (family == UINT32_MAX) return fail();
 
     uint32_t extCount = 0;
-    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, nullptr);
+    VkResult extResult = vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, nullptr);
+    if (extResult != VK_SUCCESS) return fail();
     std::vector<VkExtensionProperties> extensions(extCount);
-    vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, extensions.data());
+    extResult = vkEnumerateDeviceExtensionProperties(physicalDevice, nullptr, &extCount, extensions.data());
+    if (extResult != VK_SUCCESS) return fail();
     std::vector<const char *> enabled;
-    if (!HasExtension(extensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME)) return false;
+    if (!HasExtension(extensions, VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME)) return fail();
     enabled.push_back(VK_ANDROID_EXTERNAL_MEMORY_ANDROID_HARDWARE_BUFFER_EXTENSION_NAME);
     if (HasExtension(extensions, VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME)) {
         enabled.push_back(VK_EXT_QUEUE_FAMILY_FOREIGN_EXTENSION_NAME);
@@ -114,23 +117,23 @@ bool FrameGen::initVulkan() {
         qci.pNext = nullptr;
         result = vkCreateDevice(physicalDevice, &dci, nullptr, &device);
     }
-    if (result != VK_SUCCESS) return false;
+    if (result != VK_SUCCESS) return fail();
     vkGetDeviceQueue(device, family, 0, &queue);
     getBufferProperties = (PFN_vkGetAndroidHardwareBufferPropertiesANDROID)vkGetDeviceProcAddr(device, "vkGetAndroidHardwareBufferPropertiesANDROID");
-    if (!getBufferProperties) return false;
+    if (!getBufferProperties) return fail();
 
     VkCommandPoolCreateInfo pci{VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO};
     pci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
     pci.queueFamilyIndex = family;
-    if (vkCreateCommandPool(device, &pci, nullptr, &pool) != VK_SUCCESS) return false;
+    if (vkCreateCommandPool(device, &pci, nullptr, &pool) != VK_SUCCESS) return fail();
     VkCommandBufferAllocateInfo cai{VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO};
     cai.commandPool = pool;
     cai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
     cai.commandBufferCount = 1;
-    if (vkAllocateCommandBuffers(device, &cai, &cmd) != VK_SUCCESS) return false;
+    if (vkAllocateCommandBuffers(device, &cai, &cmd) != VK_SUCCESS) return fail();
     VkFenceCreateInfo fci{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     fci.flags = VK_FENCE_CREATE_SIGNALED_BIT;
-    if (vkCreateFence(device, &fci, nullptr, &fence) != VK_SUCCESS) return false;
+    if (vkCreateFence(device, &fci, nullptr, &fence) != VK_SUCCESS) return fail();
     if (syncFiles) {
         VkSemaphoreCreateInfo sci{VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO};
         VkExportSemaphoreCreateInfo exportable{VK_STRUCTURE_TYPE_EXPORT_SEMAPHORE_CREATE_INFO};
@@ -174,7 +177,7 @@ bool FrameGen::initVulkan() {
     info.capabilities.subgroup_supported_stages = subgroup.supportedStages;
     info.frame_context_count = 1;
     engineInfo = info;
-    if (!createEngine()) return false;
+    if (!createEngine()) return fail();
     FG_LOG("ready on %s (subgroup %u, high priority %s, GPU sync %s)", props.deviceName, subgroup.subgroupSize, priority ? "yes" : "no", syncFiles ? "yes" : "no");
     return true;
 }

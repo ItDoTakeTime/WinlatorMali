@@ -136,3 +136,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `2538cc772477e04a3cea3d7f5e4b9f2c1e1eb001` in `app/src/main/cpp/winlator/vulkan.c` frees the temporary `VkPhysicalDevice` array after successful enumeration, and frees it before returning on enumeration failure.
 - The diagnostic JNI helpers share global Vulkan state and still have broader error-path/JNI string lifetime issues noted above; this isolated fix does not resolve them.
 - No build or device validation was performed.
+
+
+### ANativeWindow reference lifecycle fix
+- Commits `a05ba40842e50005f0bc3cde0a9c419a4d2a28b7` and `49969b89a69e9f367cdcbddfa1903c049968b9bc` add render-thread-owned `surfaceWindow` tracking in `egl.hpp`/`egl.cpp`.
+- The acquired reference from `ANativeWindow_fromSurface()` is retained by renderer state and released when the surface is destroyed or replaced, after EGL surface teardown. This addresses the source-visible path where JNI obtained a native-window reference but no release was visible.
+- Lifecycle sequencing still needs Android surface recreation testing; no build or device validation was performed. This patch does not address unrelated renderer shutdown/context teardown ownership.

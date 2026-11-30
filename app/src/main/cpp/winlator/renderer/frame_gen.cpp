@@ -385,34 +385,14 @@ bool FrameGen::createEngine() {
 }
 
 bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format, bool isOutput) {
-    AHardwareBuffer_Desc desc{};
-    desc.width = uint32_t(width);
-    desc.height = uint32_t(height);
-    desc.layers = 1;
-    desc.format = ahbFormat;
-    desc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
-    // Vulkan storage-image usage maps to AHardwareBuffer GPU_DATA_BUFFER. Include it on the
-    // output allocation up front so the later imported VkImage usage is allocation-compatible.
-    // Input slots remain framebuffer+sampled only because Vulkan reads them, not stores to them.
-    if (isOutput) desc.usage |= AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER;
-    if (AHardwareBuffer_allocate(&desc, &shared.buffer) != 0) return false;
-
-    VkAndroidHardwareBufferPropertiesANDROID props{VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
-    if (getBufferProperties(device, shared.buffer, &props) != VK_SUCCESS) return false;
-    if (props.memoryTypeBits == 0 || props.allocationSize == 0) {
-        FG_LOG("AHardwareBuffer import returned no compatible memory types or allocation size");
-        return false;
-    }
-
-    // The generated frame is written in place when the driver allows storage on a shared buffer; otherwise the engine
-    // resolves into its own image and copies.
+    // Keep the image usage independent from the Android allocation usage. Storage is
+    // optional: the engine can resolve to an internal image and transfer into this AHB.
     shared.usage = VK_IMAGE_USAGE_SAMPLED_BIT;
     if (isOutput)
         shared.usage |= VK_IMAGE_USAGE_TRANSFER_DST_BIT;
 
-    // Verify external-memory importability for the exact base image-usage combination.
-    // A successful format-properties query alone does not establish external AHB compatibility.
-    VkPhysicalDeviceExternalImageFormatInfo external{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO};
+    VkPhysicalDeviceExternalImageFormatInfo external{
+        VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTERNAL_IMAGE_FORMAT_INFO};
     external.handleType = VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID;
     VkPhysicalDeviceImageFormatInfo2 query{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_IMAGE_FORMAT_INFO_2};
     query.pNext = &external;
@@ -420,45 +400,121 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
     query.type = VK_IMAGE_TYPE_2D;
     query.tiling = VK_IMAGE_TILING_OPTIMAL;
     query.usage = shared.usage;
-    VkExternalImageFormatProperties externalAnswer{VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
-    VkImageFormatProperties2 answer{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
-    answer.pNext = &externalAnswer;
-    VkResult formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
-    const VkExternalMemoryFeatureFlags baseFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
-    const VkImageFormatProperties &baseImageLimits = answer.imageFormatProperties;
+
+    // Ask the driver for the AHardwareBuffer usage corresponding to the exact
+    // Vulkan image usage. This can include vendor usage bits needed for a compatible
+    // or efficient allocation on an OEM implementation.
+    VkAndroidHardwareBufferUsageANDROID baseAhbUsage{
+        VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_USAGE_ANDROID};
+    VkExternalImageFormatProperties baseExternal{
+        VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+    baseExternal.pNext = &baseAhbUsage;
+    VkImageFormatProperties2 baseAnswer{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+    baseAnswer.pNext = &baseExternal;
+    VkResult formatResult = getImageFormatProperties2(physicalDevice, &query, &baseAnswer);
+    const VkExternalMemoryFeatureFlags baseFeatures =
+        baseExternal.externalMemoryProperties.externalMemoryFeatures;
+    const VkImageFormatProperties &baseImageLimits = baseAnswer.imageFormatProperties;
+    const uint64_t sampledAhbUsage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE;
     if (formatResult != VK_SUCCESS ||
         !(baseFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) ||
-        !(externalAnswer.externalMemoryProperties.compatibleHandleTypes &
+        !(baseExternal.externalMemoryProperties.compatibleHandleTypes &
           VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) ||
         baseImageLimits.maxExtent.width < uint32_t(width) ||
         baseImageLimits.maxExtent.height < uint32_t(height) ||
         baseImageLimits.maxMipLevels < 1 ||
         baseImageLimits.maxArrayLayers < 1 ||
-        !(baseImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT)) {
+        !(baseImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT) ||
+        !(baseAhbUsage.androidHardwareBufferUsage & sampledAhbUsage)) {
         FG_LOG("AHardwareBuffer base image usage/extent is not importable at %dx%d", width, height);
         return false;
     }
 
-    // Probe storage separately; enable it only if the full output usage is importable
-    // for the AHB handle type. Otherwise retain the transfer/sample fallback.
+    uint64_t allocationUsage = baseAhbUsage.androidHardwareBufferUsage;
+    bool storageSupported = false;
     if (isOutput) {
+        // GPU_DATA_BUFFER is the AHardwareBuffer usage-equivalent for Vulkan storage
+        // images (including non-BLOB image formats). Do not request it unless the
+        // external storage-image query and the driver's returned usage both support it.
+        VkAndroidHardwareBufferUsageANDROID storageAhbUsage{
+            VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_USAGE_ANDROID};
+        VkExternalImageFormatProperties storageExternal{
+            VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
+        storageExternal.pNext = &storageAhbUsage;
+        VkImageFormatProperties2 storageAnswer{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
+        storageAnswer.pNext = &storageExternal;
         query.usage = shared.usage | VK_IMAGE_USAGE_STORAGE_BIT;
-        externalAnswer = VkExternalImageFormatProperties{VK_STRUCTURE_TYPE_EXTERNAL_IMAGE_FORMAT_PROPERTIES};
-        answer = VkImageFormatProperties2{VK_STRUCTURE_TYPE_IMAGE_FORMAT_PROPERTIES_2};
-        answer.pNext = &externalAnswer;
-        formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
-        const VkExternalMemoryFeatureFlags storageFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
-        const VkImageFormatProperties &storageImageLimits = answer.imageFormatProperties;
-        if (formatResult == VK_SUCCESS &&
+        formatResult = getImageFormatProperties2(physicalDevice, &query, &storageAnswer);
+        const VkExternalMemoryFeatureFlags storageFeatures =
+            storageExternal.externalMemoryProperties.externalMemoryFeatures;
+        const VkImageFormatProperties &storageImageLimits = storageAnswer.imageFormatProperties;
+        const uint64_t requiredStorageAhbUsage =
+            AHARDWAREBUFFER_USAGE_GPU_DATA_BUFFER | sampledAhbUsage;
+        storageSupported = formatResult == VK_SUCCESS &&
             (storageFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) &&
-            (externalAnswer.externalMemoryProperties.compatibleHandleTypes &
+            (storageExternal.externalMemoryProperties.compatibleHandleTypes &
              VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) &&
             storageImageLimits.maxExtent.width >= uint32_t(width) &&
             storageImageLimits.maxExtent.height >= uint32_t(height) &&
             storageImageLimits.maxMipLevels >= 1 &&
             storageImageLimits.maxArrayLayers >= 1 &&
-            (storageImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT))
+            (storageImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT) &&
+            (storageAhbUsage.androidHardwareBufferUsage & requiredStorageAhbUsage) ==
+                requiredStorageAhbUsage;
+        if (storageSupported) {
             shared.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
+            allocationUsage = storageAhbUsage.androidHardwareBufferUsage;
+        }
+    }
+
+    AHardwareBuffer_Desc desc{};
+    desc.width = uint32_t(width);
+    desc.height = uint32_t(height);
+    desc.layers = 1;
+    desc.format = ahbFormat;
+    // The same allocation is written by GL as a framebuffer and sampled by Vulkan.
+    // The queried flags retain any vendor-specific usage bits from the Vulkan driver.
+    desc.usage = allocationUsage | AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                 AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+    int allocationResult = AHardwareBuffer_allocate(&desc, &shared.buffer);
+    if (allocationResult != 0 && storageSupported) {
+        // Some allocators reject the optional storage usage despite the Vulkan query.
+        // Retry the mandatory sampled/transfer contract without GPU_DATA_BUFFER.
+        if (shared.buffer) {
+            AHardwareBuffer_release(shared.buffer);
+            shared.buffer = nullptr;
+        }
+        shared.usage &= ~VK_IMAGE_USAGE_STORAGE_BIT;
+        desc.usage = baseAhbUsage.androidHardwareBufferUsage |
+                     AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                     AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+        allocationResult = AHardwareBuffer_allocate(&desc, &shared.buffer);
+        if (allocationResult == 0)
+            FG_LOG("AHardwareBuffer storage allocation unavailable; using transfer fallback");
+    }
+    if (allocationResult != 0) return false;
+
+    VkAndroidHardwareBufferPropertiesANDROID props{
+        VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
+    VkResult propsResult = getBufferProperties(device, shared.buffer, &props);
+    const bool propsValid = propsResult == VK_SUCCESS &&
+                            props.memoryTypeBits != 0 && props.allocationSize != 0;
+    if (!propsValid && storageSupported) {
+        // If the optional storage allocation cannot be imported, retry the base usage.
+        AHardwareBuffer_release(shared.buffer);
+        shared.buffer = nullptr;
+        shared.usage &= ~VK_IMAGE_USAGE_STORAGE_BIT;
+        desc.usage = baseAhbUsage.androidHardwareBufferUsage |
+                     AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE |
+                     AHARDWAREBUFFER_USAGE_GPU_FRAMEBUFFER;
+        if (AHardwareBuffer_allocate(&desc, &shared.buffer) == 0) {
+            props = {VK_STRUCTURE_TYPE_ANDROID_HARDWARE_BUFFER_PROPERTIES_ANDROID};
+            propsResult = getBufferProperties(device, shared.buffer, &props);
+        }
+    }
+    if (propsResult != VK_SUCCESS || props.memoryTypeBits == 0 || props.allocationSize == 0) {
+        FG_LOG("AHardwareBuffer import returned no compatible memory types or allocation size");
+        return false;
     }
 
     VkExternalMemoryImageCreateInfo externalImage{VK_STRUCTURE_TYPE_EXTERNAL_MEMORY_IMAGE_CREATE_INFO};

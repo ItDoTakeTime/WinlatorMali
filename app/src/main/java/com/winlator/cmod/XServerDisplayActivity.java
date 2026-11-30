@@ -219,6 +219,11 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
     // Inside the XServerDisplayActivity class
     private SensorManager sensorManager;
 
+    // Startup timing markers used by the Winlator/GameNative launch comparison.
+    private long launchActivityStartNs;
+    private boolean firstApplicationWindowLogged;
+    private boolean firstApplicationContentLogged;
+
     // Playtime stats tracking
     private long startTime;
     private SharedPreferences playtimePrefs;
@@ -329,6 +334,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         ThemeManager.applyTheme(this);
 
         super.onCreate(savedInstanceState);
+        launchActivityStartNs = android.os.SystemClock.elapsedRealtimeNanos();
         com.winlator.cmod.core.ProcessHelper.killAllWineProcesses();
         AppUtils.hideSystemUI(this);
         AppUtils.keepScreenOn(this);
@@ -646,6 +652,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
             @Override
             public void onUpdateWindowContent(Window window) {
+                if (!firstApplicationContentLogged && window != null && window.isApplicationWindow()) {
+                    firstApplicationContentLogged = true;
+                    logStartupPerformanceEvent("first_application_content", window);
+                }
                 if (!winStarted[0] && window != null && window.isApplicationWindow()) {
                     Log.d("XServerDisplayActivity", "startup content: " + window.id + " '" + window.getClassName() + "' " + window.getWidth() + "x" + window.getHeight());
                     onStartupContent();
@@ -672,6 +682,10 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
            
             @Override
             public void onMapWindow(Window window) {
+                if (!firstApplicationWindowLogged && window != null && window.isApplicationWindow()) {
+                    firstApplicationWindowLogged = true;
+                    logStartupPerformanceEvent("first_application_window_mapped", window);
+                }
                 // Log the class name of the mapped window
                 Log.d("XServerDisplayActivity", "onMapWindow: Mapping window: " + window.getClassName());
                 // A mapped window has nothing drawn yet (the Wine desktop takes seconds to paint): the startup screen
@@ -2779,6 +2793,23 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
         WineUtils.applySystemTweaks(this, wineInfo);
         container.putExtra("graphicsDriver", null);
         container.putExtra("desktopTheme", null);
+    }
+
+    private void logStartupPerformanceEvent(String event, Window window) {
+        if (launchActivityStartNs <= 0) return;
+
+        long elapsedMs = (android.os.SystemClock.elapsedRealtimeNanos() - launchActivityStartNs) / 1000000L;
+        String containerLabel = container != null ? container.getName() : "unknown";
+        String shortcutLabel = shortcut != null ? shortcut.name : "container";
+        int processId = window != null ? window.getProcessId() : GuestProgramLauncherComponent.getPid();
+        String windowClass = window != null ? window.getClassName() : "";
+
+        Log.i("WinlatorStartupPerf", "event=" + event
+                + " elapsed_ms=" + elapsedMs
+                + " container=" + containerLabel
+                + " shortcut=" + shortcutLabel
+                + " pid=" + processId
+                + " window_class=" + windowClass);
     }
 
     private void assignTaskAffinity(Window window) {

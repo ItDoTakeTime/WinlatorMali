@@ -861,3 +861,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Built-source blob SHAs for `CpuTopology.java`, `PerformanceManager.java`, and `ProcessHelper.java` exactly match the current branch. This confirms compilation/packaging of guest-specific cpuset validation, frequency-policy fallback, affinity snapshot/restore, full-width taskset masks, and game-start/PID-replacement tuning cleanup.
 - No Dimensity device test, taskset runtime test, or sustained thermal/performance benchmark has been run.
 
+### Android Toybox taskset command compatibility check
+- Reviewed the Android platform `external/toybox` implementation/help for `taskset`: the supported syntax is `taskset [-ap] [mask] [PID]`, and `-a` applies the affinity to all threads of the PID. This matches the argument order used by `ProcessHelper.setLinuxAffinity()` (`/system/bin/taskset -a -p <hex-mask> <pid>`).
+- References: https://android.googlesource.com/platform/external/toybox/+/refs/heads/main/android/linux/generated/help.h and https://android.googlesource.com/platform/external/toybox/+/7a3f53b/toys/other/taskset.c
+- This confirms upstream Android Toybox syntax, not the exact vendor binary shipped on the Dimensity device; runtime command exit status still needs device verification.
+

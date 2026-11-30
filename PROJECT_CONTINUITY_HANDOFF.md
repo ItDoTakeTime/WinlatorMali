@@ -438,3 +438,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Vulkan sync-FD mode now queries `VkExternalSemaphoreProperties` for `VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT` and requires both importable and exportable capabilities.
 - Both semaphores are now created with the sync-FD export handle-type compatibility declaration, including the semaphore used for temporary GL fence imports.
 - Unsupported capability combinations continue through the existing CPU synchronization fallback. This is source-level capability validation only; the Vulkan query, EGL extension behavior, compiler compatibility and sync correctness remain untested on the target Mali blob. No build/device test was performed.
+
+
+### FrameGen fence-reset failure-path correction
+- Commit `cdf0587f9ab8e5b415c94dfb5c0dde11c31fc942` updates `renderer/frame_gen.cpp`.
+- Previously, `record()` reset its submission fence before command-buffer reset/begin, interpolation, and command-buffer end. Any subsequent early return left the fence unsignaled despite no submission, so a later attempt could wait on a fence that could never signal.
+- Fence reset is now deferred until command recording and interpolation have completed successfully, immediately before submission setup. The existing signaled state is preserved on earlier failure exits.
+- Submission failure after the reset remains a failure condition handled by the caller disabling generation. No build, fault-injection, or Mali-device validation was performed.

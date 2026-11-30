@@ -539,3 +539,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - CPU-backed texture reallocation now validates texture/dimensions and GL_MAX_TEXTURE_SIZE, drains stale GL errors before its allocation, checks the allocation error, and reports success/failure.
 - Direct AHardwareBuffer resize now returns success only after creating and attaching the replacement EGLImage; failed replacements preserve the old attachment and are retried because `sizeChanged` is no longer cleared on failure. Drawable rendering skips the resize-failed texture for that frame.
 - This is source-level robustness work. No APK build, Mali device test, GL trace or performance measurement has been run.
+
+
+### EGL dirty-texture upload and resize-state audit (review-only)
+- Re-fetched and reviewed `renderer/egl.cpp` upload, allocation, direct AHardwareBuffer attachment, resize and frame presentation paths.
+- Row-stride packing and BGRA-to-RGBA fallback are guarded for size overflow and staging allocation failure. Texture allocation/resize paths explicitly bind the texture and retain texture parameters through storage reallocation; no additional change was justified in this pass.
+- Potential robustness gap identified: `updateTextureDrawable()` returns `void` and the caller clears `isDirty` immediately afterward, even if upload staging fails or a GL upload error occurs. This can leave stale texture content without retry. A follow-up patch should change the upload contract to return success and only clear dirty state after confirmed upload; however, GL error handling needs careful isolation from unrelated renderer errors and must preserve the direct AHardwareBuffer path.
+- Reviewed frame-generation cursor-only reuse, scene dirty flag handling, presentation scheduling, and scene texture reuse. No verified correctness/performance issue warranting a change in this pass.
+- Source review only; no build, GL tracing, device test, or benchmark performed.

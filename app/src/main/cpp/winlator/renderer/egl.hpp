@@ -64,6 +64,7 @@ class EGLRenderer {
         EGLSurface surface = EGL_NO_SURFACE;
         EGLContext context = EGL_NO_CONTEXT;
         int contextVersion = 0;
+        bool bgraTextureFormatSupported = false;
         DrawableShader *drawableShader = nullptr;
         ANativeWindow *window = nullptr;
         ANativeWindow *surfaceWindow = nullptr;

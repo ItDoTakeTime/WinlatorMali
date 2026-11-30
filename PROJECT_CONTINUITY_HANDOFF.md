@@ -749,3 +749,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The affinity mask builder ignores IDs outside the supported 32-bit mask range, and `ProcessHelper.setLinuxAffinity()` no longer truncates the mask to its lowest eight bits. This preserves correct CPU IDs for the 8-core Dimensity 8400 and avoids silent truncation on wider systems.
 - Source change only; Android build, taskset availability/permission behavior, and actual Dimensity 8400 CPU placement remain to be validated.
 
+### CPU affinity uses the guest root process's actual allowed CPU set
+- Commit 799361fffe059113d823821a91a28265e1f910ba updates `CpuTopology.java`.
+- The first topology fix read `Cpus_allowed_list` from the Android app process. The guest root can have a different allowed CPU set after Android/OEM game-mode placement or cgroup changes.
+- `applyBigCoreAffinity(guestRootPid)` now derives its candidate CPUs from `/proc/<guestRootPid>/status`, intersected with the system online list. It falls back to the app's allowed list only if the guest status cannot be read. The public topology display helpers continue to use the app process.
+- This avoids asking `taskset` to assign guest processes to CPUs outside their own cpuset. Source-only; Android build and target-device affinity behavior remain pending.
+

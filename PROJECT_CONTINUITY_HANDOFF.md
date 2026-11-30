@@ -1013,3 +1013,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `a9b3ae18cfb3c091633a6c15bad2aa1ad764a452` adds `app/src/test/java/com/winlator/cmod/perf/ProcIdentityTest.java`, covering ordinary comm values, embedded spaces/closing parentheses, null/truncated input, and invalid start-time values.
 - Commit `d195932bcf6cc032d314cc5075959dc70e7eb803` adds JUnit 4.13.2 as a test dependency. Commit `81563a5ee4b30026cdb07aa587bb22167e4f8a52` updates `.github/workflows/build-apk.yml` to run `:app:testStandardDebugUnitTest` before building the selected APK flavor/type.
 - These unit tests have not yet been executed at the time of this handoff update. The next push-triggered run must show the new test step passing before the parser regression coverage is considered validated. Existing runtime gaps remain: taskset failure injection, detached-descendant restoration, PID reuse under load, and Dimensity 8400 device validation.
+
+
+### Shortcut-specific A: drive mapping implementation
+- Source baseline remains branch `winlator-mali-1.2-baseline`, head before this change `a757fc0ab3dd55f1a80c2148489e82b5b4662ce9`; repository default branch remains `bionic-mali-1.2`.
+- `WineUtils.createDosdevicesSymlinks(container)` is called during container preparation in `XServerDisplayActivity`, before Wine starts. It rebuilds the standard drive links from the container configuration. The shortcut override is therefore applied immediately after that call.
+- Added optional `driveAPath` shortcut metadata and an edit field in Shortcut Settings. A configured absolute Android filesystem directory is mapped to `<prefix>/.wine/dosdevices/a:` using `Os.symlink`; no game files are copied and no container drive configuration is modified. C:, D:, F:, Z:, and other drive letters are left as established by the existing container mapping pass.
+- Empty shortcut field leaves the container's A: mapping intact. Invalid, relative, missing, unreadable, or non-directory paths are rejected. A non-symlink directory occupying the A: link path is not removed.
+- Added a pure-Java path resolver with regression tests. CI build and test results for this batch are pending until the next push-triggered workflow completes.

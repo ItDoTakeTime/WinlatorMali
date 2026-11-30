@@ -101,6 +101,9 @@ public class ShortcutSettingsDialog extends ContentDialog {
         final EditText etExecArgs = findViewById(R.id.ETExecArgs);
         etExecArgs.setText(shortcut.getExtra("execArgs"));
 
+        final EditText etDriveAPath = findViewById(R.id.ETDriveAPath);
+        etDriveAPath.setText(shortcut.getExtra("driveAPath"));
+
         ContainerDetailFragment containerDetailFragment = new ContainerDetailFragment(shortcut.container.id);
 //        containerDetailFragment.loadScreenSizeSpinner(getContentView(), shortcut.getExtra("screenSize", shortcut.container.getScreenSize()));
 
@@ -411,6 +414,8 @@ public class ShortcutSettingsDialog extends ContentDialog {
 
                 String execArgs = etExecArgs.getText().toString();
                 shortcut.putExtra("execArgs", !execArgs.isEmpty() ? execArgs : null);
+                String driveAPath = etDriveAPath.getText().toString().trim();
+                shortcut.putExtra("driveAPath", !driveAPath.isEmpty() ? driveAPath : null);
                 shortcut.putExtra("screenSize", screenSize);
                 shortcut.putExtra("displayDriver", null);
                 shortcut.putExtra("displayxConfig", null);

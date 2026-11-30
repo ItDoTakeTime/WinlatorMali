@@ -166,6 +166,30 @@
                         android:layout_height="wrap_content"
                         android:text="@string/fullscreen_stretched"
                         android:textSize="14sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Shortcut A: drive folder (optional)"
+                        android:textSize="13sp"
+                        android:layout_marginTop="12dp"
+                        android:layout_marginBottom="4dp" />
+
+                    <EditText
+                        style="@style/AppTheme"
+                        android:id="@+id/ETDriveAPath"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:singleLine="true"
+                        android:inputType="textUri"
+                        android:hint="/storage/emulated/0/Download/Game" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Maps this existing folder to A: for this shortcut only. Game files are not copied."
+                        android:textSize="11sp"
+                        android:layout_marginTop="4dp" />
                 </LinearLayout>
 
                 <!-- CARD 2: GRAPHICS & RENDERING -->

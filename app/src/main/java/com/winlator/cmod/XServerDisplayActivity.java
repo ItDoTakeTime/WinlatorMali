@@ -1365,6 +1365,7 @@ public class XServerDisplayActivity extends AppCompatActivity implements Navigat
 
         WineStartMenuCreator.create(this, container);
         WineUtils.createDosdevicesSymlinks(container);
+        if (shortcut != null) WineUtils.applyShortcutDriveMapping(container, shortcut);
         // Configure Wine joystick registry keys based on Automated Emulation Mode
         UnifiedInputState.EmulationMode mode = container.getEmulationMode();
         if (shortcut != null) {

@@ -2,8 +2,12 @@ package com.winlator.cmod.core;
 
 import android.content.Context;
 import android.net.Uri;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.util.Log;
 
 import com.winlator.cmod.container.Container;
+import com.winlator.cmod.container.Shortcut;
 import com.winlator.cmod.xenvironment.ImageFs;
 import com.winlator.cmod.xenvironment.XEnvironment;
 import com.winlator.cmod.xenvironment.components.GuestProgramLauncherComponent;
@@ -39,6 +43,51 @@ public abstract class WineUtils {
                 FileUtils.chmod(linkTarget, 0771);
             }
             FileUtils.symlink(path, dosdevicesPath+"/"+drive[0].toLowerCase(Locale.ENGLISH)+":");
+        }
+    }
+
+    /**
+     * Applies a shortcut-local A: mapping after the container's standard drive
+     * links have been rebuilt. This intentionally changes only A: and never
+     * persists the override into the shared container configuration.
+     */
+    public static boolean applyShortcutDriveMapping(Container container, Shortcut shortcut) {
+        if (container == null || shortcut == null) return false;
+
+        String configuredPath = shortcut.getExtra("driveAPath").trim();
+        if (configuredPath.isEmpty()) return false;
+
+        File target = ShortcutDriveMapping.resolveTarget(configuredPath);
+        if (target == null) {
+            Log.w("WineUtils", "Ignoring shortcut A: mapping; path is not an accessible absolute directory: " + configuredPath);
+            return false;
+        }
+
+        File dosdevicesDir = new File(container.getRootDir(), ".wine/dosdevices");
+        if (!dosdevicesDir.isDirectory() && !dosdevicesDir.mkdirs()) {
+            Log.e("WineUtils", "Unable to create Wine dosdevices directory: " + dosdevicesDir.getAbsolutePath());
+            return false;
+        }
+
+        File driveA = new File(dosdevicesDir, "a:");
+        if (driveA.exists() || FileUtils.isSymlink(driveA)) {
+            if (!FileUtils.isSymlink(driveA) && driveA.isDirectory()) {
+                Log.e("WineUtils", "Refusing to replace a directory at the Wine A: link path: " + driveA.getAbsolutePath());
+                return false;
+            }
+            if (!driveA.delete()) {
+                Log.e("WineUtils", "Unable to replace existing Wine A: link: " + driveA.getAbsolutePath());
+                return false;
+            }
+        }
+
+        try {
+            Os.symlink(target.getAbsolutePath(), driveA.getAbsolutePath());
+            Log.i("WineUtils", "Shortcut A: mapped to " + target.getAbsolutePath());
+            return true;
+        } catch (ErrnoException e) {
+            Log.e("WineUtils", "Failed to create shortcut A: mapping", e);
+            return false;
         }
     }
 

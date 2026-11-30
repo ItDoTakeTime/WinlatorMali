@@ -40,7 +40,7 @@ class FrameGen {
         void reset() { havePrevious = false; }
         // Balanced (ReallyZero, false) or Quality (Zero, true); applied at the next real frame.
         void setQuality(bool high) { quality = high; }
-        void destroy();
+        void destroy(bool contextLost = false);
         bool failed() const { return broken; }
 
     private:
@@ -101,7 +101,7 @@ class FrameGen {
         bool createEngine();
         bool resize(int width, int height);
         bool createShared(Shared &shared, uint32_t ahbFormat, VkFormat format, bool output);
-        void destroyShared(Shared &shared);
-        void destroySized();
+        void destroyShared(Shared &shared, bool contextLost = false);
+        void destroySized(bool contextLost = false);
         bool record(float phase, VkSemaphore wait);
 };

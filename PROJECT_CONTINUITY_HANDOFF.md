@@ -72,3 +72,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `GuestProgramLauncherComponent.checkDependencies()` executes `ldd` on `usr/lib/libXau.so` on each start and reads stdout then stderr sequentially before waitFor. This merits separate investigation for launch overhead and pipe-blocking risk, but removing it or changing behavior needs validation.
 - Search tool code-search returned no matches on this fork for literal FileUtils.copy searches (search index limitation); direct source inspection confirmed the duplication call site.
 - Decision: no FileUtils behavior change yet. Build/device test and benchmark access are not established.
+
+### Build-system reconnaissance
+- `app/build.gradle` specifies Android Gradle Plugin 8.8.0, compile SDK 34, build tools 35.0.0, NDK 29.0.14206865, Java 17, arm64-v8a only, and three product flavors (standard, ludashi, antutu).
+- `preBuild` depends on a `downloadAssets` task which downloads the large `imagefs.tzst` asset if absent. This is a build prerequisite and may prevent an offline/local build; do not remove or bypass it in a user-facing build without confirming packaging expectations.
+- Repository top-level Gradle configuration is conventional; no GitHub workflow files at the two probed paths (`.github/workflows/android.yml`, `.github/workflows/build.yml`) were found. This is not proof that no workflow exists under other filenames.
+- No build was run; build environment/toolchain and required assets are not available through the source-only inspection.
+- Build metadata recorded to guide future validation; no Gradle or native configuration modified.

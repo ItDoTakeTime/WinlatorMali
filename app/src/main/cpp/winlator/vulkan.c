@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <limits.h>
 #include <fcntl.h>
 #include <pthread.h>
 #include <android/api-level.h>
@@ -148,22 +149,35 @@ static char *get_library_name(JNIEnv *env, jobject context, const char *driver_n
 
     jmethodID constructor = (*env)->GetMethodID(
         env, managerClass, "<init>", "(Landroid/content/Context;)V");
+    if (!constructor || (*env)->ExceptionCheck(env)) {
+        clear_jni_exception(env);
+        (*env)->DeleteLocalRef(env, managerClass);
+        return NULL;
+    }
+
     jmethodID getLibraryName = (*env)->GetMethodID(
         env, managerClass, "getLibraryName", "(Ljava/lang/String;)Ljava/lang/String;");
-    if (!constructor || !getLibraryName || (*env)->ExceptionCheck(env)) {
+    if (!getLibraryName || (*env)->ExceptionCheck(env)) {
         clear_jni_exception(env);
         (*env)->DeleteLocalRef(env, managerClass);
         return NULL;
     }
 
     jobject manager = (*env)->NewObject(env, managerClass, constructor, context);
+    if (!manager || (*env)->ExceptionCheck(env)) {
+        clear_jni_exception(env);
+        if (manager)
+            (*env)->DeleteLocalRef(env, manager);
+        (*env)->DeleteLocalRef(env, managerClass);
+        return NULL;
+    }
+
     jstring driverName = (*env)->NewStringUTF(env, driver_name);
-    if (!manager || !driverName || (*env)->ExceptionCheck(env)) {
+    if (!driverName || (*env)->ExceptionCheck(env)) {
         clear_jni_exception(env);
         if (driverName)
             (*env)->DeleteLocalRef(env, driverName);
-        if (manager)
-            (*env)->DeleteLocalRef(env, manager);
+        (*env)->DeleteLocalRef(env, manager);
         (*env)->DeleteLocalRef(env, managerClass);
         return NULL;
     }
@@ -278,11 +292,10 @@ static VkResult create_instance(jstring driverName, JNIEnv *env, jobject context
     appInfo.engineVersion = VK_MAKE_VERSION(1, 0, 0);
     appInfo.apiVersion = VK_API_VERSION_1_0;
 
-    if (enumerateInstanceVersion) {
-        uint32_t loaderVersion = VK_API_VERSION_1_0;
-        if (enumerateInstanceVersion(&loaderVersion) == VK_SUCCESS)
-            appInfo.apiVersion = loaderVersion;
-    }
+    // This probe only needs Vulkan 1.0 instance functionality. Do not request
+    // the loader's maximum version: that can exceed the headers/API contract
+    // expected by this Winlator build and is unnecessary for physical-device
+    // properties and extension enumeration.
 
     VkInstanceCreateInfo createInfo = {};
     createInfo.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
@@ -451,8 +464,14 @@ Java_com_winlator_cmod_core_GPUInformation_enumerateExtensions(
     if (result == VK_SUCCESS) {
         jclass stringClass = (*env)->FindClass(env, "java/lang/String");
         if (stringClass && !(*env)->ExceptionCheck(env)) {
-            extensions = (*env)->NewObjectArray(env, (jsize)extensionCount,
-                                                 stringClass, NULL);
+            if (extensionCount > (uint32_t)INT_MAX) {
+                result = VK_ERROR_OUT_OF_HOST_MEMORY;
+            } else {
+                extensions = (*env)->NewObjectArray(env, (jsize)extensionCount,
+                                                     stringClass, NULL);
+                if (!extensions || (*env)->ExceptionCheck(env))
+                    clear_jni_exception(env);
+            }
             (*env)->DeleteLocalRef(env, stringClass);
             if (extensions) {
                 for (uint32_t i = 0; i < extensionCount; i++) {

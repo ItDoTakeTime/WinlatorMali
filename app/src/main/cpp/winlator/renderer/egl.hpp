@@ -66,6 +66,7 @@ class EGLRenderer {
         int contextVersion = 0;
         bool bgraTextureFormatSupported = false;
         DrawableShader *drawableShader = nullptr;
+        std::vector<uint8_t> textureUploadScratch;
         ANativeWindow *window = nullptr;
         ANativeWindow *surfaceWindow = nullptr;
         std::vector<std::unique_ptr<struct RenderableWindow>> renderableWindows;

@@ -688,3 +688,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - After the fallback fence wait succeeds, the path now disables sync-FD synchronization for subsequent frames. The existing CPU `glFinish()`/Vulkan-fence path remains active, and the unused semaphores are reclaimed during normal FrameGen teardown.
 - Source-level synchronization-state fix. No Android build, Vulkan validation-layer test, injected export failure, or Mali-device runtime test has been performed.
 
+### FrameGen removes the duplicate GL finish from input capture
+- Commit f07b60a11cd231c1a38446c5ffe3ca1551954e48 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- In the no-sync-FD fallback, `pushReal()` called `glFinish()` immediately after copying the real frame into its AHardwareBuffer slot. `generate()` already calls `glFinish()` before submitting Vulkan work when sync-FD synchronization is unavailable, so generated pairs paid for two full GL completion waits.
+- Removed the earlier wait. The GL blit remains ordered in the same context, and `generate()` still completes all preceding GL work before Vulkan reads the input. When no generated pair is requested, the host no longer blocks the CPU merely to retain a frame for future history.
+- This removes a redundant synchronization point from the CPU fallback path; no FPS or latency gain is claimed without device profiling. Source change requires CI confirmation and Mali runtime measurement.
+

@@ -60,7 +60,7 @@ class EGLRenderer {
 
         EGLDisplay display = EGL_NO_DISPLAY;
         JNIEnv *env;
-        EGLConfig config;
+        EGLConfig config = nullptr;
         EGLSurface surface = EGL_NO_SURFACE;
         EGLContext context = EGL_NO_CONTEXT;
         int contextVersion = 0;

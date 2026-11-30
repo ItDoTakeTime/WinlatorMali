@@ -1,3 +1,4 @@
+#include <limits.h>
 // based on SwiftShader (https://github.com/google/swiftshader/blob/master/src/Device/BC_Decoder.cpp)
 
 #ifndef BC_DECODER_H

@@ -2,6 +2,7 @@
 #include "readback.hpp"
 
 #include <chrono>
+#include <cstring>
 #include <unistd.h>
 
 #define LOG_TAG "EGLRenderer"
@@ -13,6 +14,34 @@ static constexpr int64_t PENDING_BUFFER_TIMEOUT_NS = 150000000; // 150 ms
 static constexpr int MIN_GAME_WINDOW_WIDTH = 320;
 static constexpr int MIN_GAME_WINDOW_HEIGHT = 200;
 static constexpr int MIN_GAME_WINDOW_AREA_DIVISOR = 5; // at least 1/5 of the X screen
+
+static bool hasGLExtension(const char *name, int contextVersion) {
+    if (contextVersion >= 3) {
+        GLint count = 0;
+        glGetIntegerv(GL_NUM_EXTENSIONS, &count);
+        for (GLint i = 0; i < count; ++i) {
+            const char *extension = reinterpret_cast<const char *>(glGetStringi(GL_EXTENSIONS, static_cast<GLuint>(i)));
+            if (extension && std::strcmp(extension, name) == 0)
+                return true;
+        }
+        return false;
+    }
+
+    const char *extensions = reinterpret_cast<const char *>(glGetString(GL_EXTENSIONS));
+    if (!extensions)
+        return false;
+
+    const size_t length = std::strlen(name);
+    const char *current = extensions;
+    while ((current = std::strstr(current, name)) != nullptr) {
+        const bool leftBoundary = current == extensions || current[-1] == ' ';
+        const char right = current[length];
+        if (leftBoundary && (right == '\0' || right == ' '))
+            return true;
+        current += length;
+    }
+    return false;
+}
 
 void EGLRenderer::start() {
     auto lock = renderLock.lock();
@@ -952,6 +981,9 @@ void EGLRenderer::createEGLSurface(ANativeWindow *window) {
         return;
     }
 
+    bgraTextureFormatSupported = hasGLExtension("GL_EXT_texture_format_BGRA8888", contextVersion);
+    printf("GL_EXT_texture_format_BGRA8888: %s", bgraTextureFormatSupported ? "available" : "unavailable; using RGBA upload fallback");
+
     if (drawableShader == nullptr)
         drawableShader = new DrawableShader();
 
@@ -1041,7 +1073,8 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTexture(int width, int height) {
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glBindTexture(GL_TEXTURE_2D, texture->id);
 
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, width, height, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, nullptr);
+    const GLenum textureFormat = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
+    glTexImage2D(GL_TEXTURE_2D, 0, textureFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, nullptr);
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
@@ -1056,7 +1089,8 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTexture(int width, int height) {
 void EGLRenderer::reallocateTexture(GLTexture *texture, int width, int height) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->id);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_BGRA_EXT, width, height, 0, GL_BGRA_EXT, GL_UNSIGNED_BYTE, nullptr);
+    const GLenum textureFormat = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
+    glTexImage2D(GL_TEXTURE_2D, 0, textureFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, nullptr);
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 
@@ -1112,8 +1146,25 @@ void EGLRenderer::destroyTexture(GLTexture* texture) {
 }
 
 void EGLRenderer::updateTextureDrawable(GLTexture *texture, int width, int height, void *data) {
+    if (data == nullptr || width <= 0 || height <= 0)
+        return;
+
     glBindTexture(GL_TEXTURE_2D, texture->id);
-    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data);
+    if (bgraTextureFormatSupported) {
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_BGRA_EXT, GL_UNSIGNED_BYTE, data);
+    } else {
+        // GLES implementations without GL_EXT_texture_format_BGRA8888 cannot accept BGRA
+        // uploads. Convert CPU-backed X11 pixels to RGBA; imported AHardwareBuffers bypass this path.
+        const uint8_t *source = static_cast<const uint8_t *>(data);
+        std::vector<uint8_t> rgba(static_cast<size_t>(width) * height * 4);
+        for (size_t i = 0, pixels = static_cast<size_t>(width) * height; i < pixels; ++i) {
+            rgba[i * 4] = source[i * 4 + 2];
+            rgba[i * 4 + 1] = source[i * 4 + 1];
+            rgba[i * 4 + 2] = source[i * 4];
+            rgba[i * 4 + 3] = source[i * 4 + 3];
+        }
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+    }
     glBindTexture(GL_TEXTURE_2D, 0);
 }
 

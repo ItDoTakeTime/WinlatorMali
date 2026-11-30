@@ -848,3 +848,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - For a positive guest PID, the code now requires that process's own `Cpus_allowed_list`. If unavailable or empty, big-core detection returns no mask and affinity application is skipped. Original-mask capture likewise returns zero instead of guessing from the app or online CPU list.
 - The self/online fallback remains available only for the public topology query that explicitly has no target PID. Source-only; Android build and device-specific /proc visibility validation pending.
 
+### Guest PID replacement and game-start tuning lifecycle APK build verification
+- Source commit: `5d5b0a5fcae1750abfc005359f910b4636c7f712`.
+- GitHub Actions run `46472916412` completed successfully, including `Build APK(s)` and `Upload Built APK Artifacts`.
+- Artifact ID: `15404032853` (`winlator-mali--`, 407,392,861 bytes).
+- The built `PerformanceManager.java` blob SHA matches the current branch. This confirms compilation/packaging of restoration before PID replacement in both `onGameStart()` and `updateGuestPid()`. It does not validate overlapping sessions on a device.
+

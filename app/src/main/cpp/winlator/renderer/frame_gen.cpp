@@ -453,11 +453,23 @@ bool FrameGen::generate(float phase) {
 bool FrameGen::record(float phase, VkSemaphore wait) {
     Shared &previous = slots[1 - current];
     Shared &latest = slots[current];
-    vkResetFences(device, 1, &fence);
-    vkResetCommandBuffer(cmd, 0);
+    VkResult resetFence = vkResetFences(device, 1, &fence);
+    if (resetFence != VK_SUCCESS) {
+        FG_LOG("reset fence failed: %d", (int)resetFence);
+        return false;
+    }
+    VkResult resetCommand = vkResetCommandBuffer(cmd, 0);
+    if (resetCommand != VK_SUCCESS) {
+        FG_LOG("reset command buffer failed: %d", (int)resetCommand);
+        return false;
+    }
     VkCommandBufferBeginInfo begin{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
     begin.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
-    vkBeginCommandBuffer(cmd, &begin);
+    VkResult beginResult = vkBeginCommandBuffer(cmd, &begin);
+    if (beginResult != VK_SUCCESS) {
+        FG_LOG("begin command buffer failed: %d", (int)beginResult);
+        return false;
+    }
     if (timestamps != VK_NULL_HANDLE) {
         vkCmdResetQueryPool(cmd, timestamps, 0, 2);
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_TOP_OF_PIPE_BIT, timestamps, 0);
@@ -507,7 +519,11 @@ bool FrameGen::record(float phase, VkSemaphore wait) {
         vkCmdWriteTimestamp(cmd, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, timestamps, 1);
         timestampsWritten = true;
     }
-    vkEndCommandBuffer(cmd);
+    VkResult endResult = vkEndCommandBuffer(cmd);
+    if (endResult != VK_SUCCESS) {
+        FG_LOG("end command buffer failed: %d", (int)endResult);
+        return false;
+    }
     if (status != zerofg::Status::kSuccess) {
         FG_LOG("interpolate: %d", (int)status);
         return false;

@@ -295,3 +295,15 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
   - If a new direct-content drawable event is rejected, its drawable's AHardwareBuffer/global JNI reference is released and its native allocation is destroyed.
 - Other non-owning event callsites may ignore the boolean result. Audit any future event that captures an acquired native resource and release that resource if enqueue fails.
 - No Android lifecycle stress test or build was performed. The renderer remains one-shot; reinitializing a new `XServerView` after `nativeStop()` in the same process is not enabled and must be checked against the Java activity/session lifecycle before release.
+
+
+### Cursor GL texture and EGLImage invalidation on context teardown
+- Commit `2da8af45feb4600e7adffd63cb5afa33c9e71867` adds a render-thread-safe cursor drawable iteration API to `cursor.hpp`; commit `3e45fd2e2de0a7ec35d37b4bd1bdf51158529c98` implements it under the cursor-manager mutex.
+- Commit `19d31bf8edfd1e906eb68b923d6f0d8f031e1860` declares centralized drawable texture invalidation in `egl.hpp`.
+- Commit `1ab9866bd69151b1c33153eef413cc545a8b75b6` updates `EGLRenderer::destroyEGLContext()`:
+  - Window and direct-content drawable textures are invalidated through one helper.
+  - Root and per-window cursor drawables are now invalidated too. Before this, cursor drawables retained stale GL texture IDs across EGL context loss and would not reliably reallocate on the replacement context.
+  - EGLImage handles are explicitly destroyed through the still-live EGLDisplay before the owning `GLTexture` wrapper is reset. EGLImage lifetime is display-owned and is not reclaimed merely by destroying the GLES context.
+  - BGRA extension capability state is reset so it is queried again after the replacement context becomes current.
+- GL texture names are not explicitly deleted in this helper because the context is immediately being destroyed (or is already lost); context teardown reclaims that namespace. EGLImage destruction remains explicit.
+- No context-loss injection, Android build, or target-device test was performed. Validate cursor rendering, AHardwareBuffer-backed cursor images, direct-content imports, and repeated context loss/recreation on Mali.

@@ -194,7 +194,8 @@ public class CpuTopology {
         ConcurrentHashMap<Integer, Integer> sessionMasks =
                 originalAffinityMasks.computeIfAbsent(guestRootPid, key -> new ConcurrentHashMap<>());
         boolean newSession = !sessionMasks.containsKey(guestRootPid);
-        int originalRootMask = sessionMasks.getOrDefault(guestRootPid, getAllowedCpuMask(guestRootPid));
+        Integer savedRootMask = sessionMasks.get(guestRootPid);
+        int originalRootMask = savedRootMask != null ? savedRootMask : getAllowedCpuMask(guestRootPid);
         if (originalRootMask == 0) {
             if (sessionMasks.isEmpty()) originalAffinityMasks.remove(guestRootPid, sessionMasks);
             Log.w(TAG, "Cannot save original affinity for guest pid=" + guestRootPid +
@@ -250,7 +251,6 @@ public class CpuTopology {
             int originalMask = sessionMasks.getOrDefault(pid, rootMask);
             if (ProcessHelper.setLinuxAffinity(pid, originalMask)) {
                 count++;
-                sessionMasks.remove(pid);
             } else {
                 allRestored = false;
             }

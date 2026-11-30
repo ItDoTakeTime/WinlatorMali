@@ -4,12 +4,12 @@
 #include "attrib_stack.h"
 #include "gl_query.h"
 #include "arb_program.h"
+#include "pbo_range.h"
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
 
 static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer, GLint imageSize, GLint offset) {
-    if (!buffer || !buffer->mappedData || imageSize < 0 || offset < 0 || buffer->size < 0 ||
-        offset > buffer->size || imageSize > buffer->size - offset) {
+    if (!gd_pbo_range_valid(buffer && buffer->mappedData, buffer ? buffer->size : -1, imageSize, offset)) {
         if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
         return false;
     }

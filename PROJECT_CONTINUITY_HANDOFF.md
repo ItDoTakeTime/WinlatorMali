@@ -514,3 +514,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Added a render-thread texture-name-to-filter cache. The current bound texture is queried, redundant MIN/MAG updates are skipped when the cached filter matches, and cache entries are invalidated whenever PostFX targets are destroyed/recreated (including context-loss cleanup).
 - GLES2/GLES3 core functionality only; no sampler-object or optional Mali extension dependency. This is intended to reduce driver state-update overhead, not to claim a measured speedup. Texture filtering still changes correctly between nearest and linear modes.
 - Source was re-fetched to verify the implementation. No APK build, CI confirmation, Mali-device validation, or benchmark has been performed; the cache's performance effect remains unmeasured.
+
+
+### PostFX filter-cache refinement: remove GL binding query
+- Commit `3c61ff499dd74ef3e97edd5183224078ffa571d3` replaces the cache lookup based on `glGetIntegerv(GL_TEXTURE_BINDING_2D)` with an explicit texture ID parameter to `setFilter`, and commit `f304c985a6b51ac5547f2081e892306cb2a0e072` updates the declaration in `postfx.hpp`.
+- This avoids introducing a GL state-query call in the hot path: the existing PostFX callers already bind the texture being sampled immediately before setting its filter, so the texture name is passed directly. The cache still skips redundant MIN/MAG parameter writes and is invalidated when PostFX targets are destroyed.
+- Re-fetched source confirms the implementation and three call sites use explicit texture IDs. This refinement is source-verified; build, CI, device runtime, validation, and benchmark remain unverified.

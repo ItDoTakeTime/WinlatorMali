@@ -165,11 +165,6 @@ void EGLRenderer::renderingThreadLoop() {
             badSurface = false;
         }
 
-        if (currState == State::DESTROY_SURFACE && surfaceWindow != nullptr) {
-            ANativeWindow_release(surfaceWindow);
-            surfaceWindow = nullptr;
-        }
-
         if (currState == State::CREATE_SURFACE) {
             printf("Received state CREATE_SURFACE");
             if (surfaceWindow != nullptr) {
@@ -198,7 +193,15 @@ void EGLRenderer::renderingThreadLoop() {
             printf("Received state DESTROY_SURFACE");
             hasSurface = false;
             surfaceChanged = false;
-            badSurface = surface != EGL_NO_SURFACE;
+            if (surface != EGL_NO_SURFACE) {
+                eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+                destroyEGLSurface();
+            }
+            if (surfaceWindow != nullptr) {
+                ANativeWindow_release(surfaceWindow);
+                surfaceWindow = nullptr;
+            }
+            badSurface = false;
             renderLock.notify();
         }
 

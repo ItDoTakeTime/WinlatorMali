@@ -736,3 +736,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Input-slot FBO creation now rejects a zero framebuffer name explicitly and logs the exact `glCheckFramebufferStatus` result when the imported AHardwareBuffer is not framebuffer-complete. EGL error formatting now casts `EGLint` to the matching unsigned type for the hexadecimal format.
 - This makes Mali EGL/AHB renderability failures diagnosable instead of returning a generic resize failure. Source-only; CI and device validation pending.
 
+### Latest EGL/framebuffer fallback source build verification
+- Source commit: `0a86514d0d62370fd0a4b00091674572650f5ec5`.
+- GitHub Actions run `46466873682` completed with conclusion `success`; both `Build APK(s)` and `Upload Built APK Artifacts` succeeded.
+- Artifact ID: `15401631617` (`winlator-mali--`, approximately 407 MB).
+- This source includes optional storage-to-transfer retries across AHardwareBuffer allocation/import, Vulkan image/view/memory creation, and EGL/GLES texture import, plus framebuffer completeness diagnostics. It confirms APK compilation/packaging only; no validation-layer or Dimensity 8400 runtime result is available.
+

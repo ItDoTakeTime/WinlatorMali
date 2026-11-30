@@ -225,6 +225,26 @@ static void testParallelBc5MatchesSerial(void) {
     free(parallel);
 }
 
+static void testUnalignedCompressedSources(void) {
+    _Alignas(8) uint8_t aligned[64];
+    uint8_t unaligned[65];
+    uint8_t expected[8 * 8 * 4];
+    uint8_t actual[8 * 8 * 4];
+
+    for (int i = 0; i < 64; i++) aligned[i] = (uint8_t)(i * 37 + 11);
+    memcpy(unaligned + 1, aligned, sizeof(aligned));
+
+    for (int format = 1; format <= 5; format++) {
+        size_t compressedSize = (format == 1 || format == 4) ? 32u : 64u;
+        memset(expected, 0, sizeof(expected));
+        memset(actual, 0, sizeof(actual));
+        BCDecoder_decode(aligned, expected, 8, 8, format, true, NULL);
+        BCDecoder_decode(unaligned + 1, actual, 8, 8, format, true, NULL);
+        assert(memcmp(expected, actual, sizeof(expected)) == 0);
+        (void)compressedSize;
+    }
+}
+
 int main(void) {
     testBc4UsesEightByteBlocks();
     testBc4OutputChannelsInitialized();
@@ -237,6 +257,7 @@ int main(void) {
     testHeightBeyondUint16();
     testParallelBc4MatchesSerial();
     testParallelBc5MatchesSerial();
+    testUnalignedCompressedSources();
     puts("BC decoder tests passed");
     return 0;
 }

@@ -983,3 +983,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Reviewed the patch diff after commit; only the intended two restoration blocks changed. This is a source-level correctness fix, not a performance optimization.
 - The branch's push-triggered workflow is configured to run `.github/workflows/build-apk.yml` on every push. The GitHub connector exposed no workflow-dispatch or general workflow-run listing action; its commit-run lookup returns only PR-triggered runs and returned an empty list. Therefore the push-triggered build is expected to have started, but its run state and artifact are not verified here. Check the Actions page for commit `3d3d949524295bdcf0c451611c77fc1efe99f7ff`.
 - Android build, taskset failure injection, detached-child restoration, PID-reuse testing, and Dimensity 8400 runtime validation remain pending.
+
+
+### Newly discovered descendant identity null-check fix
+- Commit `f5a16228895f5b60db011d1567291c73fa06af50` updates `app/src/main/java/com/winlator/cmod/perf/CpuTopology.java`.
+- In `restoreGuestAffinity()`, a newly discovered current descendant had no saved `expectedStartTime`. The code inserted its current start time into `sessionStartTimes` but left the local `expectedStartTime` null, then compared the procfs value against that null boxed value. Java unboxing could throw `NullPointerException` and abort restoration.
+- The local expected identity is now updated to the captured `currentStartTime` immediately after recording it. The existing second identity check and fallback-mask persistence remain in place.
+- This is a narrowly scoped runtime correctness fix. No build, automated test, taskset fault injection, or Dimensity device test has yet been performed for this commit.

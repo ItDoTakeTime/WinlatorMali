@@ -566,3 +566,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The render loop's condition-variable predicate waits for stop/state/events/`requestUpdate`, but EGL draw failures previously only set the local `badSurface` or `badContext` flags. With no unrelated event, the next loop iteration could sleep before reaching the existing invalidation/recreation code.
 - Classification of `EGL_BAD_SURFACE`, `EGL_BAD_NATIVE_WINDOW`, and `EGL_CONTEXT_LOST` now also sets `requestUpdate`. The same render thread therefore immediately re-enters the loop, processes the recovery flags, and attempts the existing surface/context recreation path.
 - This complements commit 789d396119445c62fcbf87c35538e448f04231e6, which propagates generated-frame swap failures into this classifier. Source-level fix only; no build, EGL fault injection, Mali-device test, or performance measurement was performed.
+
+### EGL surface-creation context-loss propagation
+- Commit 287aa176107811efe0ca42e913202eb2d7a9028a changes `renderer/egl.cpp`; commit e7e68b6a69c01b185a76e3cb70737ee9296fb87b updates `renderer/egl.hpp`.
+- `createEGLSurface()` now returns the EGL error from failed window-surface creation or `eglMakeCurrent()` instead of discarding it. On `EGL_CONTEXT_LOST`, the render loop marks the context invalid and schedules its existing context teardown/recreation path. Other surface-creation errors are logged and left for a later surface/lifecycle update to retry, avoiding a tight retry loop when a native window is permanently invalid.
+- Invalid arguments return `EGL_BAD_PARAMETER`; successful surface creation and context binding return `EGL_SUCCESS`. A failed make-current still destroys the newly created surface before returning.
+- Source-only change; no Android build, EGL fault injection, Mali-device test, or performance measurement was performed.

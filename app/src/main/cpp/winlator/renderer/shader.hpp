@@ -24,6 +24,7 @@ class Shader {
         void use();
         void disable();
         bool isValid() const { return valid; }
+        void abandon();
         int getUniformLoc(const std::string& name);
         int getAttributeLoc(const std::string& name);
 };

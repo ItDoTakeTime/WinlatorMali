@@ -957,3 +957,19 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The root-gone/root-identity-mismatch path now restores saved descendant masks only when each descendant's captured `/proc/<pid>/stat` start time still matches. Exited or reused descendant IDs are discarded; failed taskset restorations remain saved for retry. The vanished/reused root itself is never targeted.
 - If the per-process identity map is absent, descendants are not touched because their identity cannot be verified; unverifiable snapshots are discarded rather than risking affinity changes to unrelated processes.
 - Source-only at this point. APK build, orphaned-child runtime tests, PID-reuse fault injection, and Dimensity device validation remain pending.
+
+
+### Continuation audit — 2026-11-30
+- Re-opened this handoff from `winlator-mali-1.2-baseline`; the current log is substantially ahead of the earlier conversation summary. The latest recorded implementation is commit `362df0d8ba56c84b18d5448b7ce09b922fcc1870` ("Restore identity-verified guest descendants after root exit").
+- Confirmed the repository is `ItDoTakeTime/WinlatorMali`, the target branch exists, and the linked GitHub connection currently reports admin/maintain/push permissions. This supersedes the earlier read-only access limitation; repository writes are available through the connected GitHub integration.
+- Confirmed the target branch remains `winlator-mali-1.2-baseline`; the repository default branch is `bionic-mali-1.2`. Do not confuse or modify the default branch.
+- Re-read `WineUtils.java`: `createDosdevicesSymlinks()` deletes existing drive-letter links, recreates C: and Z:, then iterates configured drives and creates links to absolute paths. This is a startup mapping operation; the A: shortcut proposal remains unimplemented and must not be mixed into the current CPU-affinity safety work.
+- Re-read `app/build.gradle`: AGP 8.8.0, Kotlin plugin 1.9.0, compile SDK 34, build tools 35.0.0, NDK 29.0.14206865, Java 17, arm64-v8a, and standard/ludashi/antutu flavors. `preBuild` depends on `downloadAssets`, which downloads `imagefs.tzst` if absent. Do not remove this prerequisite or change dependency behavior without validating packaging requirements.
+- Queried workflow runs associated with the latest source commit `362df0d8ba56c84b18d5448b7ce09b922fcc1870`; the connector returned no runs. Its workflow-run lookup is explicitly limited to PR-triggered runs, so an empty response does NOT establish that no push-triggered Actions run exists or that CI failed. The last positively recorded build validations remain those documented above (through run `46480419572`); the latest orphaned-descendant patch itself is still unverified by build.
+- No source files were changed during this audit; no APK build, device test, benchmark, or performance claim was made.
+
+### Immediate next step
+1. Inspect the current GitHub Actions workflow definitions and the latest branch head, then trigger/observe the repository's standard Android build workflow for `winlator-mali-1.2-baseline` if the available Actions interface permits it. Confirm both APK build and artifact upload jobs, and record the exact run/artifact IDs.
+2. If no workflow dispatch/read interface is exposed, document that limitation and use the existing build workflow from the repository UI; do not claim it was triggered.
+3. After compilation is verified, review `restoreOrphanedGuestAffinity()` for taskset behavior and add focused tests where feasible. Runtime validation still needs to cover root exit, PID reuse, detached descendants, retry after taskset failure, and procfs visibility.
+4. Keep the separate game-loading/C:-versus-D:/A:-drive work parked until the active CPU-affinity correctness changes are built and the project scope is explicitly switched back.

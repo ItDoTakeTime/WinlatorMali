@@ -250,3 +250,23 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - This wakes JNI callers blocked in synchronous `createSurface()`, `destroySurface()`, `changeSurface()`, `pause()`, or `resume()` state waits if teardown races one of those transitions. Without resetting the state, the render thread could exit on `stopped` before processing the pending command, leaving the caller waiting forever.
 - The state transition is cancelled at shutdown; it is not executed after stop has begun. The renderer thread is then joined by `stop()`.
 - No build or Android lifecycle stress test was run.
+
+
+### Drawable upload row-stride correctness
+- Commit `f190433ff203ce529c3bacad4ba9308ed0198cd2` updates the `EGLRenderer::updateTextureDrawable()` declaration to receive the drawable's row stride.
+- Commit `d09f5b051dbc9f2ec9523c962104530d2d0bf728` updates the callsite and upload implementation in `app/src/main/cpp/winlator/renderer/egl.cpp`:
+  - Validates texture, dimensions, and `stride >= width`.
+  - Uses the actual drawable stride in pixels to address each source row.
+  - For padded rows, packs only visible pixels into a tight staging buffer. GLES2 has no core `GL_UNPACK_ROW_LENGTH`, so this avoids depending on `GL_EXT_unpack_subimage` or GLES3-only state.
+  - With BGRA texture support, packed rows remain BGRA and upload through `GL_BGRA_EXT`. Without it, rows are packed and channel-converted to RGBA in the same pass.
+  - Adds size-overflow guards before allocating the staging buffer and explicitly uses four-byte unpack alignment.
+- This closes the prior assumption that every CPU-backed drawable was tightly packed. Standard Java-created CPU drawables default to `stride=width`; GPUImage-backed data can carry a larger stride.
+- No build or device test was performed. Verify padded GPUImage rows and both BGRA extension branches on the target Mali blob.
+
+### PostFX offscreen-target allocation hardening
+- Commit `d8a7b364be2873191c2ca372deb12619e54176b2` updates `PostFX::ensureTargets()` and `PostFX::destroyTargets()` in `app/src/main/cpp/winlator/renderer/postfx.cpp`.
+- Target dimensions are validated against the runtime `GL_MAX_TEXTURE_SIZE` before allocating; this avoids asking the Mali driver for impossible full-screen attachments.
+- Both texture and framebuffer object names are checked after generation. Each texture allocation checks its own GL error, and each framebuffer checks completeness with the returned status included in the log.
+- Cleanup now deletes each nonzero framebuffer and texture independently. The previous implementation gated deletion of both texture names on `framebuffers[0] != 0`, which could leak texture objects after partial GL allocation failure.
+- The implementation remains GLES3-only by design: the renderer activates PostFX only for GLES 3 contexts, where `GL_RGBA8` is core. No optional Mali extension is assumed.
+- No build, allocation-failure injection, or Mali-device test was performed.

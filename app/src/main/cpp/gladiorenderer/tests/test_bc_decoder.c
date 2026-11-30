@@ -132,6 +132,33 @@ static void testBc4NonAlignedMultiBlockGrid(void) {
     }
 }
 
+static void testParallelBc4MatchesSerial(void) {
+    const int width = 9;
+    const int height = 256;
+    const int blockColumns = (width + 3) / 4;
+    const int blockRows = (height + 3) / 4;
+    const size_t compressedSize = (size_t)blockColumns * blockRows * 8;
+    uint8_t* compressed = malloc(compressedSize);
+    uint8_t* serial = malloc((size_t)width * height * 4);
+    uint8_t* parallel = malloc((size_t)width * height * 4);
+    assert(compressed && serial && parallel);
+    for (int i = 0; i < blockColumns * blockRows; i++) {
+        uint8_t* block = compressed + (size_t)i * 8;
+        block[0] = (uint8_t)(i % 200 + 20);
+        block[1] = 0;
+        memset(block + 2, 0, 6);
+    }
+    BCDecoder_decode(compressed, serial, width, height, 4, true, NULL);
+    ThreadPool* pool = ThreadPool_init(4);
+    assert(pool);
+    BCDecoder_decode(compressed, parallel, width, height, 4, true, pool);
+    assert(memcmp(serial, parallel, (size_t)width * height * 4) == 0);
+    ThreadPool_destroy(pool);
+    free(compressed);
+    free(serial);
+    free(parallel);
+}
+
 int main(void) {
     testBc4UsesEightByteBlocks();
     testBc4OutputChannelsInitialized();
@@ -140,6 +167,7 @@ int main(void) {
     testBc4NonAlignedMultiBlockGrid();
     testWidthBeyondUint16();
     testHeightBeyondUint16();
+    testParallelBc4MatchesSerial();
     puts("BC decoder tests passed");
     return 0;
 }

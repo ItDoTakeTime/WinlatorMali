@@ -825,3 +825,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Export uses validated records and sanitizes filenames to keep them within the Presets directory.
 - Source-only; Android build and import/export round-trip tests pending.
 
+### EnvVars token parsing and preset field sanitation follow-up
+- Commits: `f245fd6c5d440b9969f27a3b6f53517208f50c40`, `ffee38108ef1365bbae1a217b77870c7d42029ca`, `1ab7a657e957dbfb8d93216e7114446333c225e2`.
+- `EnvVars.putAll(String)` now tokenizes on runs of whitespace, ignores entries without a non-empty key and equals sign, and preserves additional equals signs in values. This makes parsing malformed imported or persisted preset strings fail-soft rather than throwing from `substring(-1)`.
+- Box64 and FEX preset field sanitizers now strip actual CR/LF characters, not only literal backslash-letter sequences.
+- Source-only; Android build and preset import/export runtime tests pending.
+

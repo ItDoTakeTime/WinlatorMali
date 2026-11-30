@@ -925,12 +925,23 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTextureDirect(AHardwareBuffer* h
     if (!texture->eglImage)
         return nullptr;
 
+    // Discard errors from unrelated earlier renderer work so this allocation reports its own failures.
+    while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(1, (GLuint *)&texture->id);
-    glActiveTexture(GL_TEXTURE0);
-
-    glBindTexture(GL_TEXTURE_2D, texture->id);
-    if (glGetError() != GL_NO_ERROR) {
+    if (texture->id == 0 || glGetError() != GL_NO_ERROR) {
         eglDestroyImageKHR(display, texture->eglImage);
+        texture->eglImage = EGL_NO_IMAGE_KHR;
+        return nullptr;
+    }
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture->id);
+    GLenum error = glGetError();
+    if (error != GL_NO_ERROR) {
+        glDeleteTextures(1, (GLuint *)&texture->id);
+        texture->id = 0;
+        eglDestroyImageKHR(display, texture->eglImage);
+        texture->eglImage = EGL_NO_IMAGE_KHR;
         return nullptr;
     }
 
@@ -940,13 +951,15 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTextureDirect(AHardwareBuffer* h
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
 
     glEGLImageTargetTexture2DOES(GL_TEXTURE_2D, texture->eglImage);
-    if (glGetError() != GL_NO_ERROR) {
+    error = glGetError();
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (error != GL_NO_ERROR) {
         glDeleteTextures(1, (GLuint *)&texture->id);
+        texture->id = 0;
         eglDestroyImageKHR(display, texture->eglImage);
+        texture->eglImage = EGL_NO_IMAGE_KHR;
         return nullptr;
     }
-
-    glBindTexture(GL_TEXTURE_2D, 0);
 
     return texture;
 }

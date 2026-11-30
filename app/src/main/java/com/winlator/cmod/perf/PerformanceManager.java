@@ -102,8 +102,6 @@ public class PerformanceManager {
 
         if (prefs.getBoolean(PREF_PREFER_BIG_CORES, false) && currentGuestPid > 0) {
             CpuTopology.applyBigCoreAffinity(currentGuestPid);
-        } else if (currentGuestPid > 0) {
-            
         }
 
         if (prefs.getBoolean(PREF_SAMSUNG_PERF_BOOST, true) && samsungDriver != null && samsungDriver.isSupported()) {
@@ -116,7 +114,6 @@ public class PerformanceManager {
         if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
         PerfPriority.restore();
-        if (currentGuestPid > 0) 
         if (samsungDriver != null && samsungDriver.isSupported()) {
             samsungDriver.stopBoost();
         }
@@ -128,7 +125,6 @@ public class PerformanceManager {
         if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
         PerfPriority.restore();
-        if (currentGuestPid > 0) 
         if (samsungDriver != null && samsungDriver.isSupported()) {
             samsungDriver.stopBoost();
         }
@@ -164,8 +160,6 @@ public class PerformanceManager {
 
         if (prefs.getBoolean(PREF_PREFER_BIG_CORES, false)) {
             if (currentGuestPid > 0) CpuTopology.applyBigCoreAffinity(currentGuestPid);
-        } else if (currentGuestPid > 0) {
-            
         }
 
         if (samsungDriver != null && samsungDriver.isSupported()) {

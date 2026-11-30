@@ -215,7 +215,9 @@ bool FrameGen::initVulkan() {
         getExternalSemaphoreProperties(physicalDevice, &externalInfo, &externalProps);
         const VkExternalSemaphoreFeatureFlags supported = externalProps.externalSemaphoreProperties.externalSemaphoreFeatures;
         syncFiles = (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_IMPORTABLE_BIT) &&
-                    (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT);
+                    (supported & VK_EXTERNAL_SEMAPHORE_FEATURE_EXPORTABLE_BIT) &&
+                    (externalProps.externalSemaphoreProperties.compatibleHandleTypes &
+                     VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT);
     }
     if (syncFiles)
         enabled.push_back(VK_KHR_EXTERNAL_SEMAPHORE_FD_EXTENSION_NAME);

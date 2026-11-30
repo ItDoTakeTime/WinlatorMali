@@ -130,3 +130,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `9c7b5bbba1be0ac89aa6fcb9f0391a143e4f3047` modifies `EGLRenderer::reallocateTextureDirect()` in `app/src/main/cpp/winlator/renderer/egl.cpp`.
 - The resize path now creates a candidate EGLImage first, clears stale GL errors, attempts attachment to the existing GL texture, and checks the attachment error. On failure it destroys only the candidate image and retains the existing texture/EGLImage resource; on success it swaps the stored EGLImage and destroys the previous image.
 - This reduces destructive failure handling during AHardwareBuffer resize, assuming the EGLImage attachment API leaves the previous attachment intact when it reports failure; OEM behavior still needs device validation. No extension support was independently queried and no build/runtime test was performed.
+
+
+### Vulkan physical-device enumeration leak fix
+- Commit `2538cc772477e04a3cea3d7f5e4b9f2c1e1eb001` in `app/src/main/cpp/winlator/vulkan.c` frees the temporary `VkPhysicalDevice` array after successful enumeration, and frees it before returning on enumeration failure.
+- The diagnostic JNI helpers share global Vulkan state and still have broader error-path/JNI string lifetime issues noted above; this isolated fix does not resolve them.
+- No build or device validation was performed.

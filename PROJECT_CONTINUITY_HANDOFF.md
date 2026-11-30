@@ -889,3 +889,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `boostTid()` previously removed the original nice-value snapshot on any exception. If `Process.setThreadPriority()` changed the thread successfully but the following read-back failed, this discarded the only record needed to restore the original value.
 - The catch path now retains the start-time-bound snapshot and stops attempting lower boost levels for that TID. A later pause/resume/stop restoration can safely set the saved original value; if the boost never took effect, that restoration is harmless.
 - Source-only; APK build and device priority-permission behavior pending.
+### Stop-time performance restoration remains retryable without stale descendant leaks
+- Commits:
+  - `ed4e3ee22e3e4d89dd3570b993521519f1d77887` updates `CpuTopology.java`.
+  - `6237a097b41a242b6b9035a4e3349c85e89e0ef5` updates `PerfPriority.java`.
+  - `dffde90fa36eff9738657242aa943361f97e63bb` updates `PerformanceManager.java`.
+- `CpuTopology.restoreGuestAffinity()` now prunes saved child snapshots that are no longer in the current guest subtree (exited or reparented descendants). Such processes are deliberately not targeted; retaining their entries indefinitely would keep a session marked pending forever. Added `hasPendingAffinityRestore(pid)` to expose whether a root's snapshot still needs retry.
+- Added `PerfPriority.hasPendingRestoration()` so the manager can distinguish a fully restored priority set from TIDs whose identity-safe restoration operation still fails.
+- `onGameStop()` now clears `currentGuestPid` only when both restoration systems report no pending state. If restoration is incomplete, it retains the PID so the next start/resume/PID update can retry; those entry points now retry cleanup when a prior session is inactive, even if the numeric PID is unchanged.
+- This preserves identity checks: stale process/thread identifiers are still discarded by start-time comparison. Source-only; APK build and Android taskset/priority permission runtime validation pending.

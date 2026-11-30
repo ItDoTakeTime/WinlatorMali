@@ -731,3 +731,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The storage-to-transfer retry now deletes the GL texture before destroying its EGLImage, matching the normal `destroyShared()` dependency order. EGL image creation and GLES texture binding failures also log their EGL/GL error codes before the optional storage retry is attempted.
 - This improves OEM-driver failure diagnosis and avoids reversing the EGLImage/texture teardown order. Source-only; CI and device validation pending.
 
+### FrameGen reports AHardwareBuffer framebuffer allocation and completeness failures
+- Commit 0a86514d0d62370fd0a4b00091674572650f5ec5 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- Input-slot FBO creation now rejects a zero framebuffer name explicitly and logs the exact `glCheckFramebufferStatus` result when the imported AHardwareBuffer is not framebuffer-complete. EGL error formatting now casts `EGLint` to the matching unsigned type for the hexadecimal format.
+- This makes Mali EGL/AHB renderability failures diagnosable instead of returning a generic resize failure. Source-only; CI and device validation pending.
+

@@ -67,6 +67,7 @@ class FrameGen {
         Shared output;
         int current = 0;
         bool havePrevious = false;
+        bool outputLayoutInitialized = false;
         uint64_t sequence = 0;
         GLuint readFramebuffer = 0;
 

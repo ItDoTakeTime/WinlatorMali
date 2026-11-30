@@ -309,7 +309,7 @@ void PostFX::runPass(const Pass& pass) {
     shader->use();
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, textures[current]);
-    setFilter(GL_LINEAR);
+    setFilter(textures[current], GL_LINEAR);
     setEffectUniforms(shader, pass);
 
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
@@ -373,7 +373,7 @@ void PostFX::present(float xform[], float viewWidth, float viewHeight) {
     shader->use();
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, textures[current]);
-    setFilter(upscaler == UPSCALER_NEAREST ? GL_NEAREST : GL_LINEAR);
+    setFilter(textures[current], upscaler == UPSCALER_NEAREST ? GL_NEAREST : GL_LINEAR);
 
     glUniform1i(shader->getUniformLoc("texSampler"), 0);
     glUniform1fv(shader->getUniformLoc("xform"), 6, xform);
@@ -381,7 +381,7 @@ void PostFX::present(float xform[], float viewWidth, float viewHeight) {
     glUniform2f(shader->getUniformLoc("srcSize"), (float)width, (float)height);
 
     if (presetPass) {
-        setFilter(GL_LINEAR);
+        setFilter(textures[current], GL_LINEAR);
         setEffectUniforms(shader, {settings.preset, settings.presetStrength});
     }
     else if (shader == sgsrShader.get()) {
@@ -399,19 +399,17 @@ void PostFX::present(float xform[], float viewWidth, float viewHeight) {
     glEnable(GL_BLEND);
 }
 
-void PostFX::setFilter(GLint filter) {
-    GLint boundTexture = 0;
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &boundTexture);
-    if (boundTexture <= 0)
+void PostFX::setFilter(GLuint texture, GLint filter) {
+    if (texture == 0)
         return;
 
-    auto it = textureFilterCache.find(static_cast<GLuint>(boundTexture));
+    auto it = textureFilterCache.find(texture);
     if (it != textureFilterCache.end() && it->second == filter)
         return;
 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-    textureFilterCache[static_cast<GLuint>(boundTexture)] = filter;
+    textureFilterCache[texture] = filter;
 }
 
 void PostFX::destroy(bool contextLost) {

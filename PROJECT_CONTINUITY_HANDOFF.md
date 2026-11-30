@@ -618,3 +618,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - The previous code created a timestamp query pool and recorded `vkCmdWriteTimestamp` whenever query-pool creation succeeded, without checking whether the selected compute queue family supports timestamps. Query-pool creation alone does not make timestamp commands valid for a queue with `timestampValidBits == 0`, or when the device does not support timestamps on compute queues.
 - Timestamp instrumentation is now enabled only when both `VkPhysicalDeviceLimits::timestampComputeAndGraphics` and the selected family's `timestampValidBits > 0` are true. Otherwise query creation and timestamp commands are skipped while FrameGen interpolation continues normally; GPU timing remains optional.
 - Source-only correction. No NDK compile, validation-layer run, Android device test, or timing benchmark has been performed.
+
+
+### FrameGen queue-properties query uses Vulkan instance dispatch
+- Commit ba9e097f9fd72edd9b6a04016230b4eeb5616b79 updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- Review of the preceding global-priority capability patch found that it called `vkGetPhysicalDeviceQueueFamilyProperties2` directly, despite the existing initialization code explicitly resolving Vulkan 1.1 entry points through `vkGetInstanceProcAddr` because Android's minimum-level Vulkan loader may not export every later core symbol as a direct linkable entry point.
+- The queue-family-properties2 function is now resolved from the created instance and called through its function pointer. If the entry point is unavailable, HIGH priority probing is skipped and FrameGen uses default queue priority; the required compute path remains available.
+- This preserves the optional scheduling fallback and avoids introducing a new direct-link dependency. Source-only correction; no NDK compile, loader/API-level test, validation-layer run, or Android device test has been performed.

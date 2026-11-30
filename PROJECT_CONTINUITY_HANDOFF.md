@@ -714,3 +714,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Vulkan image/view/memory creation is now grouped in a cleanup-safe helper. If that sequence fails while storage is enabled, partial Vulkan objects are destroyed, the storage AHB is released, the buffer is reallocated with the queried sampled+framebuffer base usage, its import properties are queried again, and the image/view/memory sequence is retried without `VK_IMAGE_USAGE_STORAGE_BIT`.
 - The normal sampled+transfer path still fails cleanly if its own allocation or Vulkan setup fails. This is a defensive fallback for inconsistent OEM capability reporting; no device runtime result is claimed.
 
+### FrameGen storage-image fallback build verification
+- Source commit: `40ab86f28aff3f30583aa1d3a766fa5d23cd77ed`.
+- GitHub Actions run `46466018654` completed with conclusion `success`; the `Build APK(s)` and `Upload Built APK Artifacts` steps both succeeded.
+- Artifact ID: `15399184601` (`winlator-mali--`, approximately 407 MB).
+- This confirms the Android APK build for the source state above. It does not provide Vulkan validation-layer coverage, AHardwareBuffer runtime coverage, or a Dimensity 8400 performance measurement.
+

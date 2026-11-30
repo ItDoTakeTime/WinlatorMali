@@ -315,11 +315,17 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
     answer.pNext = &externalAnswer;
     VkResult formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
     const VkExternalMemoryFeatureFlags baseFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
+    const VkImageFormatProperties &baseImageLimits = answer.imageFormatProperties;
     if (formatResult != VK_SUCCESS ||
         !(baseFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) ||
         !(externalAnswer.externalMemoryProperties.compatibleHandleTypes &
-          VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID)) {
-        FG_LOG("AHardwareBuffer base image usage is not externally importable");
+          VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) ||
+        baseImageLimits.maxExtent.width < uint32_t(width) ||
+        baseImageLimits.maxExtent.height < uint32_t(height) ||
+        baseImageLimits.maxMipLevels < 1 ||
+        baseImageLimits.maxArrayLayers < 1 ||
+        !(baseImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT)) {
+        FG_LOG("AHardwareBuffer base image usage/extent is not importable at %dx%d", width, height);
         return false;
     }
 
@@ -332,10 +338,16 @@ bool FrameGen::createShared(Shared &shared, uint32_t ahbFormat, VkFormat format,
         answer.pNext = &externalAnswer;
         formatResult = getImageFormatProperties2(physicalDevice, &query, &answer);
         const VkExternalMemoryFeatureFlags storageFeatures = externalAnswer.externalMemoryProperties.externalMemoryFeatures;
+        const VkImageFormatProperties &storageImageLimits = answer.imageFormatProperties;
         if (formatResult == VK_SUCCESS &&
             (storageFeatures & VK_EXTERNAL_MEMORY_FEATURE_IMPORTABLE_BIT) &&
             (externalAnswer.externalMemoryProperties.compatibleHandleTypes &
-             VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID))
+             VK_EXTERNAL_MEMORY_HANDLE_TYPE_ANDROID_HARDWARE_BUFFER_BIT_ANDROID) &&
+            storageImageLimits.maxExtent.width >= uint32_t(width) &&
+            storageImageLimits.maxExtent.height >= uint32_t(height) &&
+            storageImageLimits.maxMipLevels >= 1 &&
+            storageImageLimits.maxArrayLayers >= 1 &&
+            (storageImageLimits.sampleCounts & VK_SAMPLE_COUNT_1_BIT))
             shared.usage |= VK_IMAGE_USAGE_STORAGE_BIT;
     }
 

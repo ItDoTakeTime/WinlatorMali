@@ -149,3 +149,16 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Custom-driver loader failure now falls back to the System Vulkan loader for diagnostic queries rather than passing uninitialized values into adrenotools. This preserves the existing custom-driver selection intent while improving failure handling.
 - Fixed extension enumeration to check the result of the second Vulkan extension query (previously checked the stale first-query result), and frees the allocated extension list on success/failure. Also closes loader resources on that failure path and on missing Vulkan entry points.
 - These are source-level robustness changes to the diagnostic JNI API, not fixes to game rendering or evidence of Mali blob compatibility. No build or device test has been run; helper JNI-string lifetime and broader query error-path cleanup remain outstanding.
+
+
+### Vulkan JNI ownership and query lifecycle rewrite
+- Commits `8d8fa7660073cfea5d86a15cc79919df73b879a2` and `9ecdcf97e0471b05340796247eb6c15faa829c29` update `app/src/main/cpp/winlator/vulkan.c`.
+- JNI helper paths now check class/method/object/string failures, clear pending JNI exceptions on handled failure paths, copy UTF strings into owned native allocations, release JNI UTF chars immediately, and delete local references.
+- Custom-driver path/library/native-library metadata is now owned and freed by the loader setup function. Custom-loader initialization is attempted only when all required metadata and the temporary directory are available; otherwise diagnostic queries fall back to the Android system Vulkan loader.
+- Added a mutex around the shared global Vulkan diagnostic state, serializing concurrent version/vendor/renderer/extension requests.
+- Added centralized instance/loader teardown and routed every query through cleanup on success and failure. The physical-device array and extension-property array are freed on all paths.
+- Vulkan instance entry points are validated before queries. Instance API version now uses `vkEnumerateInstanceVersion` when the loader exposes it and otherwise requests Vulkan 1.0; the query does not infer Mali feature support from the API version.
+- Extension enumeration now checks both Vulkan calls, handles allocation failure, and handles JNI array/string creation failures. Diagnostic failures return the existing Unknown/zero/empty-array style values.
+- Build-system inspection confirms `app/src/main/cpp/CMakeLists.txt` builds `vulkan.c` into `winlator` and links Android system libraries plus adrenotools. pthread mutexes are provided by Android's libc; no separate pthread library addition was made.
+- The adrenotools header could not be retrieved at the guessed path via the GitHub file endpoint, so its exact implementation/argument semantics were not independently re-audited in this step. The include path in `vulkan.c` was preserved from the pre-existing source and `stdio.h` was added for `snprintf`/formatted allocation declarations.
+- Important: this is a broad source rewrite of diagnostic JNI code. It has NOT been compiled, run, or tested on Android/Mali. In particular, custom-driver path selection, JNI failure behavior, Vulkan loader fallback, and concurrency need build/device validation before treating this as release-ready. This does not change game Vulkan rendering or enable unsupported Mali extensions.

@@ -119,8 +119,11 @@ static VkResult create_instance(jstring driverName, JNIEnv *env, jobject context
     PFN_vkCreateInstance createInstance = (PFN_vkCreateInstance)dlsym(vulkan_handle, "vkCreateInstance");
     PFN_vkEnumerateInstanceVersion enumerateInstanceVersion = (PFN_vkEnumerateInstanceVersion)dlsym(vulkan_handle, "vkEnumerateInstanceVersion");
 
-    if (!gip || !createInstance || !enumerateInstanceVersion)
+    if (!gip || !createInstance || !enumerateInstanceVersion) {
+        if (vulkan_handle) dlclose(vulkan_handle);
+        vulkan_handle = NULL;
         return VK_ERROR_INITIALIZATION_FAILED;
+    }
 
     int apiLevel = android_get_device_api_level();
 

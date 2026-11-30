@@ -430,3 +430,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Existing shutdown code drains accepted events before EGL teardown and releases pending/retained ANativeWindow references; no new change was made during this read-only pass.
 - Existing PostFX target allocation checks GLES texture limits, object allocation, GL errors and framebuffer completeness, and cleans up partial allocations; no new change was made during this read-only pass.
 - Remaining FrameGen audit priority: query external semaphore sync-FD import/export compatibility before enabling that path and validate EGL extension strings (native-fence sync and wait-sync) alongside entry points. No build or device validation has occurred.
+
+
+### FrameGen synchronization capability validation
+- Commit `e0e8cf3628a2b8c00d07ac7323fb3cb0e54cdda3` updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- GPU sync-file mode now checks the EGL extension string for `EGL_ANDROID_native_fence_sync` and `EGL_KHR_wait_sync`, and checks the required EGL sync/native-fence entry points before enabling the optional path.
+- Vulkan sync-FD mode now queries `VkExternalSemaphoreProperties` for `VK_EXTERNAL_SEMAPHORE_HANDLE_TYPE_SYNC_FD_BIT` and requires both importable and exportable capabilities.
+- Both semaphores are now created with the sync-FD export handle-type compatibility declaration, including the semaphore used for temporary GL fence imports.
+- Unsupported capability combinations continue through the existing CPU synchronization fallback. This is source-level capability validation only; the Vulkan query, EGL extension behavior, compiler compatibility and sync correctness remain untested on the target Mali blob. No build/device test was performed.

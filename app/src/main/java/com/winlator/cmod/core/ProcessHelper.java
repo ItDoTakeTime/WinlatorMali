@@ -128,7 +128,7 @@ public abstract class ProcessHelper {
         if (linuxPid <= 0 || mask == 0) return false;
         try {
             java.lang.Process p = Runtime.getRuntime().exec(new String[]{
-                "/system/bin/taskset", "-a", "-p", Integer.toHexString(mask & 0xff), Integer.toString(linuxPid)
+                "/system/bin/taskset", "-a", "-p", Integer.toHexString(mask), Integer.toString(linuxPid)
             });
             return p.waitFor() == 0;
         } catch (Exception e) {

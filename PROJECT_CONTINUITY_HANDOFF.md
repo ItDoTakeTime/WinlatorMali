@@ -1002,3 +1002,14 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - GitHub Actions run `46481955922` (run #210, push event, source/documentation head `98c6e3d8290989a0c5eade7e5f6b87d10e7ee58c`) completed with conclusion `success`. The `Build APK(s)` and `Upload Built APK Artifacts` steps both completed successfully.
 - Artifact `15408206863` (`winlator-mali--`, 407,398,147 bytes) was present and unexpired when checked on 2026-11-30.
 - Run `46482315159` (run #211, source commit `f5a16228895f5b60db011d1567291c73fa06af50`) was observed in progress during the continuation audit. It predates the later retry-sweep commits and does not validate them.
+
+
+### CPU-affinity lifecycle retry build validation
+- GitHub Actions run `46482827624` (run #218) built source commit `6484629c2cf54aa798f727b668698ec38e8f8e54` successfully on `winlator-mali-1.2-baseline`. Both `Build APK(s)` and `Upload Built APK Artifacts` completed successfully.
+- APK artifact `15409046641` (`winlator-mali--`, 407,398,159 bytes) was present and unexpired when checked on 2026-11-30. This confirms Android compilation/packaging of the all-session affinity retry helper, lifecycle integration, and live-settings restoration behavior. It does not establish taskset runtime correctness or device performance.
+
+### Procfs identity parser regression coverage
+- Commit `23d94832e9083d27788c9739ffa542b44d80375b` extracts `ProcIdentity.parseStartTime(String)` from the procfs file reader. The parser still uses the final closing parenthesis to tolerate spaces and ')' in Linux comm values, and returns `-1` for malformed, truncated, nonnumeric, or negative start-time fields.
+- Commit `a9b3ae18cfb3c091633a6c15bad2aa1ad764a452` adds `app/src/test/java/com/winlator/cmod/perf/ProcIdentityTest.java`, covering ordinary comm values, embedded spaces/closing parentheses, null/truncated input, and invalid start-time values.
+- Commit `d195932bcf6cc032d314cc5075959dc70e7eb803` adds JUnit 4.13.2 as a test dependency. Commit `81563a5ee4b30026cdb07aa587bb22167e4f8a52` updates `.github/workflows/build-apk.yml` to run `:app:testStandardDebugUnitTest` before building the selected APK flavor/type.
+- These unit tests have not yet been executed at the time of this handoff update. The next push-triggered run must show the new test step passing before the parser regression coverage is considered validated. Existing runtime gaps remain: taskset failure injection, detached-descendant restoration, PID reuse under load, and Dimensity 8400 device validation.

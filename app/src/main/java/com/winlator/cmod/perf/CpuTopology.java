@@ -29,8 +29,13 @@ public class CpuTopology {
     private static List<Integer> detectBigCoreIndices(int targetPid) {
         List<Integer> onlineCpus = readCpuList("/sys/devices/system/cpu/online");
         List<Integer> allowedCpus = readAllowedCpuList(targetPid);
-        if (allowedCpus.isEmpty() && targetPid > 0) allowedCpus = readAllowedCpuList(0);
         List<Integer> cpuIds = new ArrayList<>();
+
+        if (targetPid > 0 && allowedCpus.isEmpty()) {
+            Log.w(TAG, "Cannot read guest Cpus_allowed_list for pid=" + targetPid +
+                    "; leaving guest affinity unchanged");
+            return cpuIds;
+        }
 
         if (!allowedCpus.isEmpty()) {
             for (int cpu : allowedCpus) {
@@ -265,15 +270,14 @@ public class CpuTopology {
     }
 
     private static int getAllowedCpuMask(int targetPid) {
+        if (targetPid <= 0) return 0;
+
         List<Integer> onlineCpus = readCpuList("/sys/devices/system/cpu/online");
         List<Integer> allowedCpus = readAllowedCpuList(targetPid);
-        if (allowedCpus.isEmpty()) allowedCpus = readAllowedCpuList(0);
-        if (allowedCpus.isEmpty()) allowedCpus = onlineCpus;
         if (allowedCpus.isEmpty()) {
-            int count = Runtime.getRuntime().availableProcessors();
-            for (int cpu = 0; cpu < count && cpu < Integer.SIZE; cpu++) {
-                allowedCpus.add(cpu);
-            }
+            Log.w(TAG, "Cannot save affinity for pid=" + targetPid +
+                    " because its Cpus_allowed_list is unavailable");
+            return 0;
         }
 
         int mask = 0;

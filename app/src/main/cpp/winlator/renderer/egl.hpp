@@ -139,7 +139,7 @@ class EGLRenderer {
         void prepareSurfaceView(bool scissor);
         void renderWindows();
         void destroyEGLSurface();
-        void destroyEGLContext();
+        void destroyEGLContext(bool contextLost = false);
         void invalidateDrawableTexture(Drawable *drawable);
         void renderCursor();
         void waitReadbackFence(AHardwareBuffer *ahb);

@@ -15,8 +15,13 @@ static constexpr int MIN_GAME_WINDOW_HEIGHT = 200;
 static constexpr int MIN_GAME_WINDOW_AREA_DIVISOR = 5; // at least 1/5 of the X screen
 
 void EGLRenderer::start() {
+    auto lock = renderLock.lock();
+    if (threadStarted || stopped)
+        return;
+
     renderingThread = std::thread(&EGLRenderer::renderingThreadLoop, this);
     renderingThread.detach();
+    threadStarted = true;
 }
 
 void EGLRenderer::queueEvent(std::function<void()> func) {
@@ -170,6 +175,10 @@ void EGLRenderer::renderingThreadLoop() {
         if (badContext) {
             printf("Destroying invalid context");
             destroyEGLContext();
+            // An EGLSurface may outlive its context, but it is not current after context loss.
+            // Recreate both together so the next frame never uses a fresh, non-current context.
+            destroyEGLSurface();
+            requestUpdate = true;
             badContext = false;
         }
 
@@ -233,7 +242,7 @@ void EGLRenderer::renderingThreadLoop() {
         lock.unlock();
 
         if (createEGLSurface) {
-            this->createEGLSurface(this->window);
+            this->createEGLSurface(this->surfaceWindow);
             createEGLSurface = false;
         }
 

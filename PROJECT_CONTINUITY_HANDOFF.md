@@ -789,3 +789,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `onGameResume()` now retries `restoreGuestAffinity()` when the big-core preference is disabled. This covers a prior pause restoration that could not reach every guest process; the saved original mask remains cached until restoration succeeds.
 - Source-only; CI and pause/resume runtime validation pending.
 
+### CPU affinity restoration preserves each existing guest process mask
+- Commit c79959ebf070a0e0fde1c6e26b059c4d7b4e649f updates `CpuTopology.java`.
+- Refined the affinity-session snapshot from one root mask to per-process original masks. Existing guest children retain their own pre-boost masks when restored; children created after the boost inherit the root's saved mask and are restored to that mask.
+- Restoration removes exited child entries and retains masks for processes that could not yet be restored, allowing pause/resume to retry without overwriting the original snapshot with the temporary big-core mask.
+- Source-only; build and runtime validation pending.
+

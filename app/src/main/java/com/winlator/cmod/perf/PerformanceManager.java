@@ -25,13 +25,13 @@ public class PerformanceManager {
     private static int currentGuestPid = -1;
     private static boolean isSessionActive = false;
 
-    public static void init(Context context) {
+    public static synchronized void init(Context context) {
         if (samsungDriver == null && context != null && SamsungSPerfDriver.isSamsungDevice()) {
             samsungDriver = new SamsungSPerfDriver(context);
         }
     }
 
-    public static void onGameStart(Activity activity, int guestRootPid, SharedPreferences prefs) {
+    public static synchronized void onGameStart(Activity activity, int guestRootPid, SharedPreferences prefs) {
         if (activity == null) return;
         if (currentGuestPid > 0 && (currentGuestPid != guestRootPid || !isSessionActive)) {
             PerfPriority.restore();
@@ -74,7 +74,7 @@ public class PerformanceManager {
         Log.d(TAG, "Performance profile applied on game start (pid=" + guestRootPid + ")");
     }
 
-    public static void onGameResume(Activity activity, int guestRootPid) {
+    public static synchronized void onGameResume(Activity activity, int guestRootPid) {
         if (activity == null) return;
         if (guestRootPid > 0 && currentGuestPid > 0 &&
                 (currentGuestPid != guestRootPid || !isSessionActive)) {
@@ -109,7 +109,7 @@ public class PerformanceManager {
         }
     }
 
-    public static void onGamePause(Activity activity) {
+    public static synchronized void onGamePause(Activity activity) {
         if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
         PerfPriority.restore();
@@ -119,7 +119,7 @@ public class PerformanceManager {
         }
     }
 
-    public static void onGameStop(Activity activity) {
+    public static synchronized void onGameStop(Activity activity) {
         isSessionActive = false;
         if (activity != null) GameModeSignal.exitGameplay(activity);
         setSustainedPerformance(activity, false);
@@ -140,7 +140,7 @@ public class PerformanceManager {
         Log.d(TAG, "Performance profile restored on game stop");
     }
 
-    public static void applySettingsLive(Activity activity, SharedPreferences prefs) {
+    public static synchronized void applySettingsLive(Activity activity, SharedPreferences prefs) {
         if (activity == null || !isSessionActive) return;
         if (prefs == null) prefs = PreferenceManager.getDefaultSharedPreferences(activity);
 
@@ -173,7 +173,7 @@ public class PerformanceManager {
         }
     }
 
-    public static void updateGuestPid(Activity activity, int pid) {
+    public static synchronized void updateGuestPid(Activity activity, int pid) {
         if (pid <= 0) return;
         if (currentGuestPid > 0 && (currentGuestPid != pid || !isSessionActive)) {
             PerfPriority.restore();
@@ -191,7 +191,7 @@ public class PerformanceManager {
         }
     }
 
-    public static boolean isSamsungSupported() {
+    public static synchronized boolean isSamsungSupported() {
         return samsungDriver != null && samsungDriver.isSupported();
     }
 

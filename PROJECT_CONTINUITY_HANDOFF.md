@@ -950,3 +950,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Source commit `57d373bcb69c50a0369c2e3f16deb208d905799e` completed GitHub Actions run `46480395151` successfully; APK build and artifact upload both passed. Artifact `15407112601` (407,397,123 bytes).
 - Handoff follow-up commit `3e612a547af8b8680b18abe0a97bd0fc60b20ff3` completed run `46480419572` successfully; APK build and artifact upload both passed. Artifact `15408870025` (407,397,123 bytes).
 - Both built heads include fail-closed handling when the root affinity identity snapshot is missing. This confirms compilation/packaging, not PID-reuse fault injection or device affinity behavior.
+
+### Restore tracked guest descendants when the root process exits or its PID is reused
+- Commit `362df0d8ba56c84b18d5448b7ce09b922fcc1870` updates `CpuTopology.java`.
+- Previously, if the guest root process exited before affinity restoration, or its numeric PID was reused, `restoreGuestAffinity()` discarded the entire session snapshot. A child that had daemonized/reparented and remained alive could therefore keep the temporary big-core affinity.
+- The root-gone/root-identity-mismatch path now restores saved descendant masks only when each descendant's captured `/proc/<pid>/stat` start time still matches. Exited or reused descendant IDs are discarded; failed taskset restorations remain saved for retry. The vanished/reused root itself is never targeted.
+- If the per-process identity map is absent, descendants are not touched because their identity cannot be verified; unverifiable snapshots are discarded rather than risking affinity changes to unrelated processes.
+- Source-only at this point. APK build, orphaned-child runtime tests, PID-reuse fault injection, and Dimensity device validation remain pending.

@@ -197,3 +197,18 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `f1a121232007304e15da7d8f1087e799062416c8` initializes the `EGLConfig` member to `nullptr` in `egl.hpp`, avoiding an indeterminate config member before successful selection.
 - Commit `aea600c3b6e401e32464962bfbdeb3fb9bda3cfc` updates `EGLRenderer::stop()` to set the atomic stop flag while holding the render condition-variable mutex before notifying. This closes a lost-wakeup window where the render thread could evaluate its wait predicate before the stop store and enter the wait after an unsynchronized notification.
 - These are source-level corrections only. No NDK build or Mali-device test has been performed. Remaining lifecycle risks include detached-thread restart/duplicate-start behavior, context-loss recovery, and surface creation failure retry behavior.
+
+
+### EGL renderer thread startup and context-loss recovery
+- Commit `ec5e7818e027f897a9826e79068f2f40db894de5` hardens `app/src/main/cpp/winlator/renderer/egl.cpp`:
+  - The surface-creation call now uses the renderer-thread-owned retained `surfaceWindow` pointer instead of the JNI-facing `window` handoff member. This avoids reading the handoff pointer after another lifecycle call may have changed it.
+  - On `EGL_CONTEXT_LOST`, the renderer now unbinds the invalid context (existing path), destroys the old context and EGL surface, and re-arms `requestUpdate`. The existing initialization path can then create a new context and window surface before drawing again. Previously the old surface could remain while a new context was created, leaving the new context non-current.
+- Commit `b24196c70a796003053e61d594c572c495367322` adds a mutex-protected one-shot `threadStarted` guard in `egl.hpp`/ `egl.cpp`, preventing duplicate detached renderer threads if `start()` is called more than once.
+- This guard intentionally does not implement renderer restart after `stop()`; the current JNI lifecycle starts one renderer and treats stop as terminal. A future restart feature must join the old thread and reset EGL/JNI state before allowing another start.
+- Surface-creation failures still clean up the failed EGL surface and leave it eligible for a later explicit render/surface update; no immediate retry loop was introduced because that could spin indefinitely on a persistent OEM EGL/window failure.
+- These are source-level changes only. No NDK build, Android runtime, Mali-G720 device test, or context-loss injection was performed.
+
+### Remaining EGL audit items
+- Inspect BGRA texture allocation/upload compatibility. Current renderer allocation and subimage upload paths use `GL_BGRA_EXT`; actual extension exposure on the target Mali blob has not been measured. Any fallback must preserve X11 channel ordering and avoid GLES3-only texture swizzles on a GLES2 context.
+- Review failed `eglCreateWindowSurface` / `eglMakeCurrent` recovery under actual Android Surface recreation. The existing path cleans the failed EGL surface and relies on a later explicit render/update to retry; this avoids busy looping but can leave rendering idle if no later update arrives.
+- Detached-thread shutdown remains one-shot and is not joinable; verify Java `XServerView` initialization/teardown lifecycle before changing it to a joinable thread.

@@ -176,7 +176,7 @@ public class FEXCorePresetManager {
     private static String sanitizePresetField(String value) {
         if (value == null) return "";
         return value.replace("|", "").replace(",", "")
-                .replace("\\r", "").replace("\\n", "");
+                .replace("\r", "").replace("\n", "");
     }
 
     public static void duplicatePreset(Context context, String id) {

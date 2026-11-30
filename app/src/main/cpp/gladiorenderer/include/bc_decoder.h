@@ -202,6 +202,17 @@ static inline void BCDecoder_decode(const uint8_t* src, uint8_t* dst, int width,
 
     const int stride = width * 4;
     const int dy = stride * BC_BLOCK;
+
+    // BC4/BC5 decode into R/RG respectively; initialize untouched channels
+    // deterministically instead of exposing uninitialized malloc contents.
+    if (bcN == 4 || bcN == 5) {
+        for (size_t pixel = 0, count = (size_t)width * (size_t)height; pixel < count; pixel++) {
+            dst[pixel * 4 + 0] = 0;
+            dst[pixel * 4 + 1] = 0;
+            dst[pixel * 4 + 2] = 0;
+            dst[pixel * 4 + 3] = 255;
+        }
+    }
     const int skipWidth = BC_ROUNDUP(width) / BC_BLOCK;
     const int blockSize = (bcN == 1 || bcN == 4) ? 8 : 16;
 

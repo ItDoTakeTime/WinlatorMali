@@ -282,20 +282,15 @@ public class CpuTopology {
 
         List<Integer> currentChildren = collectGuestPids(guestRootPid);
         HashSet<Integer> currentChildSet = new HashSet<>(currentChildren);
-        // Do not retain snapshots for descendants that exited or were reparented
-        // outside this guest tree. They are intentionally no longer restore targets.
-        for (Integer savedPid : new ArrayList<>(sessionMasks.keySet())) {
-            if (savedPid != guestRootPid && !currentChildSet.contains(savedPid)) {
-                sessionMasks.remove(savedPid);
-                sessionStartTimes.remove(savedPid);
-            }
-        }
+        HashSet<Integer> restoreTargets = new HashSet<>(sessionMasks.keySet());
+        restoreTargets.remove(guestRootPid);
+        restoreTargets.addAll(currentChildren);
 
         int count = 0;
         boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
         if (allRestored) count++;
 
-        for (int pid : currentChildren) {
+        for (int pid : restoreTargets) {
             Long expectedStartTime = sessionStartTimes.get(pid);
             long currentStartTime = ProcIdentity.readStartTime(pid);
             if (expectedStartTime != null && currentStartTime != expectedStartTime) {
@@ -308,7 +303,13 @@ public class CpuTopology {
                 sessionStartTimes.remove(pid);
                 continue;
             }
-            if (expectedStartTime == null) sessionStartTimes.put(pid, currentStartTime);
+            // A newly-created current descendant has no snapshot and inherited the
+            // root's temporary mask. Reparented descendants are restored only when
+            // their previously captured start-time identity still matches.
+            if (expectedStartTime == null) {
+                if (!currentChildSet.contains(pid)) continue;
+                sessionStartTimes.put(pid, currentStartTime);
+            }
             int originalMask = sessionMasks.getOrDefault(pid, rootMask);
             if (ProcessHelper.setLinuxAffinity(pid, originalMask)) {
                 count++;

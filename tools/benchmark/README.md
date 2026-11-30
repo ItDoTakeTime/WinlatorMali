@@ -37,9 +37,9 @@ The summary reports sample count, median, minimum, maximum and nearest-rank p90 
 - launch_complete: emulator setup, dependency check, guest-launch preparation/spawn, and launcher total time from WinlatorLaunchPerf. `exec_guest_ms` measures the synchronous `execGuestProgram()` path (environment construction, helper-library preparation/copying, command setup, and `ProcessHelper.exec()` handoff/PID return); it is not Wine initialization, guest application readiness, or first-frame time.
 - first_application_window_mapped: first application window observed by XServer.
 - first_application_content: first application-window content update observed by XServer.
-- first_direct_window_content: first qualifying direct drawable update from a non-root X window. This can capture GPU-rendered child surfaces that are not classified as application windows.
+- first_dri3_present: first qualifying DRI3 `PresentPixmap` submission for a direct hardware-buffer drawable from a non-root X window. This can capture GPU-rendered child surfaces that are not classified as application windows. It proves a DRI3 present request reached XServer, not that the submitted buffer contains visible/non-black pixels or that the game reached a stable first frame.
 
-All XServer milestones are measured from XServerDisplayActivity creation. The direct-window marker is a separate signal, not a substitute for the application-window marker. None is equivalent to first input response, completed shader compilation, or stable gameplay.
+All XServer milestones are measured from XServerDisplayActivity creation. The DRI3-present marker is a separate signal, not a substitute for the application-window marker. None is equivalent to first input response, completed shader compilation, or stable gameplay.
 
 ## Comparison protocol
 

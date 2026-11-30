@@ -118,10 +118,23 @@ void EGLRenderer::renderingThreadLoop() {
         if (stopped) {
             printf("Stopping renderingThread");
             lock.unlock();
-            if (context != EGL_NO_CONTEXT) {
-                eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+
+            // Delete GL-owned resources while the renderer context is still current.
+            if (context != EGL_NO_CONTEXT)
                 destroyEGLContext();
+
+            if (display != EGL_NO_DISPLAY) {
+                eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+                destroyEGLSurface();
+                if (surfaceWindow != nullptr) {
+                    ANativeWindow_release(surfaceWindow);
+                    surfaceWindow = nullptr;
+                }
+                eglTerminate(display);
+                display = EGL_NO_DISPLAY;
+                config = nullptr;
             }
+
             cache->detachEnv();
             return;
         }

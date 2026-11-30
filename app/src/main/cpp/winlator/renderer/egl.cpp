@@ -791,13 +791,12 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
         }
     }
     else if (drawable->glTexture->sizeChanged) {
-        if (drawable->ahb != nullptr)
-            reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb);
-        else {
-            reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
-            drawable->glTexture->isDirty = true;
-        }
-
+        bool resized = drawable->ahb != nullptr
+            ? reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb)
+            : reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
+        if (!resized)
+            return;
+        drawable->glTexture->isDirty = drawable->ahb == nullptr;
         drawable->glTexture->sizeChanged = false;
     }
 
@@ -1174,32 +1173,42 @@ std::unique_ptr<GLTexture> EGLRenderer::allocateTexture(int width, int height) {
     return texture;
 }
 
-void EGLRenderer::reallocateTexture(GLTexture *texture, int width, int height) {
+bool EGLRenderer::reallocateTexture(GLTexture *texture, int width, int height) {
+    if (texture == nullptr || texture->id == 0 || width <= 0 || height <= 0)
+        return false;
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    if (maxTextureSize <= 0 || width > maxTextureSize || height > maxTextureSize)
+        return false;
+
+    while (glGetError() != GL_NO_ERROR) {}
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture->id);
     const GLenum textureFormat = bgraTextureFormatSupported ? GL_BGRA_EXT : GL_RGBA;
     glTexImage2D(GL_TEXTURE_2D, 0, textureFormat, width, height, 0, textureFormat, GL_UNSIGNED_BYTE, nullptr);
+    GLenum error = glGetError();
     glBindTexture(GL_TEXTURE_2D, 0);
+    if (error != GL_NO_ERROR) {
+        printf("Failed to reallocate drawable texture %dx%d (GL error 0x%x)", width, height, error);
+        return false;
+    }
+    return true;
 }
 
-void EGLRenderer::reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer) {
-    if (!hardwareBuffer || display == EGL_NO_DISPLAY) {
-        destroyTexture(texture);
-        return;
-    }
+bool EGLRenderer::reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer) {
+    if (texture == nullptr || texture->id == 0 || !hardwareBuffer || display == EGL_NO_DISPLAY)
+        return false;
 
     const EGLint attribList[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
 
     EGLClientBuffer clientBuffer = eglGetNativeClientBufferANDROID(hardwareBuffer);
-    if (!clientBuffer) {
-        destroyTexture(texture);
-        return;
-    }
+    if (!clientBuffer)
+        return false;
 
     EGLImageKHR replacementImage = eglCreateImageKHR(display, EGL_NO_CONTEXT, EGL_NATIVE_BUFFER_ANDROID, clientBuffer, attribList);
-    if (replacementImage == EGL_NO_IMAGE_KHR) {
-        return;
-    }
+    if (replacementImage == EGL_NO_IMAGE_KHR)
+        return false;
 
     // Preserve the existing attachment until the replacement image can be attached successfully.
     while (glGetError() != GL_NO_ERROR) {}
@@ -1210,13 +1219,14 @@ void EGLRenderer::reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* h
     glBindTexture(GL_TEXTURE_2D, 0);
     if (error != GL_NO_ERROR) {
         eglDestroyImageKHR(display, replacementImage);
-        return;
+        return false;
     }
 
     EGLImageKHR previousImage = texture->eglImage;
     texture->eglImage = replacementImage;
     if (previousImage != EGL_NO_IMAGE_KHR)
         eglDestroyImageKHR(display, previousImage);
+    return true;
 }
 
 void EGLRenderer::destroyTexture(GLTexture* texture) {

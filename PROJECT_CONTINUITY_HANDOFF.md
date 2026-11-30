@@ -812,3 +812,9 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Current descendants are restored with their saved per-process masks, and exited descendants are pruned. The session snapshot remains until all current descendants are restored.
 - This prioritizes process-identity safety over attempting to restore a daemonized/reparented guest child without a stable process handle. Source-only; build and runtime validation pending.
 
+### CPU affinity lifecycle APK build verification
+- Source commit: `fa67197a3030967cc6db9b1a8a734953a2675b82`.
+- GitHub Actions run `46468671654` completed with conclusion `success`; `Build APK(s)` and `Upload Built APK Artifacts` both succeeded.
+- Artifact ID: `15403045324` (`winlator-mali--`, approximately 407 MB).
+- The built source blobs for `CpuTopology.java`, `ProcessHelper.java`, and `PerformanceManager.java` match the current branch. This verifies Android compilation/packaging of the cpuset-aware detector, per-process affinity snapshots/restoration, full mask handling, and pause/resume/live-toggle lifecycle. No device-level CPU placement or thermal benchmark has been run.
+

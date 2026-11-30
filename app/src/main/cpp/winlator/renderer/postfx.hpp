@@ -112,5 +112,5 @@ class PostFX {
         Shader *getEffectShader(int effectId, bool present);
         void runPass(const Pass& pass);
         void setEffectUniforms(Shader *shader, const Pass& pass);
-        void setFilter(GLint filter);
+        void setFilter(GLuint texture, GLint filter);
 };

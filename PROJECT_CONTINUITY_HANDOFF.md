@@ -726,3 +726,8 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Added a single downgrade path that tears down any partial EGL image/texture and Vulkan view/image/memory, releases the storage AHardwareBuffer, reallocates with the queried sampled+framebuffer base usage, re-queries import properties, and recreates the Vulkan and EGL resources without storage usage.
 - The retry is only available while the optional storage path is active; the mandatory sampled+transfer path still fails cleanly if EGL or Vulkan cannot import it. Source-only change; CI and device validation are pending.
 
+### FrameGen logs EGL/GLES import failures and tears down in dependency order
+- Commit 1feba1b15c344605e60f10aaed540225cc55d84e updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- The storage-to-transfer retry now deletes the GL texture before destroying its EGLImage, matching the normal `destroyShared()` dependency order. EGL image creation and GLES texture binding failures also log their EGL/GL error codes before the optional storage retry is attempted.
+- This improves OEM-driver failure diagnosis and avoids reversing the EGLImage/texture teardown order. Source-only; CI and device validation pending.
+

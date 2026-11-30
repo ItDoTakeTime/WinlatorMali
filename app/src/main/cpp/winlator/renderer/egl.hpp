@@ -147,8 +147,8 @@ class EGLRenderer {
         void updateTextureDrawable(GLTexture *texture, int width, int height, int stride, void *data);
         std::unique_ptr<GLTexture> allocateTexture(int width, int height);
         std::unique_ptr<GLTexture> allocateTextureDirect(AHardwareBuffer* hardwareBuffer);
-        void reallocateTexture(GLTexture *texture, int width, int height);
-        void reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer);
+        bool reallocateTexture(GLTexture *texture, int width, int height);
+        bool reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer);
         void init();
         void createEGLSurface(ANativeWindow *window);
         void collectRenderableWindows(Window *window, int x, int y);

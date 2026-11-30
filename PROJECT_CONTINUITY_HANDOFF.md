@@ -410,3 +410,10 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Commit `bf1b074dd60d94074c208775dd3658d6dfe88d4c` updates `frame_gen.cpp` to reject AHardwareBuffer Vulkan import-property results with zero memoryTypeBits or zero allocationSize before invoking `__builtin_ctz` or allocating Vulkan memory.
 - This avoids undefined behavior from a zero-bit mask and rejects invalid import metadata early; resize failure continues to tear down shared allocations and disable FrameGen for that resolution.
 - No build or device validation performed.
+
+
+### FrameGen command submission error-path validation
+- Commit `5277490d8516c1af8aa104bdb321fd7d9f9476f3` updates `app/src/main/cpp/winlator/renderer/frame_gen.cpp`.
+- `record()` now checks the results of fence reset, command-buffer reset, command-buffer begin and command-buffer end rather than proceeding with potentially invalid recording state.
+- Each failure is logged and returns false so the caller disables interpolation for the failing session rather than issuing a queue submission with an invalid command buffer.
+- These checks do not address device-loss recovery or validate ownership-barrier correctness. No build or Mali-device test has been run.

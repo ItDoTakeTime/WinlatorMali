@@ -261,17 +261,21 @@ bool PostFX::ensureTargets(int w, int h) {
     return true;
 }
 
-void PostFX::destroyTargets() {
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    glBindTexture(GL_TEXTURE_2D, 0);
-    if (framebuffers[0] != 0)
-        glDeleteFramebuffers(1, &framebuffers[0]);
-    if (framebuffers[1] != 0)
-        glDeleteFramebuffers(1, &framebuffers[1]);
-    if (textures[0] != 0)
-        glDeleteTextures(1, &textures[0]);
-    if (textures[1] != 0)
-        glDeleteTextures(1, &textures[1]);
+void PostFX::destroyTargets(bool contextLost) {
+    if (!contextLost) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+    }
+    if (!contextLost) {
+        if (framebuffers[0] != 0)
+            glDeleteFramebuffers(1, &framebuffers[0]);
+        if (framebuffers[1] != 0)
+            glDeleteFramebuffers(1, &framebuffers[1]);
+        if (textures[0] != 0)
+            glDeleteTextures(1, &textures[0]);
+        if (textures[1] != 0)
+            glDeleteTextures(1, &textures[1]);
+    }
 
     framebuffers[0] = framebuffers[1] = 0;
     textures[0] = textures[1] = 0;
@@ -399,8 +403,15 @@ void PostFX::setFilter(GLint filter) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
 }
 
-void PostFX::destroy() {
-    destroyTargets();
+void PostFX::destroy(bool contextLost) {
+    destroyTargets(contextLost);
+    if (contextLost) {
+        for (auto& [id, shader] : effectShaders) shader->abandon();
+        for (auto& [id, shader] : presentEffectShaders) shader->abandon();
+        if (copyShader) copyShader->abandon();
+        if (lanczosShader) lanczosShader->abandon();
+        if (sgsrShader) sgsrShader->abandon();
+    }
     effectShaders.clear();
     presentEffectShaders.clear();
     copyShader.reset();

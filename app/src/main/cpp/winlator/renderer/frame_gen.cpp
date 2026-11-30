@@ -28,7 +28,7 @@ bool HasEGLExtension(EGLDisplay display, const char *name) {
     while ((p = strstr(p, name)) != nullptr) {
         const bool left = p == extensions || p[-1] == ' ';
         const char right = p[length];
-        if (left && (right == '\\0' || right == ' '))
+        if (left && (right == '\0' || right == ' '))
             return true;
         p += length;
     }

@@ -64,6 +64,13 @@ jobs:
       - name: Run CPU-affinity unit tests
         run: ./gradlew :app:testStandardDebugUnitTest --no-daemon --stacktrace
 
+      - name: Run BC texture layout native tests
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -pedantic \
+            app/src/main/cpp/gladiorenderer/tests/test_bc_texture_layout.c \
+            -o /tmp/test_bc_texture_layout
+          /tmp/test_bc_texture_layout
+
       - name: Run benchmark parser unit tests
         run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py' -v
 

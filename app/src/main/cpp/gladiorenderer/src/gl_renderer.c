@@ -1257,17 +1257,29 @@ void GLRenderer_getTexParameter(GLRenderer* renderer, GLenum target, GLint level
 void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, GLenum format, GLenum type, int* imageSize) {
     target = parseTexTarget(target);
     GLTexture* texture = GLTexture_getBound(target);
-    *imageSize = texture ? computeTexImageDataSize(format, type, texture->width, texture->height, 1) : 0;
-    if (*imageSize == 0) return NULL;
+    int mipWidth;
+    int mipHeight;
+    if (!texture || !bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight)) {
+        *imageSize = 0;
+        return NULL;
+    }
+    *imageSize = computeTexImageDataSize(format, type, mipWidth, mipHeight, 1);
+    if (*imageSize <= 0) return NULL;
 
     GLuint framebuffer;
     glGenFramebuffers(1, &framebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 
-    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, texture->id, 0);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, texture->id, level);
 
     void* pixels = malloc(*imageSize);
-    GLRenderer_readPixels(renderer, 0, 0, texture->width, texture->height, format, type, pixels);
+    if (!pixels) {
+        glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
+        glDeleteFramebuffers(1, &framebuffer);
+        *imageSize = 0;
+        return NULL;
+    }
+    GLRenderer_readPixels(renderer, 0, 0, mipWidth, mipHeight, format, type, pixels);
 
     glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
     glDeleteFramebuffers(1, &framebuffer);
@@ -1281,10 +1293,25 @@ void* GLRenderer_getCompressedTexImage(GLRenderer* renderer, GLenum target, GLin
     if (*compressedSize == 0) return NULL;
 
     int imageSize;
+    int mipWidth;
+    int mipHeight;
+    if (!bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight)) {
+        *compressedSize = 0;
+        return NULL;
+    }
     void* imageData = GLRenderer_getTexImage(renderer, target, level, GL_RGBA, GL_UNSIGNED_BYTE, &imageSize);
+    if (!imageData || imageSize <= 0) {
+        *compressedSize = 0;
+        return NULL;
+    }
 
     void* compressedData = malloc(*compressedSize);
-    compressTexImage2D(texture->originFormat, texture->width, texture->height, imageData, compressedData);
+    if (!compressedData) {
+        free(imageData);
+        *compressedSize = 0;
+        return NULL;
+    }
+    compressTexImage2D(texture->originFormat, mipWidth, mipHeight, imageData, compressedData);
     free(imageData);
     return compressedData;
 }

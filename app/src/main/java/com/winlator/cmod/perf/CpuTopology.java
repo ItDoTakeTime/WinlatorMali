@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public class CpuTopology {
     private static final String TAG = "CpuTopology";
-    private static final ConcurrentHashMap<Integer, Integer> originalAffinityMasks = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<Integer, ConcurrentHashMap<Integer, Integer>> originalAffinityMasks = new ConcurrentHashMap<>();
 
     public static List<Integer> detectBigCoreIndices() {
         return detectBigCoreIndices(0);
@@ -190,28 +190,36 @@ public class CpuTopology {
         int mask = getBigCoreMask(guestRootPid);
         if (mask == 0) return 0;
 
-        if (!originalAffinityMasks.containsKey(guestRootPid)) {
-            int originalMask = getAllowedCpuMask(guestRootPid);
-            if (originalMask == 0) {
-                Log.w(TAG, "Cannot save original affinity for guest pid=" + guestRootPid +
-                        "; leaving affinity unchanged");
-                return 0;
+        List<Integer> childPids = collectGuestPids(guestRootPid);
+        ConcurrentHashMap<Integer, Integer> sessionMasks =
+                originalAffinityMasks.computeIfAbsent(guestRootPid, key -> new ConcurrentHashMap<>());
+        boolean newSession = !sessionMasks.containsKey(guestRootPid);
+        int originalRootMask = sessionMasks.getOrDefault(guestRootPid, getAllowedCpuMask(guestRootPid));
+        if (originalRootMask == 0) {
+            if (sessionMasks.isEmpty()) originalAffinityMasks.remove(guestRootPid, sessionMasks);
+            Log.w(TAG, "Cannot save original affinity for guest pid=" + guestRootPid +
+                    "; leaving affinity unchanged");
+            return 0;
+        }
+        sessionMasks.putIfAbsent(guestRootPid, originalRootMask);
+
+        // Save each existing process's own mask before changing it. Newly created
+        // children inherit the root's big-core mask, so restore them to the root mask.
+        for (int pid : childPids) {
+            if (sessionMasks.containsKey(pid)) continue;
+            int originalMask = getAllowedCpuMask(pid);
+            if (originalMask == 0 || (!newSession && originalMask == mask)) {
+                originalMask = originalRootMask;
             }
-            originalAffinityMasks.putIfAbsent(guestRootPid, originalMask);
+            sessionMasks.putIfAbsent(pid, originalMask);
         }
 
         int count = 0;
         if (ProcessHelper.setLinuxAffinity(guestRootPid, mask)) {
             count++;
         }
-
-        // Apply to all child processes in the guest subtree. New children inherit
-        // the root's affinity and are restored with the same saved session mask.
-        List<Integer> childPids = collectGuestPids(guestRootPid);
         for (int pid : childPids) {
-            if (ProcessHelper.setLinuxAffinity(pid, mask)) {
-                count++;
-            }
+            if (ProcessHelper.setLinuxAffinity(pid, mask)) count++;
         }
         Log.d(TAG, "Applied Big-Core affinity (mask=0x" + Integer.toHexString(mask) +
                 ") to " + count + " processes");
@@ -220,29 +228,39 @@ public class CpuTopology {
 
     public static int restoreGuestAffinity(int guestRootPid) {
         if (guestRootPid <= 0) return 0;
-        Integer originalMask = originalAffinityMasks.get(guestRootPid);
-        if (originalMask == null || originalMask == 0) return 0;
+        ConcurrentHashMap<Integer, Integer> sessionMasks = originalAffinityMasks.get(guestRootPid);
+        if (sessionMasks == null) return 0;
 
         if (!new File("/proc/" + guestRootPid).exists()) {
-            originalAffinityMasks.remove(guestRootPid, originalMask);
+            originalAffinityMasks.remove(guestRootPid, sessionMasks);
             return 0;
         }
+        Integer rootMask = sessionMasks.get(guestRootPid);
+        if (rootMask == null || rootMask == 0) return 0;
 
         int count = 0;
-        boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, originalMask);
+        boolean allRestored = ProcessHelper.setLinuxAffinity(guestRootPid, rootMask);
         if (allRestored) count++;
+
         for (int pid : collectGuestPids(guestRootPid)) {
-            if (!new File("/proc/" + pid).exists()) continue;
+            if (!new File("/proc/" + pid).exists()) {
+                sessionMasks.remove(pid);
+                continue;
+            }
+            int originalMask = sessionMasks.getOrDefault(pid, rootMask);
             if (ProcessHelper.setLinuxAffinity(pid, originalMask)) {
                 count++;
+                sessionMasks.remove(pid);
             } else {
                 allRestored = false;
             }
         }
 
-        if (allRestored) originalAffinityMasks.remove(guestRootPid, originalMask);
-        Log.d(TAG, "Restored guest affinity (mask=0x" + Integer.toHexString(originalMask) +
-                ") on " + count + " processes; complete=" + allRestored);
+        if (allRestored) {
+            originalAffinityMasks.remove(guestRootPid, sessionMasks);
+        }
+        Log.d(TAG, "Restored guest affinity on " + count +
+                " processes; complete=" + allRestored);
         return count;
     }
 

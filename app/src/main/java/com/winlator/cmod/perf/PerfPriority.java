@@ -85,6 +85,10 @@ public class PerfPriority {
         return count;
     }
 
+    public static boolean hasPendingRestoration() {
+        return !originalNice.isEmpty();
+    }
+
     private static boolean boostTid(int tid) {
         long startTime = ProcIdentity.readStartTime(tid);
         if (startTime <= 0) return false;

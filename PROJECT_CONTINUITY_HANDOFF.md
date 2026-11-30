@@ -79,3 +79,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Repository top-level Gradle configuration is conventional; no GitHub workflow files at the two probed paths (`.github/workflows/android.yml`, `.github/workflows/build.yml`) were found. This is not proof that no workflow exists under other filenames.
 - No build was run; build environment/toolchain and required assets are not available through the source-only inspection.
 - Build metadata recorded to guide future validation; no Gradle or native configuration modified.
+
+### Native graphics reconnaissance
+- Native CMake links EGL, GLESv2/GLESv3, Vulkan, adrenotools and ZeroFG, and includes renderer/post-processing and Mali counter sources. The build has GPU-facing paths worth reviewing separately.
+- `GPUInformation.java` exposes JNI renderer/version/vendor/extensions, but its Java driver-support predicate only recognizes Adreno for non-System drivers. This is an existing selection guard; do not change it without understanding the app's driver choices and installed content.
+- `winlator/vulkan.c` uses adrenotools to open custom driver paths, while the System path opens `/system/lib64/libvulkan.so`. This warrants robustness review: several native helper pointers/temporary path variables are not initialized before conditional use, and JNI string lifetime handling deserves scrutiny. No patch applied; path use and caller assumptions need fuller audit.
+- `mali_counters.cpp` directly reads Mali KBASE hardware counters via `/dev/mali0`, with version/layout assumptions and ioctl protocol checks; Java disables permanently after unavailable/failure. Treat driver ABI sensitivity as a compatibility risk, not as a proven issue on this target. No changes.
+- `postfx.cpp` initializes its SGSR shader only if GLES version parsing reports GLES 3.1 or newer, and drops the shader if compilation fails. It retains other paths, including copy and Lanczos. This is a fallback pattern; extension/driver behavior still requires on-device validation.
+- These findings establish native graphics audit targets only. No graphics changes, extension claims, performance measurements or device tests have been made.

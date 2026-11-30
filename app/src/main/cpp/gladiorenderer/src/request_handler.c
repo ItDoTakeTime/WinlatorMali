@@ -2770,7 +2770,7 @@ void gd_handle_glTexSubImage2D(GLContext* context) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
         if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer)) {
             convertTexImageFormat(target, NULL, &format, &type, NULL, 0);
-            glTexSubImageImage2D(target, level, xoffset, yoffset, width, height, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
+            glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
         gl_send(context->clientRing, REQUEST_CODE_GL_TEX_SUB_IMAGE2D, NULL, 0);
     }

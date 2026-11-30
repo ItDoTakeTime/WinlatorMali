@@ -44,8 +44,15 @@ public class PerfPriority {
             if (boostTid(tid)) count++;
         }
         if (guestRootPid > 0) {
-            for (int tid : collectGuestTids(guestRootPid)) {
-                if (boostTid(tid)) count++;
+            long guestRootStartTime = ProcIdentity.readStartTime(guestRootPid);
+            if (guestRootStartTime > 0) {
+                List<Integer> guestTids = collectGuestTids(guestRootPid);
+                for (int tid : guestTids) {
+                    if (ProcIdentity.readStartTime(guestRootPid) != guestRootStartTime) break;
+                    if (boostTid(tid)) count++;
+                }
+            } else {
+                Log.w(TAG, "Cannot verify guest root identity; skipping guest thread boost for pid=" + guestRootPid);
             }
         }
         Log.d(TAG, "Priority boost: upgraded " + count + " thread(s) (guestRootPid=" + guestRootPid + ")");

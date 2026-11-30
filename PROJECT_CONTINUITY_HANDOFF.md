@@ -234,3 +234,12 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - This completes the intended source-level recovery sequence: unbind -> destroy old context and surface -> create a replacement context on the retained display -> create/make-current a new window surface -> resume drawing.
 - The display is still terminated/reset on API-bind or context-creation failure, allowing a later request to start initialization from a clean display state.
 - No build, EGL context-loss injection, Android runtime, or Mali-device validation was performed.
+
+
+### Synchronous EGL renderer teardown
+- Commit `a5155a8b6cc944d9fc3a1466a61aa3fad4405b81` adds a dedicated renderer-thread lifecycle mutex and an `EGLRenderer` destructor that calls `stop()`.
+- Commit `7d82b653ee6e46d31419cad849a66acd0ff0667d` removes the detached-thread behavior and makes `stop()` signal shutdown, release the render mutex, and join the renderer thread before returning.
+- The Java callsite was inspected: `XServerView.onDestroy()` removes listeners and calls `nativeStop()`. Synchronous joining makes that native teardown boundary wait until EGL surface/context/display and retained native-window cleanup have completed, rather than returning while the detached renderer may still be using them.
+- A separate lifecycle mutex serializes concurrent `start()`/`stop()` calls and preserves consistent lock ordering with the render condition-variable mutex. Startup remains one-shot; restart is not enabled.
+- The destructor also ensures a still-joinable renderer thread is stopped/joined during native object teardown.
+- No build or device test was performed. Verify the Java lifecycle ordering around `surfaceDestroyed()` and `onDestroy()`, and ensure `nativeStop()` is not invoked from the renderer thread itself. The implementation avoids self-join, but callers should continue treating stop as a Java-side teardown operation.

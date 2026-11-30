@@ -198,19 +198,46 @@ Shader *PostFX::getEffectShader(int effectId, bool present) {
 }
 
 bool PostFX::ensureTargets(int w, int h) {
-    if (w == width && h == height && framebuffers[0] != 0)
+    if (w <= 0 || h <= 0)
+        return false;
+
+    if (w == width && h == height && framebuffers[0] != 0 && framebuffers[1] != 0 &&
+        textures[0] != 0 && textures[1] != 0)
         return true;
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    if (maxTextureSize <= 0 || w > maxTextureSize || h > maxTextureSize) {
+        LOGE("Offscreen target %dx%d exceeds GLES texture limit %d", w, h, maxTextureSize);
+        return false;
+    }
 
     destroyTargets();
     width = w;
     height = h;
 
+    while (glGetError() != GL_NO_ERROR) {}
     glGenTextures(2, textures);
     glGenFramebuffers(2, framebuffers);
+    if (glGetError() != GL_NO_ERROR || textures[0] == 0 || textures[1] == 0 ||
+        framebuffers[0] == 0 || framebuffers[1] == 0) {
+        LOGE("Failed to allocate offscreen GL objects for %dx%d", w, h);
+        destroyTargets();
+        return false;
+    }
 
     for (int i = 0; i < 2; i++) {
         glBindTexture(GL_TEXTURE_2D, textures[i]);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        GLenum error = glGetError();
+        if (error != GL_NO_ERROR) {
+            LOGE("Offscreen texture %d allocation failed for %dx%d (GL error 0x%x)", i, w, h, error);
+            glBindTexture(GL_TEXTURE_2D, 0);
+            glBindFramebuffer(GL_FRAMEBUFFER, 0);
+            destroyTargets();
+            return false;
+        }
+
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -219,8 +246,9 @@ bool PostFX::ensureTargets(int w, int h) {
         glBindFramebuffer(GL_FRAMEBUFFER, framebuffers[i]);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[i], 0);
 
-        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-            LOGE("Offscreen framebuffer %dx%d is incomplete", w, h);
+        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        if (status != GL_FRAMEBUFFER_COMPLETE) {
+            LOGE("Offscreen framebuffer %dx%d is incomplete (status 0x%x)", w, h, status);
             glBindFramebuffer(GL_FRAMEBUFFER, 0);
             glBindTexture(GL_TEXTURE_2D, 0);
             destroyTargets();
@@ -234,10 +262,16 @@ bool PostFX::ensureTargets(int w, int h) {
 }
 
 void PostFX::destroyTargets() {
-    if (framebuffers[0] != 0) {
-        glDeleteFramebuffers(2, framebuffers);
-        glDeleteTextures(2, textures);
-    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (framebuffers[0] != 0)
+        glDeleteFramebuffers(1, &framebuffers[0]);
+    if (framebuffers[1] != 0)
+        glDeleteFramebuffers(1, &framebuffers[1]);
+    if (textures[0] != 0)
+        glDeleteTextures(1, &textures[0]);
+    if (textures[1] != 0)
+        glDeleteTextures(1, &textures[1]);
 
     framebuffers[0] = framebuffers[1] = 0;
     textures[0] = textures[1] = 0;

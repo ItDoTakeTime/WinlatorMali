@@ -154,8 +154,9 @@ public class CpuTopology {
     }
 
     public static int applyBigCoreAffinity(int guestRootPid) {
+        if (guestRootPid <= 0) return 0;
         int mask = getBigCoreMask(guestRootPid);
-        if (mask == 0 || guestRootPid <= 0) return 0;
+        if (mask == 0) return 0;
 
         int count = 0;
         if (ProcessHelper.setLinuxAffinity(guestRootPid, mask)) {

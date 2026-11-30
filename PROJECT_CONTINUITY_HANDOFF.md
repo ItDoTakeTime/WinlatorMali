@@ -80,6 +80,15 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - No build was run; build environment/toolchain and required assets are not available through the source-only inspection.
 - Build metadata recorded to guide future validation; no Gradle or native configuration modified.
 
+### Native Vulkan JNI audit — expanded
+
+- Full inspection of `app/src/main/cpp/winlator/vulkan.c` confirms a cluster of native robustness issues in the Vulkan-information JNI helpers. These affect the diagnostic queries (version, vendor, renderer, extensions), not proven game-rendering failures.
+- In `init_vulkan()`, `tmpdir`, `library_name`, and `native_library_dir` are not initialized before conditional setup; if the driver directory is absent or helper lookup fails, the call to `adrenotools_open_libvulkan()` can receive indeterminate pointers. `driver_path` is declared const at the call site but helper return values are not consistently checked.
+- JNI helper functions (`get_native_library_dir`, `get_driver_path`, `get_library_name`) have missing error/exception checks and inconsistent ownership of UTF chars and allocated paths. Some acquired UTF strings are not released, and `get_driver_path()` does not free its allocated path. This is a resource-lifetime/robustness finding based on source inspection, not runtime evidence.
+- The JNI query functions share global instance/physical-device/loader state and have incomplete cleanup on intermediate failures. For example, physical-device enumeration allocates its array but doesn't free it, and extension enumeration has incomplete error/cleanup handling. A targeted rewrite must avoid changing observable driver-selection behavior and must release the Vulkan instance/loader and JNI resources consistently.
+- Native path audit is incomplete: the adrenotools implementation/header was not retrieved through the available GitHub file endpoint, so behavior of its custom-driver arguments is not independently confirmed.
+- No native patch has been applied; this is a high-priority, scoped hardening candidate. The System loader path remains the intended non-custom-driver fallback, but custom driver failure fallback behavior must be checked in Java callsites before implementing.
+
 ### Native graphics reconnaissance
 - Native CMake links EGL, GLESv2/GLESv3, Vulkan, adrenotools and ZeroFG, and includes renderer/post-processing and Mali counter sources. The build has GPU-facing paths worth reviewing separately.
 - `GPUInformation.java` exposes JNI renderer/version/vendor/extensions, but its Java driver-support predicate only recognizes Adreno for non-System drivers. This is an existing selection guard; do not change it without understanding the app's driver choices and installed content.

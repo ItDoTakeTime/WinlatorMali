@@ -1061,7 +1061,8 @@ void EGLRenderer::renderDrawable(GLTexture *texture, int length, float xform[], 
     glUniform1i(drawableShader->getUniformLoc("is_cursor"), isFromWindow ? 0 : 1);
     glUniform1i(drawableShader->getUniformLoc("swap_colors"), swapColors ? 1 : 0);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    glBindTexture(GL_TEXTURE_2D, 0);
+    // Keep the sampled texture bound: the next drawable explicitly binds its own texture,
+    // and GLTexture uploads/allocation also bind explicitly. Avoid an extra state change per drawable.
 }
 
 std::unique_ptr<GLTexture> EGLRenderer::allocateTextureDirect(AHardwareBuffer* hardwareBuffer) {

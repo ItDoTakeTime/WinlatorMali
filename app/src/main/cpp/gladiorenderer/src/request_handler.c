@@ -7,6 +7,15 @@
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
 
+static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer, GLint imageSize, GLint offset) {
+    if (!buffer || !buffer->mappedData || imageSize < 0 || offset < 0 || buffer->size < 0 ||
+        offset > buffer->size || imageSize > buffer->size - offset) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+        return false;
+    }
+    return true;
+}
+
 void gd_handle_glAccum(GLContext* context) {
     GLenum op = ArrayBuffer_getInt(&context->inputBuffer);
     GLfloat value = ArrayBuffer_getFloat(&context->inputBuffer);

@@ -908,3 +908,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - `onGamePause(null)` and `onGameStop(null)` previously returned before restoring thread priorities and guest affinity. These process-level operations do not require an Activity.
 - Lifecycle callbacks now guard only Activity-dependent Game Mode signaling; sustained-performance handling already accepts null. Priority restoration, affinity restoration, Samsung boost teardown, and session-state cleanup still run.
 - Source-only; APK build and null-Activity lifecycle testing pending.
+
+### Guest affinity and thread-priority snapshot serialization
+- Commits:
+  - `3a3439bd5388c6807d4ad0684fa193f455eb18f9` updates `CpuTopology.java`.
+  - `891d73d417251a89b1ab17184236ee6d73fa47cb` updates `PerfPriority.java`.
+- The public guest-affinity apply/restore/pending-state operations and thread-priority boost/restore/pending-state operations are now synchronized. This prevents concurrent lifecycle callbacks from interleaving snapshot creation, mutation, and cleanup across their respective state maps.
+- Guest root affinity restoration now rechecks the captured `/proc/<pid>/stat` start-time identity immediately before invoking taskset, matching the existing identity check for child processes and narrowing the PID-reuse window.
+- This is source-level hardening. Android build, lifecycle concurrency stress, taskset permission behavior, and device runtime validation remain pending; no affinity or FPS improvement is claimed.

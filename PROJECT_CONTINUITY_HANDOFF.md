@@ -315,3 +315,11 @@ Custom Winlator Mali fork targeting MediaTek Dimensity 8400 (Mali-G720 MC7, Cort
 - Shutdown now snapshots and releases both the renderer-retained `surfaceWindow` and the pending JNI handoff `window`, avoiding a double release when both pointers refer to the same acquired reference.
 - The native-window releases are outside the `display != EGL_NO_DISPLAY` block, so a surface request cancelled before EGL initialization is also cleaned up.
 - No Android Surface lifecycle stress test or native build was run.
+
+
+### Reusable texture-upload staging buffer
+- Commit `62856400416c4babef963035f69f985d4d482949` adds a renderer-owned CPU upload scratch vector.
+- Commit `a982dd67aefe24ddcf2a4364987791fc5cb5c48a` reuses that storage in `updateTextureDrawable()` for padded-row packing and BGRA-to-RGBA conversion.
+- The staging allocation now grows only when a larger dirty drawable requires it, rather than allocating/freeing a temporary vector on every upload. The vector is only accessed by the EGL render thread, matching the existing upload ownership model.
+- This reduces allocator churn on the Mali fallback path; it does not remove the required CPU channel conversion when the BGRA extension is absent. Memory remains retained at the largest upload size until renderer destruction.
+- No profiling or device validation was performed.

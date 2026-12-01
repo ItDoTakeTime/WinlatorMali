@@ -15,4 +15,24 @@ static inline void gd_rgba8_to_bgra8(const uint8_t rgba[4], uint8_t bgra[4]) {
     bgra[3] = rgba[3];
 }
 
+static inline void gd_rgba8_to_packed8888(const uint8_t rgba[4], uint8_t output[4],
+                                          int reverse) {
+    uint32_t packed;
+    if (reverse) {
+        packed = (uint32_t)rgba[0] |
+                 ((uint32_t)rgba[1] << 8) |
+                 ((uint32_t)rgba[2] << 16) |
+                 ((uint32_t)rgba[3] << 24);
+    } else {
+        packed = ((uint32_t)rgba[0] << 24) |
+                 ((uint32_t)rgba[1] << 16) |
+                 ((uint32_t)rgba[2] << 8) |
+                 (uint32_t)rgba[3];
+    }
+    output[0] = (uint8_t)packed;
+    output[1] = (uint8_t)(packed >> 8);
+    output[2] = (uint8_t)(packed >> 16);
+    output[3] = (uint8_t)(packed >> 24);
+}
+
 #endif

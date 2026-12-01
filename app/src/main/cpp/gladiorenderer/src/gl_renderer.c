@@ -1578,6 +1578,14 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 }
                 break;
             case GL_RGBA:
+                if (type == GL_UNSIGNED_INT_8_8_8_8 ||
+                    type == GL_UNSIGNED_INT_8_8_8_8_REV) {
+                    for (int i = 0; i < srcDataSize; i += 4) {
+                        gd_rgba8_to_packed8888((const uint8_t*)&srcData[i],
+                                               (uint8_t*)&dstData[i],
+                                               type == GL_UNSIGNED_INT_8_8_8_8_REV);
+                    }
+                }
                 break;
             default:
                 println("gladio:readPixels: unimplemented format %x", format);

@@ -21,5 +21,14 @@ int main(void) {
     assert(bgra[1] == 34);
     assert(bgra[2] == 12);
     assert(bgra[3] == 78);
+
+    const uint8_t rgbaPacked[4] = {0x12, 0x34, 0x56, 0x78};
+    uint8_t packed[4] = {0, 0, 0, 0};
+    gd_rgba8_to_packed8888(rgbaPacked, packed, 0);
+    assert(packed[0] == 0x78 && packed[1] == 0x56 &&
+           packed[2] == 0x34 && packed[3] == 0x12);
+    gd_rgba8_to_packed8888(rgbaPacked, packed, 1);
+    assert(packed[0] == 0x12 && packed[1] == 0x34 &&
+           packed[2] == 0x56 && packed[3] == 0x78);
     return 0;
 }

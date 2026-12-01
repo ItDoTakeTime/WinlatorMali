@@ -165,7 +165,10 @@ void gd_handle_glBindBuffer(GLContext* context) {
     GLenum target = ArrayBuffer_getInt(&context->inputBuffer);
     GLuint buffer = ArrayBuffer_getInt(&context->inputBuffer);
 
-    if (!GLBuffer_bind(target, buffer) && context->pendingError == GL_NO_ERROR) {
+    if (!GLBuffer_isTargetValid(target)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_ENUM;
+    }
+    else if (!GLBuffer_bind(target, buffer) && context->pendingError == GL_NO_ERROR) {
         context->pendingError = GL_OUT_OF_MEMORY;
     }
 }

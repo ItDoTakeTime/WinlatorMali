@@ -11,6 +11,9 @@ class CompareCaptureMetadataTest(unittest.TestCase):
         path.write_text(
             "[device_properties_and_cpu_topology]\n"
             "ro.product.model=FakeModel\n"
+            "ro.product.device=FakeDevice\n"
+            "ro.build.fingerprint=vendor/device/build\n"
+            "ro.build.version.sdk=36\n"
             f"cpu_online={cpu_online}\n"
             "[policy0]\n"
             "related_cpus=0-7\n"
@@ -57,11 +60,11 @@ class CompareCaptureMetadataTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "partial.txt"
             path.write_text(
-                "[device_properties_and_cpu_topology]\\n"
-                "ro.product.model=FakeModel\\n"
-                "cpu_online=0-7\\n"
-                "[surfaceflinger_gles]\\n"
-                "GLES: ARM, Mali-G720 MC7\\n",
+                "[device_properties_and_cpu_topology]\n"
+                "ro.product.model=FakeModel\n"
+                "cpu_online=0-7\n"
+                "[surfaceflinger_gles]\n"
+                "GLES: ARM, Mali-G720 MC7\n",
                 encoding="utf-8",
             )
             metadata, _ = load_metadata(path)

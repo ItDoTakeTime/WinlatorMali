@@ -64,30 +64,48 @@ Java_com_winlator_cmod_sysvshm_SysVSharedMemory_ashmemCreateRegion(JNIEnv *env, 
 
 JNIEXPORT jobject JNICALL
 Java_com_winlator_cmod_sysvshm_SysVSharedMemory_mapSHMSegment(JNIEnv *env, jobject obj, jint fd, jlong size, jint offset, jboolean readonly) {
-    char *data = mmap(NULL, size, readonly ? PROT_READ : PROT_WRITE | PROT_READ, MAP_SHARED, fd, offset);
+    if (fd < 0 || size <= 0 || offset < 0) return NULL;
+
+    long pageSize = sysconf(_SC_PAGESIZE);
+    if (pageSize <= 0 || offset % pageSize != 0) return NULL;
+
+    int protection = PROT_READ;
+    if (!readonly) protection |= PROT_WRITE;
+
+    void *data = mmap(NULL, (size_t)size, protection, MAP_SHARED, fd, (off_t)offset);
     if (data == MAP_FAILED) return NULL;
-    return (*env)->NewDirectByteBuffer(env, data, size);
+
+    jobject buffer = (*env)->NewDirectByteBuffer(env, data, size);
+    if (buffer == NULL) munmap(data, (size_t)size);
+    return buffer;
 }
 
 JNIEXPORT void JNICALL
 Java_com_winlator_cmod_sysvshm_SysVSharedMemory_unmapSHMSegment(JNIEnv *env, jobject obj, jobject data,
                                                            jlong size) {
-    char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
-    munmap(dataAddr, size);
+    if (data == NULL || size <= 0) return;
+
+    void *dataAddr = (*env)->GetDirectBufferAddress(env, data);
+    jlong capacity = (*env)->GetDirectBufferCapacity(env, data);
+    if (dataAddr == NULL || capacity < size) return;
+
+    munmap(dataAddr, (size_t)size);
 }
 
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_sysvshm_SysVSharedMemory_createMemoryFd(JNIEnv *env, jclass obj, jstring name,
                                                           jint size) {
-    const char *namePtr = (*env)->GetStringUTFChars(env, name, 0);
+    if (name == NULL || size <= 0) return -1;
+
+    const char *namePtr = (*env)->GetStringUTFChars(env, name, NULL);
+    if (namePtr == NULL) return -1;
 
     int fd = memfd_create(namePtr, MFD_ALLOW_SEALING);
     (*env)->ReleaseStringUTFChars(env, name, namePtr);
 
     if (fd < 0) return -1;
 
-    int res = ftruncate(fd, size);
-    if (res < 0) {
+    if (ftruncate(fd, (off_t)size) < 0) {
         close(fd);
         return -1;
     }

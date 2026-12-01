@@ -28,6 +28,7 @@ public class XClientRequestHandler implements RequestHandler {
     public static final byte RESPONSE_CODE_ERROR = 0;
     public static final byte RESPONSE_CODE_SUCCESS = 1;
     public static final int MAX_REQUEST_LENGTH = 65535;
+    private static final int MAX_BIG_REQUEST_LENGTH = 4194303;
 
     @Override
     public boolean handleRequest(Client client) throws IOException {
@@ -127,6 +128,7 @@ public class XClientRequestHandler implements RequestHandler {
             inputStream.setByteOrder(ByteOrder.LITTLE_ENDIAN);
             outputStream.setByteOrder(ByteOrder.LITTLE_ENDIAN);
         }
+        else throw new IOException("Invalid X11 client byte order: " + (byteOrder & 0xFF));
 
         inputStream.skip(1);
 
@@ -134,8 +136,8 @@ public class XClientRequestHandler implements RequestHandler {
         if (majorVersion != 11) throw new UnsupportedOperationException("Unsupported major X protocol version "+majorVersion+".");
 
         inputStream.skip(2);
-        int nameLength = inputStream.readShort();
-        int dataLength = inputStream.readShort();
+        int nameLength = inputStream.readUnsignedShort();
+        int dataLength = inputStream.readUnsignedShort();
         inputStream.skip(2);
 
         if (nameLength > 0) inputStream.readString8(nameLength);
@@ -154,14 +156,22 @@ public class XClientRequestHandler implements RequestHandler {
         byte opcode = inputStream.readByte();
         byte requestData = inputStream.readByte();
 
-        int requestLength = inputStream.readUnsignedShort();
-        if (requestLength != 0) {
-            requestLength = requestLength * 4 - 4;
+        int requestLengthUnits = inputStream.readUnsignedShort();
+        long requestPayloadLength;
+        if (requestLengthUnits != 0) {
+            if (requestLengthUnits < 1) throw new IOException("Invalid X11 request length.");
+            requestPayloadLength = ((long)requestLengthUnits * 4L) - 4L;
         }
-        else if (inputStream.available() < 4) {
-            return false;
+        else {
+            if (inputStream.available() < 4) return false;
+            long bigRequestLengthUnits = inputStream.readUnsignedInt();
+            if (bigRequestLengthUnits < 2 || bigRequestLengthUnits > MAX_BIG_REQUEST_LENGTH) {
+                throw new IOException("Invalid X11 BIG-REQUESTS length: " + bigRequestLengthUnits);
+            }
+            requestPayloadLength = (bigRequestLengthUnits * 4L) - 8L;
         }
-        else requestLength = inputStream.readInt() * 4 - 8;
+        if (requestPayloadLength > Integer.MAX_VALUE) throw new IOException("X11 request payload exceeds supported size.");
+        int requestLength = (int)requestPayloadLength;
         if (inputStream.available() < requestLength) return false;
 
         client.generateSequenceNumber();

@@ -30,5 +30,11 @@ int main(void) {
     gd_rgba8_to_packed8888(rgbaPacked, packed, 1);
     assert(packed[0] == 0x12 && packed[1] == 0x34 &&
            packed[2] == 0x56 && packed[3] == 0x78);
+    gd_rgba8_to_packed8888(rgbaPacked, packed, 0, 1);
+    assert(packed[0] == 0x78 && packed[1] == 0x12 &&
+           packed[2] == 0x34 && packed[3] == 0x56);
+    gd_rgba8_to_packed8888(rgbaPacked, packed, 1, 1);
+    assert(packed[0] == 0x56 && packed[1] == 0x34 &&
+           packed[2] == 0x12 && packed[3] == 0x78);
     return 0;
 }

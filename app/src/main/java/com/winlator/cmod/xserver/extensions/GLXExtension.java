@@ -122,6 +122,7 @@ public class GLXExtension implements Extension {
             }
 
             long sharedContextPtr = shareContextId > 0 ? contexts.get(shareContextId) : 0;
+            if (shareContextId > 0 && sharedContextPtr == 0) throw new GLXBadContext();
             long context = createGLXContext(contextId, sharedContextPtr);
             Log.i("GLXExtension", "createGLXContextForClient clientFd=" + client.fd + ", contextId=" + contextId + ", shareId=" + shareContextId + " -> ptr=" + context);
             if (context == 0) {

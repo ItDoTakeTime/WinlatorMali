@@ -63,7 +63,7 @@ static bool hasEGLExtension(EGLDisplay display, const char *name) {
 }
 
 static bool drawableSupportsCpuRead(Drawable *drawable) {
-    if (!drawable || !drawable->ahb) return false;
+    if (!drawable || !drawable->ahb || !drawable->isDirectContent) return false;
     AHardwareBuffer_Desc desc{};
     AHardwareBuffer_describe(drawable->ahb, &desc);
     return (desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) != AHARDWAREBUFFER_USAGE_CPU_READ_NEVER;
@@ -78,7 +78,7 @@ static void unlockDrawableCpuRead(Drawable *drawable) {
 }
 
 static bool lockDrawableForCpuRead(Drawable *drawable) {
-    if (!drawable || !drawable->ahb) return false;
+    if (!drawable || !drawable->ahb || !drawable->isDirectContent) return false;
     if (drawable->cpuLocked && drawable->cpuData) {
         drawable->data = drawable->cpuData;
         return true;

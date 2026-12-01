@@ -19,6 +19,7 @@ public class XOutputStream {
     }
 
     public XOutputStream(ClientSocket clientSocket, int initialCapacity) {
+        if (initialCapacity <= 0) throw new IllegalArgumentException("Initial output capacity must be positive.");
         this.clientSocket = clientSocket;
         buffer = ByteBuffer.allocateDirect(initialCapacity);
     }
@@ -28,7 +29,16 @@ public class XOutputStream {
     }
 
     public void setAncillaryFd(int ancillaryFd) {
-        this.ancillaryFd = ancillaryFd;
+        lock.lock();
+        try {
+            if (this.ancillaryFd != -1 && this.ancillaryFd != ancillaryFd) {
+                XConnectorEpoll.closeFd(this.ancillaryFd);
+            }
+            this.ancillaryFd = ancillaryFd;
+        }
+        finally {
+            lock.unlock();
+        }
     }
 
     public void writeByte(byte value) {
@@ -74,7 +84,12 @@ public class XOutputStream {
     }
 
     public void writePad(int length) {
-        write(ZERO, 0, length);
+        if (length < 0) throw new IllegalArgumentException("Padding length cannot be negative.");
+        while (length > 0) {
+            int chunkLength = Math.min(length, ZERO.length);
+            write(ZERO, 0, chunkLength);
+            length -= chunkLength;
+        }
     }
 
     private void flush() throws IOException {
@@ -103,11 +118,15 @@ public class XOutputStream {
     }
 
     private void ensureSpaceIsAvailable(int length) {
+        if (length < 0) throw new IllegalArgumentException("Output length cannot be negative.");
         int position = buffer.position();
-        if ((buffer.capacity() - position) >= length) return;
-        ByteBuffer newBuffer = ByteBuffer.allocateDirect(buffer.capacity() + length).order(buffer.order());
-        buffer.rewind();
-        newBuffer.put(buffer).position(position);
+        if (length <= buffer.capacity() - position) return;
+        if (length > Integer.MAX_VALUE - position) throw new IllegalArgumentException("XConnector output buffer is too large.");
+
+        int requiredCapacity = position + length;
+        ByteBuffer newBuffer = ByteBuffer.allocateDirect(requiredCapacity).order(buffer.order());
+        buffer.flip();
+        newBuffer.put(buffer);
         buffer = newBuffer;
     }
 

@@ -659,82 +659,47 @@ void SparseArray64_free(SparseArray64* sparseArray, bool freeValues) {
     SPARSEARRAY_FREE(sparseArray, freeValues);
 }
 
-static void ArrayDeque_doubleCapacity(ArrayDeque* arrayDeque) {
-    int head = arrayDeque->head;
-    int size = arrayDeque->size;
-    int diff = size - head;
-    int newCapacity = size << 1;
-    if (newCapacity < 0) return;
-
-    void** newElements = calloc(newCapacity, sizeof(void*));
-    memcpy(newElements, arrayDeque->elements + head, diff * sizeof(void*));
-    memcpy(newElements + diff, arrayDeque->elements, head * sizeof(void*));
-    free(arrayDeque->elements);
-
-    arrayDeque->elements = newElements;
-    arrayDeque->size = newCapacity;
-    arrayDeque->head = 0;
-    arrayDeque->tail = size;
+static bool ArrayDeque_ensureCapacity(ArrayDeque* arrayDeque) {
+    if (!arrayDeque) return false;
+    if (arrayDeque->elements) return arrayDeque->size >= 8 && (arrayDeque->size & (arrayDeque->size - 1)) == 0;
+    void** elements = calloc(8, sizeof(void*));
+    if (!elements) return false;
+    arrayDeque->elements=elements; arrayDeque->head=0; arrayDeque->tail=0; arrayDeque->size=8; return true;
 }
-
-static void ArrayDeque_ensureCapacity(ArrayDeque* arrayDeque) {
-    if (!arrayDeque->elements) {
-        arrayDeque->head = 0;
-        arrayDeque->tail = 0;
-        arrayDeque->size = 8;
-        arrayDeque->elements = calloc(8, sizeof(void*));
-    }
+static bool ArrayDeque_doubleCapacity(ArrayDeque* arrayDeque) {
+    int capacity=arrayDeque->size;
+    if (capacity<=0 || capacity>INT_MAX/2 || (size_t)(capacity*2)>SIZE_MAX/sizeof(void*)) return false;
+    int newCapacity=capacity*2, count=(arrayDeque->tail-arrayDeque->head)&(capacity-1);
+    void** elements=calloc((size_t)newCapacity,sizeof(void*)); if(!elements)return false;
+    for(int i=0;i<count;i++)elements[i]=arrayDeque->elements[(arrayDeque->head+i)&(capacity-1)];
+    free(arrayDeque->elements); arrayDeque->elements=elements; arrayDeque->head=0; arrayDeque->tail=count; arrayDeque->size=newCapacity; return true;
 }
-
-bool ArrayDeque_isEmpty(ArrayDeque* arrayDeque) {
-    return arrayDeque && arrayDeque->head == arrayDeque->tail;
-}
-
+bool ArrayDeque_isEmpty(ArrayDeque* arrayDeque) { return !arrayDeque || !arrayDeque->elements || arrayDeque->head==arrayDeque->tail; }
 void ArrayDeque_addFirst(ArrayDeque* arrayDeque, void* element) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    arrayDeque->head = (arrayDeque->head - 1) & (arrayDeque->size - 1);
-    arrayDeque->elements[arrayDeque->head] = element;
-    if (arrayDeque->head == arrayDeque->tail) ArrayDeque_doubleCapacity(arrayDeque);
+    if(!ArrayDeque_ensureCapacity(arrayDeque))return;
+    int candidate=(arrayDeque->head-1)&(arrayDeque->size-1);
+    if(candidate==arrayDeque->tail&&!ArrayDeque_doubleCapacity(arrayDeque))return;
+    arrayDeque->head=(arrayDeque->head-1)&(arrayDeque->size-1);arrayDeque->elements[arrayDeque->head]=element;
 }
-
 void ArrayDeque_addLast(ArrayDeque* arrayDeque, void* element) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    arrayDeque->elements[arrayDeque->tail] = element;
-    arrayDeque->tail = (arrayDeque->tail + 1) & (arrayDeque->size - 1);
-    if (arrayDeque->tail == arrayDeque->head) ArrayDeque_doubleCapacity(arrayDeque);
+    if(!ArrayDeque_ensureCapacity(arrayDeque))return;
+    int candidate=(arrayDeque->tail+1)&(arrayDeque->size-1);
+    if(candidate==arrayDeque->head&&!ArrayDeque_doubleCapacity(arrayDeque))return;
+    arrayDeque->elements[arrayDeque->tail]=element;arrayDeque->tail=(arrayDeque->tail+1)&(arrayDeque->size-1);
 }
-
 void* ArrayDeque_removeFirst(ArrayDeque* arrayDeque) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    int head = arrayDeque->head;
-    void* result = arrayDeque->elements[head];
-    if (result) {
-        arrayDeque->elements[head] = NULL;
-        arrayDeque->head = (head + 1) & (arrayDeque->size - 1);
-    }
-    return result;
+    if(!ArrayDeque_ensureCapacity(arrayDeque)||arrayDeque->head==arrayDeque->tail)return NULL;
+    int head=arrayDeque->head;void* result=arrayDeque->elements[head];arrayDeque->elements[head]=NULL;arrayDeque->head=(head+1)&(arrayDeque->size-1);return result;
 }
-
 void* ArrayDeque_removeLast(ArrayDeque* arrayDeque) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    int tail = (arrayDeque->tail - 1) & (arrayDeque->size - 1);
-    void* result = arrayDeque->elements[tail];
-    if (result) {
-        arrayDeque->elements[tail] = NULL;
-        arrayDeque->tail = tail;
-    }
-    return result;
+    if(!ArrayDeque_ensureCapacity(arrayDeque)||arrayDeque->head==arrayDeque->tail)return NULL;
+    int tail=(arrayDeque->tail-1)&(arrayDeque->size-1);void* result=arrayDeque->elements[tail];arrayDeque->elements[tail]=NULL;arrayDeque->tail=tail;return result;
 }
-
 void* ArrayDeque_getFirst(ArrayDeque* arrayDeque) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    return arrayDeque->elements[arrayDeque->head];
+    if(!ArrayDeque_ensureCapacity(arrayDeque)||arrayDeque->head==arrayDeque->tail)return NULL;return arrayDeque->elements[arrayDeque->head];
 }
-
 void* ArrayDeque_getLast(ArrayDeque* arrayDeque) {
-    ArrayDeque_ensureCapacity(arrayDeque);
-    int tail = (arrayDeque->tail - 1) & (arrayDeque->size - 1);
-    return arrayDeque->elements[tail];
+    if(!ArrayDeque_ensureCapacity(arrayDeque)||arrayDeque->head==arrayDeque->tail)return NULL;int tail=(arrayDeque->tail-1)&(arrayDeque->size-1);return arrayDeque->elements[tail];
 }
 
 void ArrayDeque_free(ArrayDeque* arrayDeque, bool freeValues) {

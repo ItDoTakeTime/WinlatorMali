@@ -346,13 +346,17 @@ void gd_handle_glBufferData(GLContext* context) {
     if (size < 0) {
         if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
     }
-    else if (buffer && buffer->mappedData) {
-        if (size > buffer->size) {
-            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
-        }
-        else {
-            glBufferData(target, size, buffer->mappedData, usage);
-        }
+    else if (size == 0) {
+        glBufferData(target, 0, NULL, usage);
+    }
+    else if (!buffer || !buffer->mappedData) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+    }
+    else if (size > buffer->size) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+    }
+    else {
+        glBufferData(target, size, buffer->mappedData, usage);
     }
     gl_send(context->clientRing, REQUEST_CODE_GL_BUFFER_DATA, NULL, 0);
 }

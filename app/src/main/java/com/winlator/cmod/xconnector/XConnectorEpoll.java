@@ -74,7 +74,18 @@ public class XConnectorEpoll implements Runnable {
         }
 
         if (signalShutdown) requestShutdown();
-        if (Thread.currentThread() == thread) return;
+
+        boolean calledFromClientWorker = false;
+        Thread currentThread = Thread.currentThread();
+        synchronized (connectedClients) {
+            for (int i = 0; i < connectedClients.size(); i++) {
+                if (connectedClients.valueAt(i).pollThread == currentThread) {
+                    calledFromClientWorker = true;
+                    break;
+                }
+            }
+        }
+        if (currentThread == thread || calledFromClientWorker) return;
 
         boolean interrupted = false;
         while (thread.isAlive()) {

@@ -134,7 +134,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window, stride);
         }
         finally {
-            if (!fdTransferred) XConnectorEpoll.closeFd(fd);
+            if (!fdTransferred && fd >= 0) XConnectorEpoll.closeFd(fd);
         }
     }
 
@@ -154,11 +154,19 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         long modifier = inputStream.readLong();
 
         int fd = -1;
+        boolean ancillaryComplete = true;
         boolean hasSingleBuffer = bufferCount == 1;
         for (int i = 0; i < bufferCount; i++) {
             int receivedFd = inputStream.getAncillaryFd();
-            if (i == 0 && hasSingleBuffer) fd = receivedFd;
-            else XConnectorEpoll.closeFd(receivedFd);
+            if (receivedFd < 0) {
+                ancillaryComplete = false;
+            }
+            else if (i == 0 && hasSingleBuffer) {
+                fd = receivedFd;
+            }
+            else {
+                XConnectorEpoll.closeFd(receivedFd);
+            }
         }
 
         boolean fdTransferred = false;
@@ -169,7 +177,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             if (pixmap != null) throw new BadIdChoice(pixmapId);
 
             // This importer currently accepts one linear, 32-bpp AHardwareBuffer plane only.
-            if (!hasSingleBuffer || fd < 0 || width <= 0 || height <= 0 ||
+            if (!hasSingleBuffer || !ancillaryComplete || fd < 0 || width <= 0 || height <= 0 ||
                 width > Short.MAX_VALUE || height > Short.MAX_VALUE ||
                 stride < (long)width * 4L || offset != 0 ||
                 bitsPerPixel != 32 || modifier != 0 || depth != 24 ||

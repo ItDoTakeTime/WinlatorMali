@@ -28,12 +28,15 @@ public class ALSARequestHandler implements RequestHandler {
 
         switch (requestCode) {
             case RequestCodes.CLOSE:
+                requireEmptyPayload(requestLength, "CLOSE");
                 alsaClient.release();
                 break;
             case RequestCodes.START:
+                requireEmptyPayload(requestLength, "START");
                 alsaClient.start();
                 break;
             case RequestCodes.STOP:
+                requireEmptyPayload(requestLength, "STOP");
                 alsaClient.stop();
                 break;
             case RequestCodes.PAUSE:
@@ -42,7 +45,9 @@ public class ALSARequestHandler implements RequestHandler {
                     inputStream.setActivePosition(requestStart);
                     return false;
                 }
-                if (inputStream.readUnsignedByte() != 0) alsaClient.pause();
+                int pauseEnabled = inputStream.readUnsignedByte();
+                if (pauseEnabled > 1) throw new IOException("Invalid ALSA PAUSE value");
+                if (pauseEnabled != 0) alsaClient.pause();
                 else alsaClient.start();
                 break;
             case RequestCodes.PREPARE:
@@ -63,7 +68,9 @@ public class ALSARequestHandler implements RequestHandler {
                 alsaClient.setDataType(ALSAClient.DataType.values()[dataType]);
                 alsaClient.setSampleRate(inputStream.readInt());
                 alsaClient.setBufferSize(inputStream.readInt());
-                boolean requestSharedMemory = inputStream.readUnsignedByte() != 0;
+                int sharedMemoryFlag = inputStream.readUnsignedByte();
+                if (sharedMemoryFlag > 1) throw new IOException("Invalid ALSA PREPARE shared-memory flag");
+                boolean requestSharedMemory = sharedMemoryFlag != 0;
                 boolean prepared = alsaClient.prepare();
 
                 createSharedMemory(alsaClient, outputStream, requestSharedMemory && prepared, prepared);
@@ -91,15 +98,23 @@ public class ALSARequestHandler implements RequestHandler {
                 }
                 break;
             case RequestCodes.DRAIN:
+                requireEmptyPayload(requestLength, "DRAIN");
                 alsaClient.drain();
                 break;
             case RequestCodes.POINTER:
+                requireEmptyPayload(requestLength, "POINTER");
                 try (XStreamLock lock = outputStream.lock()) {
                     outputStream.writeInt(alsaClient.pointer());
                 }
                 break;
+            default:
+                throw new IOException("Unknown ALSA request code: " + (requestCode & 0xff));
         }
         return true;
+    }
+
+    private static void requireEmptyPayload(int requestLength, String requestName) throws IOException {
+        if (requestLength != 0) throw new IOException("Invalid ALSA " + requestName + " length");
     }
 
     private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream,

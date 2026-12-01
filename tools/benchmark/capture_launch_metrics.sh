@@ -22,7 +22,7 @@ echo "The device log buffer will not be cleared."
 {
     printf "[device_properties_and_cpu_topology]\n"
     "${ADB[@]}" shell '
-for property in ro.product.manufacturer ro.product.model ro.product.device ro.soc.manufacturer ro.soc.model ro.hardware ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do
+for property in ro.product.manufacturer ro.product.model ro.product.device ro.soc.manufacturer ro.soc.model ro.hardware ro.hardware.egl ro.hardware.vulkan ro.gfx.driver.0 ro.gfx.driver.1 ro.board.platform ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do
     printf "%s=" "$property"
     getprop "$property"
 done

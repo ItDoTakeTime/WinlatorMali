@@ -10,8 +10,8 @@ public class Client {
     private XInputStream inputStream;
     private XOutputStream outputStream;
     private Object tag;
-    protected Thread pollThread;
-    protected int shutdownFd;
+    protected volatile Thread pollThread;
+    protected volatile int shutdownFd = -1;
     protected volatile boolean connected;
 
     public Client(XConnectorEpoll connector, ClientSocket clientSocket) {

@@ -6,12 +6,32 @@
 #include "arb_program.h"
 #include "pbo_range.h"
 #include "pbo_pack_layout.h"
+#include "pbo_unpack_layout.h"
 #include "readback_size.h"
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
 
-static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer, GLint imageSize, GLint offset) {
-    if (!gd_pbo_range_valid(buffer && buffer->mappedData, buffer ? buffer->size : -1, imageSize, offset)) {
+static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer,
+                                          GLenum format, GLenum type,
+                                          GLsizei width, GLsizei height, GLint offset) {
+    int bytesPerPixel = computeTexImageDataSize(format, type, 1, 1, 1);
+    GLint rowLength = 0;
+    GLint skipPixels = 0;
+    GLint skipRows = 0;
+    GLint alignment = 0;
+    glGetIntegerv(GL_UNPACK_ROW_LENGTH, &rowLength);
+    glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skipPixels);
+    glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skipRows);
+    glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
+
+    int64_t requiredBytes = 0;
+    if (bytesPerPixel <= 0 ||
+        !gd_pbo_required_bytes(width, height, rowLength, skipPixels,
+                               skipRows, alignment, bytesPerPixel,
+                               &requiredBytes) ||
+        !gd_pbo_range_valid(buffer && buffer->mappedData,
+                            buffer ? buffer->size : -1,
+                            requiredBytes, offset)) {
         if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
         return false;
     }
@@ -2714,7 +2734,7 @@ void gd_handle_glTexImage2D(GLContext* context) {
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, imageSize, pointer);
+        uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, pointer);
         if (uploadSucceeded) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
             glTexImage2D(target, level, internalformat, width, height, border, format, type, (uint8_t*)(uint8_t*)pixelUnpackBuffer->mappedData + pointer);

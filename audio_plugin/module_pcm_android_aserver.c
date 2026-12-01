@@ -205,7 +205,6 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
 
     bool requested_shm = server->use_shm;
     android_aserver_release_shm(server);
-    server->use_shm = requested_shm;
     char channels = (char)io->channels;
     int request_length = 10;
     char request_data[MIN_REQUEST_LENGTH + 10];
@@ -219,7 +218,7 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
     int result = android_aserver_write_full(server->fd, request_data, sizeof(request_data));
     if (result < 0) return result;
 
-    if (server->use_shm) {
+    if (requested_shm) {
         int descriptor = android_aserver_recv_fd(server->fd);
         if (descriptor >= 0) {
             size_t bytes = (size_t)io->buffer_size * (size_t)frame_bytes;

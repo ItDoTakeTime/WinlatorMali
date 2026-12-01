@@ -266,22 +266,24 @@ void ArrayList_add(ArrayList* arrayList, void* element) {
 }
 
 void ArrayList_addAt(ArrayList* arrayList, int index, void* element) {
-    if (!element) return;
+    if (!arrayList || !element) return;
     if (index < 0 || index >= arrayList->size) {
         ArrayList_add(arrayList, element);
         return;
     }
 
-    ENSURE_ARRAY_CAPACITY(arrayList->size + 1, arrayList->capacity, arrayList->elements, sizeof(void*));
-    memmove(arrayList->elements + index + 1, arrayList->elements + index, (arrayList->size - index) * sizeof(void*));
+    int oldSize = arrayList->size;
+    if (!ArrayList_tryAdd(arrayList, element)) return;
+    memmove(arrayList->elements + index + 1, arrayList->elements + index,
+            (size_t)(oldSize - index) * sizeof(void*));
     arrayList->elements[index] = element;
-    arrayList->size++;
 }
 
 void ArrayList_fill(ArrayList* arrayList, int size, void* element) {
-    if (!element) return;
-    ENSURE_ARRAY_CAPACITY(arrayList->size + size, arrayList->capacity, arrayList->elements, sizeof(void*));
-    for (int i = 0; i < size; i++) arrayList->elements[arrayList->size++] = element;
+    if (!arrayList || !element || size <= 0) return;
+    for (int i = 0; i < size; i++) {
+        if (!ArrayList_tryAdd(arrayList, element)) break;
+    }
 }
 
 void* ArrayList_removeAt(ArrayList* arrayList, int index) {

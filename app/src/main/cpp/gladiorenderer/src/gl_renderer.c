@@ -5,6 +5,7 @@
 #include "arb_program.h"
 #include "readback_size.h"
 #include "pbo_pack_layout.h"
+#include "pixel_readback.h"
 
 thread_local GLRenderer* currentRenderer = NULL;
 
@@ -1542,10 +1543,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 break;
             case GL_LUMINANCE:
                 for (int i = 0, k = 0; i < srcDataSize; i += 4, k++) {
-                    unsigned int luminance = 77u * (uint8_t)srcData[i] +
-                                             150u * (uint8_t)srcData[i+1] +
-                                             29u * (uint8_t)srcData[i+2];
-                    dstData[k] = (char)((luminance + 128u) >> 8);
+                    dstData[k] = (char)gd_rgba8_luminance((const uint8_t*)&srcData[i]);
                 }
                 break;
             case GL_RGB:

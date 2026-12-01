@@ -67,7 +67,7 @@ public class Drawable extends XResource {
         if (width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE) {
             throw new IllegalArgumentException("Drawable dimensions are outside the supported range");
         }
-        if (gpuImage == null || gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null ||
+        if (gpuImage == null || gpuImage.hardwareBufferPtr == 0 ||
             gpuImage.getStride() <= 0 || gpuImage.bufferWidth < width || gpuImage.bufferHeight < height) {
             throw new IllegalArgumentException("Imported GPUImage is not valid for this drawable");
         }

@@ -131,7 +131,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
                 throw new BadValue(pixmapId);
             }
             fdTransferred = true;
-            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window);
+            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window, stride);
         }
         finally {
             if (!fdTransferred) XConnectorEpoll.closeFd(fd);
@@ -185,14 +185,16 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         }
     }
     
-    private void pixmapFromHardwareBuffer(XClient client, int pixmapId, int width, int height, byte depth, int fd, Window window) throws IOException, XRequestError {
+    private void pixmapFromHardwareBuffer(XClient client, int pixmapId, int width, int height, byte depth, int fd, Window window, long expectedStrideBytes) throws IOException, XRequestError {
         GPUImage gpuImage = null;
         try {
             if (fd < 0 || width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE || client.xServer.pixmapManager.getVisualForDepth(depth) == null) {
                 throw new BadValue(pixmapId);
             }
             gpuImage = new GPUImage(fd);
-            if (gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null) {
+            if (gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null ||
+                gpuImage.getStride() <= 0 || (long)gpuImage.getStride() * 4L != expectedStrideBytes ||
+                gpuImage.getVirtualData().capacity() < expectedStrideBytes * height) {
                 gpuImage.destroy();
                 throw new BadImplementation();
             }

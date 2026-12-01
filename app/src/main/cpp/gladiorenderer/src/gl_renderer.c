@@ -1482,6 +1482,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
     if (pixelPackBuffer && convert) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
     char* srcData = convert ? malloc((size_t)srcDataSize) : pixels;
+    if (convert && srcData) memset(srcData, 0, (size_t)srcDataSize);
     if (convert && !srcData) {
         if (!pixelPackBuffer && pixels) {
             int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,

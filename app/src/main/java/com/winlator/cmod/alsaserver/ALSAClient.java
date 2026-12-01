@@ -82,6 +82,26 @@ public class ALSAClient {
         if (streamPtr > 0 && playing && stop(streamPtr) == 0) playing = false;
     }
 
+    private boolean recreateStream() {
+        long oldStream = streamPtr;
+        streamPtr = 0;
+        playing = false;
+
+        if (oldStream > 0) close(oldStream);
+
+        long replacement = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
+        if (replacement <= 0) return false;
+
+        if (start(replacement) != 0) {
+            close(replacement);
+            return false;
+        }
+
+        streamPtr = replacement;
+        playing = true;
+        return true;
+    }
+
     public void writeDataToStream(ByteBuffer data) {
         if (data == null || !playing || streamPtr <= 0 || frameBytes <= 0 || bufferSize <= 0) return;
 
@@ -92,14 +112,23 @@ public class ALSAClient {
             data.order(ByteOrder.BIG_ENDIAN);
         }
 
+        int initialPosition = data.position();
+        int initialLimit = data.limit();
         int byteCount = data.remaining();
         if (byteCount == 0 || byteCount % frameBytes != 0) return;
 
         int remainingFrames = byteCount / frameBytes;
+        boolean recoveryAttempted = false;
         while (remainingFrames > 0 && playing) {
             int framesWritten = write(streamPtr, data, remainingFrames);
-            if (framesWritten <= 0 || framesWritten > remainingFrames) {
+            if (framesWritten < 0 && !recoveryAttempted) {
+                recoveryAttempted = true;
+                if (recreateStream()) continue;
                 playing = false;
+                break;
+            }
+            if (framesWritten <= 0 || framesWritten > remainingFrames) {
+                if (framesWritten < 0) playing = false;
                 break;
             }
 
@@ -109,7 +138,8 @@ public class ALSAClient {
             position = (int)(((long)position + framesWritten) % bufferSize);
         }
 
-        data.rewind();
+        data.limit(initialLimit);
+        data.position(initialPosition);
     }
 
     public int pointer() {

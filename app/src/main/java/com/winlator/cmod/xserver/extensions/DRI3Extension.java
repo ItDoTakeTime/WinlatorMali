@@ -211,8 +211,9 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
 
             // DrawableManager now owns the imported buffer; its removal path releases the mapping.
             gpuImage = null;
+            final Drawable importedDrawable = drawable;
             drawable.setOnDrawListener(() ->
-                    client.xServer.windowManager.triggerOnUpdateWindowContentDirect(window, drawable));
+                    client.xServer.windowManager.triggerOnUpdateWindowContentDirect(window, importedDrawable));
 
             Pixmap pixmap = client.xServer.pixmapManager.createPixmap(drawable);
             if (pixmap == null) throw new BadIdChoice(pixmapId);

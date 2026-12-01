@@ -1432,8 +1432,21 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     PixelReadCache* pixelReadCache = renderer->pixelReadCache;
-    bool cacheable = !pixelPackBuffer && format == GL_RGBA && type == GL_UNSIGNED_BYTE;
+    GLint packAlignment = 0;
+    GLint packRowLength = 0;
+    GLint packSkipPixels = 0;
+    GLint packSkipRows = 0;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
+    bool defaultPackLayout = packAlignment == 4 && packRowLength == 0 &&
+                             packSkipPixels == 0 && packSkipRows == 0;
+    bool cacheable = !pixelPackBuffer && defaultPackLayout &&
+                     format == GL_RGBA && type == GL_UNSIGNED_BYTE;
     if (cacheable && pixelReadCache && x == 0 && y == 0 &&
+        pixelReadCache->width == width &&
+        pixelReadCache->height == height &&
         pixelReadCache->dataSize == srcDataSize &&
         pixelReadCache->framebuffer == framebuffer &&
         (renderer->frameCount-pixelReadCache->frameIndex) <= PIXEL_READ_CACHE_SKIP_FRAMES) {
@@ -1462,6 +1475,8 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         }
         if (pixelReadCache->data) {
             pixelReadCache->framebuffer = framebuffer;
+            pixelReadCache->width = width;
+            pixelReadCache->height = height;
             pixelReadCache->frameIndex = renderer->frameCount;
             memcpy(pixelReadCache->data, srcData, (size_t)srcDataSize);
         }

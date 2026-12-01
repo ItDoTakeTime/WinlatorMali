@@ -73,6 +73,8 @@ typedef struct TexEnv {
 
 typedef struct PixelReadCache {
     GLuint framebuffer;
+    GLsizei width;
+    GLsizei height;
     int dataSize;
     void* data;
     GLuint frameIndex;

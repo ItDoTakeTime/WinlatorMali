@@ -9,6 +9,7 @@ import com.winlator.cmod.xconnector.XInputStream;
 import com.winlator.cmod.xconnector.XOutputStream;
 import com.winlator.cmod.xserver.XClient;
 import com.winlator.cmod.xserver.Drawable;
+import com.winlator.cmod.xserver.errors.BadAccess;
 import com.winlator.cmod.xserver.errors.BadDrawable;
 import com.winlator.cmod.xserver.errors.BadFence;
 import com.winlator.cmod.xserver.errors.BadIdChoice;
@@ -53,6 +54,10 @@ public class SyncExtension implements Extension {
         return 0;
     }
 
+    private void checkFenceAccess(XClient client, int id) throws BadAccess {
+        if (fenceOwners.get(id) != client) throw new BadAccess();
+    }
+
     public void setTriggered(int id) {
         synchronized (fences) {
             if (fences.indexOfKey(id) >= 0) {
@@ -94,6 +99,7 @@ public class SyncExtension implements Extension {
         synchronized (fences) {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            checkFenceAccess(client, id);
             fences.put(id, true);
             fences.notifyAll();
         }
@@ -103,6 +109,7 @@ public class SyncExtension implements Extension {
         synchronized (fences) {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            checkFenceAccess(client, id);
 
             boolean triggered = fences.get(id);
             if (!triggered) throw new BadMatch();
@@ -115,6 +122,7 @@ public class SyncExtension implements Extension {
         synchronized (fences) {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            checkFenceAccess(client, id);
             fences.delete(id);
             fenceOwners.remove(id);
             fences.notifyAll();
@@ -125,6 +133,7 @@ public class SyncExtension implements Extension {
         int id = inputStream.readInt();
         synchronized (fences) {
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            checkFenceAccess(client, id);
             try (XStreamLock lock = outputStream.lock()) {
                 outputStream.writeByte((byte)1);
                 outputStream.writeByte((byte)0);
@@ -146,6 +155,7 @@ public class SyncExtension implements Extension {
         synchronized (fences) {
             for (int id : ids) {
                 if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+                checkFenceAccess(client, id);
             }
 
             while (true) {

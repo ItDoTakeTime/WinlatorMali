@@ -2523,6 +2523,14 @@ void gd_handle_glReadPixels(GLContext* context) {
             gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
             return;
         }
+        int rgbaStagingSize = 0;
+        if (!gd_checked_image_size_int((uint64_t)width, (uint64_t)height,
+                                       1, 4, 1, &rgbaStagingSize)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_OUT_OF_MEMORY;
+            int imageSize = 0;
+            gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
+            return;
+        }
         int imageSize = computeTexImageDataSize(format, type, width, height, 1);
         gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(int));
 

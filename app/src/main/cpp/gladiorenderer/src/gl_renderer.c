@@ -1584,8 +1584,8 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                         uint8_t g = srcData[i+1];
                         uint8_t b = srcData[i+2];
 
-                        dstData[j+0] = ((g & 0x1c) << 3) | (b >> 3);
-                        dstData[j+1] = (r & 0xf8) | (g >> 5);
+                        const uint8_t rgba[4] = {r, g, b, 255};
+                        gd_rgba8_to_rgb565(rgba, (uint8_t*)&dstData[j]);
                     }
                 }
                 else {

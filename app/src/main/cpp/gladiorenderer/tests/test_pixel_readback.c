@@ -23,6 +23,17 @@ int main(void) {
     assert(gd_rgba8_luminance(green) == 149);
     assert(gd_rgba8_luminance(blue) == 29);
 
+    const uint8_t rgb565Red[4] = {255, 0, 0, 255};
+    const uint8_t rgb565Green[4] = {0, 255, 0, 255};
+    const uint8_t rgb565Blue[4] = {0, 0, 255, 255};
+    uint8_t packed565[2] = {0, 0};
+    gd_rgba8_to_rgb565(rgb565Red, packed565);
+    assert(packed565[0] == 0x00 && packed565[1] == 0xF8);
+    gd_rgba8_to_rgb565(rgb565Green, packed565);
+    assert(packed565[0] == 0xE0 && packed565[1] == 0x07);
+    gd_rgba8_to_rgb565(rgb565Blue, packed565);
+    assert(packed565[0] == 0x1F && packed565[1] == 0x00);
+
     const uint8_t rgba[4] = {12, 34, 56, 78};
     uint8_t bgra[4] = {0, 0, 0, 0};
     gd_rgba8_to_bgra8(rgba, bgra);

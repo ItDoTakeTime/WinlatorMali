@@ -28,6 +28,14 @@ static inline uint8_t gd_rgba8_luminance(const uint8_t rgba[4]) {
     return (uint8_t)((luminance + 128u) >> 8);
 }
 
+static inline void gd_rgba8_to_rgb565(const uint8_t rgba[4], uint8_t output[2]) {
+    uint16_t packed = (uint16_t)(((uint16_t)(rgba[0] >> 3) << 11) |
+                                 ((uint16_t)(rgba[1] >> 2) << 5) |
+                                 (uint16_t)(rgba[2] >> 3));
+    output[0] = (uint8_t)packed;
+    output[1] = (uint8_t)(packed >> 8);
+}
+
 static inline void gd_rgba8_to_bgra8(const uint8_t rgba[4], uint8_t bgra[4]) {
     bgra[0] = rgba[2];
     bgra[1] = rgba[1];

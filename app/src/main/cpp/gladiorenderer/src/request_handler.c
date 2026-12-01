@@ -697,6 +697,7 @@ void gd_handle_glCopyTexSubImage3D(GLContext* context) {
 
 void gd_handle_glCreateProgram(GLContext* context) {
     GLuint result = ShaderConverter_createProgram();
+    if (!result && context->pendingError == GL_NO_ERROR) context->pendingError = GL_OUT_OF_MEMORY;
 
     gl_send(context->clientRing, REQUEST_CODE_GL_CREATE_PROGRAM, &result, sizeof(GLuint));
 }
@@ -705,6 +706,7 @@ void gd_handle_glCreateShader(GLContext* context) {
     GLenum type = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLuint result = ShaderConverter_createShader(type);
+    if (!result && context->pendingError == GL_NO_ERROR) context->pendingError = GL_OUT_OF_MEMORY;
     gl_send(context->clientRing, REQUEST_CODE_GL_CREATE_SHADER, &result, sizeof(GLuint));
 }
 
@@ -1303,8 +1305,17 @@ void gd_handle_glGenLists(GLContext* context) {
 void gd_handle_glGenProgramsARB(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
 
+    if (n < 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        gl_send(context->clientRing, REQUEST_CODE_GL_GEN_PROGRAMS_ARB, NULL, 0);
+        return;
+    }
     GLuint programs[n];
-    for (int i = 0; i < n; i++) programs[i] = ARBProgram_create()->id;
+    for (int i = 0; i < n; i++) {
+        ARBProgram* program = ARBProgram_create();
+        programs[i] = program ? program->id : 0;
+        if (!program && context->pendingError == GL_NO_ERROR) context->pendingError = GL_OUT_OF_MEMORY;
+    }
     gl_send(context->clientRing, REQUEST_CODE_GL_GEN_PROGRAMS_ARB, programs, sizeof(programs));
 }
 

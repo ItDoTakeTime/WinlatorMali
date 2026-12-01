@@ -3,6 +3,15 @@
 #include "pixel_readback.h"
 
 int main(void) {
+    assert(gd_pixel_readback_supported(0x1908, 0x1401));
+    assert(gd_pixel_readback_supported(0x80E1, 0x8035));
+    assert(gd_pixel_readback_supported(0x1907, 0x8363));
+    assert(gd_pixel_readback_supported(0x1903, 0x1401));
+    assert(!gd_pixel_readback_supported(0x1908, 0x1406)); /* GL_FLOAT */
+    assert(!gd_pixel_readback_supported(0x1908, 0x1400)); /* GL_BYTE */
+    assert(!gd_pixel_readback_supported(0x1907, 0x8035));
+    assert(!gd_pixel_readback_supported(0x84F9, 0x84FA)); /* depth-stencil */
+
     const uint8_t black[4] = {0, 0, 0, 255};
     const uint8_t white[4] = {255, 255, 255, 0};
     const uint8_t red[4] = {255, 0, 0, 255};

@@ -1,4 +1,5 @@
 #include "request_handler.h"
+#include "pixel_readback.h"
 #include "shader_converter.h"
 #include "gl_formats.h"
 #include "attrib_stack.h"
@@ -2506,6 +2507,12 @@ void gd_handle_glReadPixels(GLContext* context) {
         GLRenderer_readPixels(currentRenderer, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, (void*)(uintptr_t)offset);
     }
     else {
+        if (!gd_pixel_readback_supported(format, type)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            int imageSize = 0;
+            gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
+            return;
+        }
         int imageSize = computeTexImageDataSize(format, type, width, height, 1);
         gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(int));
 

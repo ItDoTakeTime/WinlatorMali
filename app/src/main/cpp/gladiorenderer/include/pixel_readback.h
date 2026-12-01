@@ -3,6 +3,26 @@
 
 #include <stdint.h>
 
+static inline int gd_pixel_readback_supported(unsigned int format, unsigned int type) {
+    switch (format) {
+        case 0x1903: /* GL_RED */
+        case 0x1904: /* GL_GREEN */
+        case 0x1905: /* GL_BLUE */
+        case 0x1909: /* GL_LUMINANCE */
+        case 0x80E0: /* GL_BGR */
+            return type == 0x1401; /* GL_UNSIGNED_BYTE */
+        case 0x1907: /* GL_RGB */
+            return type == 0x1401 || type == 0x8363; /* UBYTE or 565 */
+        case 0x80E1: /* GL_BGRA */
+        case 0x1908: /* GL_RGBA */
+            return type == 0x1401 || type == 0x8035 || type == 0x8367;
+            /* UBYTE, 8_8_8_8, or 8_8_8_8_REV */
+        default:
+            return 0;
+    }
+}
+
+
 static inline uint8_t gd_rgba8_luminance(const uint8_t rgba[4]) {
     unsigned int luminance = 77u * rgba[0] + 150u * rgba[1] + 29u * rgba[2];
     return (uint8_t)((luminance + 128u) >> 8);

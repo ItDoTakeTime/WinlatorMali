@@ -132,6 +132,24 @@ int ArrayBuffer_getInt(ArrayBuffer* arrayBuffer) {
     ARRAY_BUFFER_GET_TYPE(arrayBuffer, int);
 }
 
+bool ArrayBuffer_tryGetInt(ArrayBuffer* arrayBuffer, int* value) {
+    if (!arrayBuffer || !value || !arrayBuffer->buffer ||
+        arrayBuffer->position < 0 || arrayBuffer->position > arrayBuffer->size ||
+        arrayBuffer->size - arrayBuffer->position < (int)sizeof(*value)) return false;
+    memcpy(value, arrayBuffer->buffer + arrayBuffer->position, sizeof(*value));
+    arrayBuffer->position += (int)sizeof(*value);
+    return true;
+}
+
+bool ArrayBuffer_tryGetShort(ArrayBuffer* arrayBuffer, short* value) {
+    if (!arrayBuffer || !value || !arrayBuffer->buffer ||
+        arrayBuffer->position < 0 || arrayBuffer->position > arrayBuffer->size ||
+        arrayBuffer->size - arrayBuffer->position < (int)sizeof(*value)) return false;
+    memcpy(value, arrayBuffer->buffer + arrayBuffer->position, sizeof(*value));
+    arrayBuffer->position += (int)sizeof(*value);
+    return true;
+}
+
 long ArrayBuffer_getLong(ArrayBuffer* arrayBuffer) {
     ARRAY_BUFFER_GET_TYPE(arrayBuffer, long);
 }

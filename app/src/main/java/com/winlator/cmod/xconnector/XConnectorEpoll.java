@@ -216,6 +216,7 @@ public class XConnectorEpoll implements Runnable {
     }
 
     private void shutdown() {
+        RuntimeException callbackFailure = null;
         while (true) {
             Client client;
             synchronized (connectedClients) {
@@ -223,7 +224,12 @@ public class XConnectorEpoll implements Runnable {
                 if (count == 0) break;
                 client = connectedClients.valueAt(count - 1);
             }
-            killConnection(client);
+            try {
+                killConnection(client);
+            }
+            catch (RuntimeException e) {
+                if (callbackFailure == null) callbackFailure = e;
+            }
         }
 
         removeFdFromEpoll(epollFd, serverFd);
@@ -231,6 +237,8 @@ public class XConnectorEpoll implements Runnable {
         closeFd(serverFd);
         closeFd(shutdownFd);
         closeFd(epollFd);
+
+        if (callbackFailure != null) throw callbackFailure;
     }
 
     public int getInitialInputBufferCapacity() {

@@ -34,6 +34,16 @@ int main(void) {
     gd_rgba8_to_rgb565(rgb565Blue, packed565);
     assert(packed565[0] == 0x1F && packed565[1] == 0x00);
 
+    const uint8_t rgb565BelowThreshold[4] = {7, 3, 7, 0};
+    const uint8_t rgb565AtThreshold[4] = {8, 4, 8, 255};
+    const uint8_t rgb565Midtone[4] = {127, 128, 254, 17};
+    gd_rgba8_to_rgb565(rgb565BelowThreshold, packed565);
+    assert(packed565[0] == 0x00 && packed565[1] == 0x00);
+    gd_rgba8_to_rgb565(rgb565AtThreshold, packed565);
+    assert(packed565[0] == 0x21 && packed565[1] == 0x08);
+    gd_rgba8_to_rgb565(rgb565Midtone, packed565);
+    assert(packed565[0] == 0x1F && packed565[1] == 0x7C);
+
     const uint8_t rgba[4] = {12, 34, 56, 78};
     uint8_t bgra[4] = {0, 0, 0, 0};
     gd_rgba8_to_bgra8(rgba, bgra);

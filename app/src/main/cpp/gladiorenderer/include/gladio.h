@@ -28,7 +28,7 @@
 #define MAX_TEXTURES 8
 #define MAX_TEXTURE_TARGETS 4
 #define MAX_FRAMEBUFFER_TARGETS 3
-#define MAX_BUFFER_TARGETS 6
+#define MAX_BUFFER_TARGETS 8
 #define MAX_ARB_PROGRAM_TARGETS 2
 #define MAX_FB_COLOR_ATTACHMENTS 8
 #define MIN_VERTEX_ATTRIBS 3
@@ -282,7 +282,7 @@ static inline int sizeofGLType(GLenum type) {
     }
 }
 
-static inline uint8_t indexOfGLTarget(GLenum target) {
+static inline int indexOfGLTarget(GLenum target) {
     switch (target) {
         case GL_TEXTURE_2D:
         case GL_FRAMEBUFFER:
@@ -309,6 +309,10 @@ static inline uint8_t indexOfGLTarget(GLenum target) {
             return 4;
         case GL_TEXTURE_BUFFER:
             return 5;
+        case GL_COPY_READ_BUFFER:
+            return 6;
+        case GL_COPY_WRITE_BUFFER:
+            return 7;
         default:
             if (target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && target <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z) return 2;
             println("gladio: unimplemented gl target %x", target);

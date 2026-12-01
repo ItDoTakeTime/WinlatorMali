@@ -1,6 +1,7 @@
 #include <assert.h>
 #include <stdatomic.h>
 #include <stdint.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -23,6 +24,7 @@ int main(void) {
     atomic_init(&head, 6u);
     atomic_init(&tail, 6u);
     atomic_init(&status, 0u);
+    assert(pthread_mutex_init(&ring.writeMutex, NULL) == 0);
 
     const unsigned char header[] = {0x11, 0x22, 0x33};
     const unsigned char payload[] = {0x44, 0x55, 0x66, 0x77};
@@ -41,6 +43,79 @@ int main(void) {
     assert(!RingBuffer_writev(&ring, header, sizeof(header), payload, sizeof(storage)));
     assert(!RingBuffer_writev(&ring, header, UINT32_MAX, payload, 1));
     assert(RingBuffer_getTail(&ring) == 13u);
+    assert(pthread_mutex_destroy(&ring.writeMutex) == 0);
+
+    enum { PRODUCERS = 4, RECORDS_PER_PRODUCER = 1000, RECORD_SIZE = 12 };
+    atomic_uint concurrentHead;
+    atomic_uint concurrentTail;
+    atomic_uint concurrentStatus;
+    unsigned char concurrentStorage[1024] = {0};
+    RingBuffer concurrentRing = {
+        .head = &concurrentHead,
+        .tail = &concurrentTail,
+        .status = &concurrentStatus,
+        .buffer = concurrentStorage,
+        .sharedData = NULL,
+        .bufferSize = sizeof(concurrentStorage)
+    };
+    atomic_init(&concurrentHead, 0u);
+    atomic_init(&concurrentTail, 0u);
+    atomic_init(&concurrentStatus, 0u);
+    assert(pthread_mutex_init(&concurrentRing.writeMutex, NULL) == 0);
+
+    typedef struct ProducerArgs {
+        RingBuffer* ring;
+        uint32_t producerId;
+    } ProducerArgs;
+    ProducerArgs args[PRODUCERS];
+    pthread_t producers[PRODUCERS];
+
+    void* producerMain(void* opaque) {
+        ProducerArgs* producer = opaque;
+        for (uint32_t sequence = 0; sequence < RECORDS_PER_PRODUCER; sequence++) {
+            uint32_t id = producer->producerId;
+            uint32_t checksum = id ^ sequence ^ 0xA5A55A5Au;
+            if (!RingBuffer_writev(producer->ring, &id, sizeof(id),
+                                   &sequence, sizeof(sequence)) ||
+                !RingBuffer_write(producer->ring, &checksum, sizeof(checksum))) {
+                return (void*)1;
+            }
+        }
+        return NULL;
+    }
+
+    for (uint32_t i = 0; i < PRODUCERS; i++) {
+        args[i].ring = &concurrentRing;
+        args[i].producerId = i;
+        assert(pthread_create(&producers[i], NULL, producerMain, &args[i]) == 0);
+    }
+
+    bool seen[PRODUCERS][RECORDS_PER_PRODUCER] = {{false}};
+    for (uint32_t record = 0; record < PRODUCERS * RECORDS_PER_PRODUCER; record++) {
+        uint32_t id = UINT32_MAX;
+        uint32_t sequence = UINT32_MAX;
+        uint32_t checksum = 0;
+        assert(RingBuffer_read(&concurrentRing, &id, sizeof(id)));
+        assert(RingBuffer_read(&concurrentRing, &sequence, sizeof(sequence)));
+        assert(RingBuffer_read(&concurrentRing, &checksum, sizeof(checksum)));
+        assert(id < PRODUCERS);
+        assert(sequence < RECORDS_PER_PRODUCER);
+        assert(checksum == (id ^ sequence ^ 0xA5A55A5Au));
+        assert(!seen[id][sequence]);
+        seen[id][sequence] = true;
+    }
+
+    for (uint32_t i = 0; i < PRODUCERS; i++) {
+        void* result = NULL;
+        assert(pthread_join(producers[i], &result) == 0);
+        assert(result == NULL);
+    }
+    for (uint32_t i = 0; i < PRODUCERS; i++) {
+        for (uint32_t j = 0; j < RECORDS_PER_PRODUCER; j++) assert(seen[i][j]);
+    }
+    assert(RingBuffer_getHead(&concurrentRing) == PRODUCERS * RECORDS_PER_PRODUCER * RECORD_SIZE);
+    assert(RingBuffer_getTail(&concurrentRing) == PRODUCERS * RECORDS_PER_PRODUCER * RECORD_SIZE);
+    assert(pthread_mutex_destroy(&concurrentRing.writeMutex) == 0);
 
     puts("ring_buffer_writev: PASS");
     return 0;

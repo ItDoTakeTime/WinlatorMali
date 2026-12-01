@@ -96,6 +96,7 @@ RingBuffer* RingBuffer_create(int shmFd, uint32_t bufferSize) {
         !atomic_is_lock_free(ring->tail) ||
         !atomic_is_lock_free(ring->status)) {
         munmap(sharedData, (size_t)shmSize);
+        pthread_mutex_destroy(&ring->writeMutex);
         free(ring);
         return NULL;
     }

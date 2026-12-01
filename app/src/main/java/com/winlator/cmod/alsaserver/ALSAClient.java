@@ -86,6 +86,8 @@ public class ALSAClient {
     }
 
     public void writeDataToStream(ByteBuffer data) {
+        if (data == null || !playing || streamPtr <= 0 || frameBytes <= 0 || bufferSize <= 0) return;
+
         if (dataType == DataType.S16LE || dataType == DataType.FLOATLE) {
             data.order(ByteOrder.LITTLE_ENDIAN);
         }
@@ -93,7 +95,7 @@ public class ALSAClient {
             data.order(ByteOrder.BIG_ENDIAN);
         }
 
-        if (playing && data != null && frameBytes > 0) {
+        if (playing) {
             int byteCount = data.remaining();
             if (byteCount == 0 || byteCount % frameBytes != 0) return;
 

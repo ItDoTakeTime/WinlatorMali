@@ -205,11 +205,11 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             }
 
             gpuImage = new GPUImage(fd);
-            if (gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null ||
+            if (gpuImage.hardwareBufferPtr == 0 ||
                 gpuImage.getStride() <= 0 || (long)gpuImage.getStride() * 4L != expectedStrideBytes ||
                 gpuImage.bufferWidth < width || gpuImage.bufferHeight < height ||
                 gpuImage.format != 5 ||
-                gpuImage.getVirtualData().capacity() < expectedStrideBytes * height) {
+                (gpuImage.getVirtualData() != null && gpuImage.getVirtualData().capacity() < expectedStrideBytes * height)) {
                 throw new BadImplementation();
             }
 

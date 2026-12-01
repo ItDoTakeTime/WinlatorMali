@@ -1760,8 +1760,14 @@ void gd_handle_glGetTexImage(GLContext* context) {
     GLenum format = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum type = ArrayBuffer_getInt(&context->inputBuffer);
 
-    int imageSize;
-    void* pixels = GLRenderer_getTexImage(currentRenderer, target, level, format, type, &imageSize);
+    int imageSize = 0;
+    void* pixels = NULL;
+    if (!gd_pixel_readback_supported(format, type)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+    }
+    else {
+        pixels = GLRenderer_getTexImage(currentRenderer, target, level, format, type, &imageSize);
+    }
     gl_send(context->clientRing, REQUEST_CODE_GL_GET_TEX_IMAGE, &imageSize, sizeof(int));
 
     if (imageSize > 0) {

@@ -116,6 +116,7 @@ typedef struct SparseIntArray {
 } SparseIntArray;
 
 extern int SparseIntArray_indexOfKey(SparseIntArray* sparseArray, int key);
+extern bool SparseIntArray_tryPut(SparseIntArray* sparseArray, int key, int value);
 extern void SparseIntArray_put(SparseIntArray* sparseArray, int key, int value);
 extern int SparseIntArray_get(SparseIntArray* sparseArray, int key);
 extern void SparseIntArray_removeAt(SparseIntArray* sparseArray, int index);

@@ -8,6 +8,8 @@ import com.winlator.cmod.core.Callback;
 import com.winlator.cmod.xconnector.XInputStream;
 import com.winlator.cmod.xconnector.XOutputStream;
 import com.winlator.cmod.xserver.XClient;
+import com.winlator.cmod.xserver.Drawable;
+import com.winlator.cmod.xserver.errors.BadDrawable;
 import com.winlator.cmod.xserver.errors.BadFence;
 import com.winlator.cmod.xserver.errors.BadIdChoice;
 import com.winlator.cmod.xserver.errors.BadImplementation;
@@ -27,6 +29,7 @@ public class SyncExtension implements Extension {
         private static final byte TRIGGER_FENCE = 15;
         private static final byte RESET_FENCE = 16;
         private static final byte DESTROY_FENCE = 17;
+        private static final byte QUERY_FENCE = 18;
         private static final byte AWAIT_FENCE = 19;
     }
 
@@ -61,9 +64,11 @@ public class SyncExtension implements Extension {
 
     private void createFence(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         synchronized (fences) {
-            inputStream.skip(4);
+            int drawableId = inputStream.readInt();
             int id = inputStream.readInt();
 
+            Drawable drawable = client.xServer.drawableManager.getDrawable(drawableId);
+            if (drawable == null) throw new BadDrawable(drawableId);
             if (!client.isValidResourceId(id) || fences.indexOfKey(id) >= 0) throw new BadIdChoice(id);
 
             boolean initiallyTriggered = inputStream.readByte() == 1;
@@ -116,6 +121,21 @@ public class SyncExtension implements Extension {
         }
     }
 
+    private void queryFence(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
+        int id = inputStream.readInt();
+        synchronized (fences) {
+            if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            try (XStreamLock lock = outputStream.lock()) {
+                outputStream.writeByte((byte)1);
+                outputStream.writeByte((byte)0);
+                outputStream.writeShort(client.getSequenceNumber());
+                outputStream.writeInt(0);
+                outputStream.writeByte((byte)(fences.get(id) ? 1 : 0));
+                outputStream.writePad(23);
+            }
+        }
+    }
+
     private void awaitFence(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         int length = client.getRemainingRequestLength();
         if (length == 0 || (length & 3) != 0) throw new BadValue(length);
@@ -165,6 +185,9 @@ public class SyncExtension implements Extension {
                 break;
             case ClientOpcodes.DESTROY_FENCE:
                 destroyFence(client, inputStream, outputStream);
+                break;
+            case ClientOpcodes.QUERY_FENCE:
+                queryFence(client, inputStream, outputStream);
                 break;
             case ClientOpcodes.AWAIT_FENCE:
                 awaitFence(client, inputStream, outputStream);

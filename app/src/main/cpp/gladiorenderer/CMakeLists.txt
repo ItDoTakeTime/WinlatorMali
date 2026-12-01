@@ -52,9 +52,11 @@ if(GLADIO_BUILD_TESTS)
     add_executable(test_texture_data_size tests/test_texture_data_size.c)
     target_include_directories(test_texture_data_size PRIVATE include ../winlator/include)
     add_test(NAME texture_data_size COMMAND test_texture_data_size)
+    find_package(Threads REQUIRED)
     add_executable(test_ring_buffer_writev
                    tests/test_ring_buffer_writev.c
                    ../winlator/ring_buffer.c)
     target_include_directories(test_ring_buffer_writev PRIVATE include ../winlator/include)
+    target_link_libraries(test_ring_buffer_writev PRIVATE Threads::Threads)
     add_test(NAME ring_buffer_writev COMMAND test_ring_buffer_writev)
 endif()

@@ -74,6 +74,18 @@ int main(void) {
     assert(!RingBuffer_writev(&ring, header, sizeof(header), payload, sizeof(storage)));
     assert(!RingBuffer_writev(&ring, header, UINT32_MAX, payload, 1));
     assert(RingBuffer_getTail(&ring) == 13u);
+
+    const unsigned char macroPayload[] = {0xA1, 0xB2, 0xC3, 0xD4};
+    unsigned char macroResult[sizeof(macroPayload)] = {0};
+    atomic_store(&head, UINT32_MAX - 1u);
+    atomic_store(&tail, UINT32_MAX - 1u);
+    RING_WRITE_BEGIN(&ring, sizeof(macroPayload));
+    assert(ringWriteCommit);
+    memcpy(ringData, macroPayload, sizeof(macroPayload));
+    RING_WRITE_END(&ring);
+    assert(RingBuffer_getTail(&ring) == 2u);
+    assert(RingBuffer_read(&ring, macroResult, sizeof(macroResult)));
+    assert(memcmp(macroPayload, macroResult, sizeof(macroPayload)) == 0);
     assert(pthread_mutex_destroy(&ring.writeMutex) == 0);
 
     atomic_uint concurrentHead;

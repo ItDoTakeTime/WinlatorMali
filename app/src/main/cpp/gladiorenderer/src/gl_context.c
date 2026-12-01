@@ -479,7 +479,7 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
                                       hasEGLExtension(eglDisplay, "EGL_KHR_surfaceless_context");
     const EGLint confAttribList[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_SURFACE_TYPE, surfacelessSupported ? EGL_DONT_CARE : EGL_PBUFFER_BIT,
+        EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
         EGL_RED_SIZE, 8,
         EGL_GREEN_SIZE, 8,
         EGL_BLUE_SIZE, 8,
@@ -525,7 +525,19 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
     context->references = 1;
 
     GLX_CONTEXT_LOCK();
-    if (eglMakeCurrent(eglDisplay, getGLXSurface(context), getGLXSurface(context), context->eglContext) != EGL_TRUE) {
+    if (eglMakeCurrent(eglDisplay, getGLXSurface(context), getGLXSurface(context), context->eglContext) != EGL_TRUE &&
+        context->eglSurface == EGL_NO_SURFACE) {
+        // Some vendor EGL drivers advertise surfaceless support but reject
+        // EGL_NO_SURFACE for a GLES context. Retry with the pbuffer-capable config.
+        const EGLint pbufferAttribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        context->eglSurface = eglCreatePbufferSurface(eglDisplay, eglConfig, pbufferAttribs);
+        if (context->eglSurface != EGL_NO_SURFACE) {
+            eglMakeCurrent(eglDisplay, context->eglSurface, context->eglSurface, context->eglContext);
+        }
+    }
+    if (eglGetCurrentContext() != context->eglContext) {
+        EGLint error = eglGetError();
+        println("gladio: unable to bind GLX EGL context, error=0x%x", error);
         GLX_CONTEXT_UNLOCK();
         eglDestroyContext(eglDisplay, context->eglContext);
         if (context->eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, context->eglSurface);

@@ -121,7 +121,7 @@ public class ALSAClient {
         boolean recoveryAttempted = false;
         while (remainingFrames > 0 && playing) {
             int framesWritten = write(streamPtr, data, remainingFrames);
-            if (framesWritten < 0 && !recoveryAttempted) {
+            if (framesWritten < 0 && !recoveryAttempted && isDisconnected(streamPtr)) {
                 recoveryAttempted = true;
                 if (recreateStream()) continue;
                 playing = false;
@@ -200,6 +200,8 @@ public class ALSAClient {
     private native long create(int format, byte channelCount, int sampleRate, int bufferSize);
 
     private native int write(long streamPtr, ByteBuffer buffer, int numFrames);
+
+    private native boolean isDisconnected(long streamPtr);
 
     private native int start(long streamPtr);
 

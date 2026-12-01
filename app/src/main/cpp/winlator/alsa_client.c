@@ -149,6 +149,14 @@ Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlo
     return aaudioWrite(aaudioStream, data + position, numFrames);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_winlator_cmod_alsaserver_ALSAClient_isDisconnected(JNIEnv *env, jobject obj, jlong streamPtr) {
+    AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
+    if (!aaudioStream) return JNI_TRUE;
+    return AAudioStream_getState(aaudioStream) == AAUDIO_STREAM_STATE_DISCONNECTED
+            ? JNI_TRUE : JNI_FALSE;
+}
+
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_start(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;

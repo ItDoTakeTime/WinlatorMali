@@ -9,6 +9,11 @@ thread_local GLRenderer* currentRenderer = NULL;
 
 static void freePixelReadCache(GLRenderer* renderer);
 
+static void restoreReadbackFramebuffers(GLRenderer* renderer, GLuint readFramebuffer, GLuint drawFramebuffer) {
+    GLFramebuffer_bind(GL_READ_FRAMEBUFFER, readFramebuffer);
+    GLFramebuffer_bind(GL_DRAW_FRAMEBUFFER, drawFramebuffer);
+}
+
 static void initRaster(GLRenderer* renderer) {
     if (renderer->raster) return;
     GLRaster* raster = calloc(1, sizeof(GLRaster));
@@ -1277,6 +1282,8 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
     *imageSize = computeTexImageDataSize(format, type, mipWidth, mipHeight, 1);
     if (*imageSize <= 0) return NULL;
 
+    GLuint readFramebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
+    GLuint drawFramebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_DRAW_FRAMEBUFFER)];
     GLuint framebuffer = 0;
     glGenFramebuffers(1, &framebuffer);
     if (!framebuffer) {
@@ -1287,7 +1294,7 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
 
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, texture->id, level);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
+        restoreReadbackFramebuffers(renderer, readFramebuffer, drawFramebuffer);
         glDeleteFramebuffers(1, &framebuffer);
         *imageSize = 0;
         return NULL;
@@ -1295,7 +1302,7 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
 
     void* pixels = malloc(*imageSize);
     if (!pixels) {
-        glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
+        restoreReadbackFramebuffers(renderer, readFramebuffer, drawFramebuffer);
         glDeleteFramebuffers(1, &framebuffer);
         *imageSize = 0;
         return NULL;
@@ -1333,7 +1340,7 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
         glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
+    restoreReadbackFramebuffers(renderer, readFramebuffer, drawFramebuffer);
     glDeleteFramebuffers(1, &framebuffer);
     return pixels;
 }

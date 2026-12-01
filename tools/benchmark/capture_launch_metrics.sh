@@ -18,10 +18,38 @@ mkdir -p "$(dirname -- "$RAW_LOG")"
 echo "Capturing Winlator launch timing events to: $RAW_LOG"
 echo "Launch the test shortcut and repeat trials; press Ctrl-C when finished."
 echo "The device log buffer will not be cleared."
+LOGCAT_PID=""
+CAPTURE_INTERRUPTED=0
+cleanup() {
+    if [[ -n "$LOGCAT_PID" ]]; then
+        kill "$LOGCAT_PID" 2>/dev/null || true
+        wait "$LOGCAT_PID" 2>/dev/null || true
+        LOGCAT_PID=""
+    fi
+}
+handle_signal() {
+    CAPTURE_INTERRUPTED=1
+    cleanup
+}
+trap cleanup EXIT
+trap handle_signal INT TERM
+
 "${ADB[@]}" logcat -v epoch -s WinlatorLaunchPerf:I WinlatorStartupPerf:I > "$RAW_LOG" &
 LOGCAT_PID=$!
-cleanup() { kill "$LOGCAT_PID" 2>/dev/null || true; wait "$LOGCAT_PID" 2>/dev/null || true; }
-trap cleanup EXIT INT TERM
-wait "$LOGCAT_PID" || true
-trap - EXIT INT TERM
+if [[ "$CAPTURE_INTERRUPTED" -eq 1 ]]; then
+    cleanup
+    exit 130
+fi
+
+set +e
+wait "$LOGCAT_PID"
+LOGCAT_STATUS=$?
+set -e
+LOGCAT_PID=""
+if [[ "$CAPTURE_INTERRUPTED" -eq 0 ]]; then
+    echo "adb logcat exited before capture was stopped (status $LOGCAT_STATUS); capture is incomplete." >&2
+    exit 1
+fi
+
+trap - INT TERM
 python3 "$SCRIPT_DIR/parse_winlator_logcat.py" "$RAW_LOG" "$OUTPUT_CSV"

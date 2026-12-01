@@ -7,6 +7,7 @@ import com.winlator.cmod.core.Callback;
 
 import com.winlator.cmod.xconnector.XInputStream;
 import com.winlator.cmod.xconnector.XOutputStream;
+import com.winlator.cmod.xconnector.XStreamLock;
 import com.winlator.cmod.xserver.XClient;
 import com.winlator.cmod.xserver.Drawable;
 import com.winlator.cmod.xserver.errors.BadDrawable;

@@ -1147,10 +1147,7 @@ void gd_handle_glFenceSync(GLContext* context) {
 }
 
 void gd_handle_glFinish(GLContext* context) {
-#ifndef SKIP_GL_FINISH
     glFinish();
-#endif
-
     gl_send(context->clientRing, REQUEST_CODE_GL_FINISH, NULL, 0);
 }
 

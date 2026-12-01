@@ -63,12 +63,17 @@ public class XConnectorEpoll implements Runnable {
         epollThread.start();
     }
 
-    public synchronized void stop() {
-        if (!running || epollThread == null) return;
-        running = false;
-        requestShutdown();
+    public void stop() {
+        Thread thread;
+        boolean signalShutdown;
+        synchronized (this) {
+            thread = epollThread;
+            if (thread == null) return;
+            signalShutdown = running;
+            running = false;
+        }
 
-        Thread thread = epollThread;
+        if (signalShutdown) requestShutdown();
         if (Thread.currentThread() == thread) return;
 
         boolean interrupted = false;
@@ -81,7 +86,9 @@ public class XConnectorEpoll implements Runnable {
             }
         }
 
-        if (epollThread == thread) epollThread = null;
+        synchronized (this) {
+            if (epollThread == thread) epollThread = null;
+        }
         if (interrupted) Thread.currentThread().interrupt();
     }
 

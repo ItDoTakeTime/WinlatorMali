@@ -5,6 +5,7 @@
 #include "gl_query.h"
 #include "arb_program.h"
 #include "pbo_range.h"
+#include "readback_size.h"
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
 
@@ -2387,8 +2388,24 @@ void gd_handle_glReadPixels(GLContext* context) {
 
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     if (pixelPackBuffer) {
-        uint64_t pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        GLRenderer_readPixels(currentRenderer, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, (void*)pointer);
+        GLintptr offset = ArrayBuffer_getInt(&context->inputBuffer);
+        if (width < 0 || height < 0) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+            return;
+        }
+        if (width == 0 || height == 0) return;
+
+        int imageSize = 0;
+        if (!gd_checked_image_size_int((uint64_t)width, (uint64_t)height, 1, 4, 1, &imageSize)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+            return;
+        }
+        if (!gd_pbo_range_valid(pixelPackBuffer->mappedData != NULL,
+                                pixelPackBuffer->size, imageSize, (int64_t)offset)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            return;
+        }
+        GLRenderer_readPixels(currentRenderer, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, (void*)(uintptr_t)offset);
     }
     else {
         int imageSize = computeTexImageDataSize(format, type, width, height, 1);

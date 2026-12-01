@@ -1411,8 +1411,13 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
     if (pixelPackBuffer) {
         if (!convert) {
             srcData = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, pixelPackBuffer->size, GL_MAP_READ_BIT);
-            memcpy(pixelPackBuffer->mappedData, srcData, pixelPackBuffer->size);
-            glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            if (srcData) {
+                memcpy(pixelPackBuffer->mappedData, srcData, (size_t)pixelPackBuffer->size);
+                glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            }
+            else {
+                println("gladio:readPixels: failed to map pixel pack buffer");
+            }
         }
         else glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
     }

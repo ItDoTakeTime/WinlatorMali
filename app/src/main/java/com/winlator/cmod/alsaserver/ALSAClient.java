@@ -42,10 +42,19 @@ public class ALSAClient {
 
     public void prepare() {
         position = 0;
-        frameBytes = channelCount * dataType.byteCount;
         release();
 
-        if (!isValidBufferSize()) return;
+        if (dataType == null || channelCount < 1 || channelCount > 2 ||
+                sampleRate < 8000 || sampleRate > 48000 || bufferSize <= 0) {
+            frameBytes = 0;
+            return;
+        }
+
+        frameBytes = channelCount * dataType.byteCount;
+        if (frameBytes <= 0 || (long)bufferSize * frameBytes > Integer.MAX_VALUE) {
+            frameBytes = 0;
+            return;
+        }
 
         streamPtr = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
         if (streamPtr > 0) start();
@@ -84,10 +93,13 @@ public class ALSAClient {
             data.order(ByteOrder.BIG_ENDIAN);
         }
 
-        if (playing) {
-            int numFrames = data.limit() / frameBytes;
+        if (playing && data != null && frameBytes > 0) {
+            int byteCount = data.remaining();
+            if (byteCount == 0 || byteCount % frameBytes != 0) return;
+
+            int numFrames = byteCount / frameBytes;
             int framesWritten = write(streamPtr, data, numFrames);
-            if (framesWritten > 0) position += framesWritten;
+            if (framesWritten > 0) position = (int)(((long)position + framesWritten) % bufferSize);
             data.rewind();
         }
     }
@@ -137,15 +149,14 @@ public class ALSAClient {
     }
 
     public int getBufferSizeInBytes() {
-        return bufferSize * frameBytes;
-    }
-
-    private boolean isValidBufferSize() {
-        return (getBufferSizeInBytes() % frameBytes == 0) && bufferSize > 0;
+        if (frameBytes <= 0 || bufferSize <= 0) return 0;
+        long size = (long)bufferSize * frameBytes;
+        return size <= Integer.MAX_VALUE ? (int)size : 0;
     }
 
     public int computeLatencyMillis() {
-        return (int)(((float)bufferSize / sampleRate) * 1000);
+        if (sampleRate <= 0 || bufferSize <= 0) return 0;
+        return (int)(((long)bufferSize * 1000L) / sampleRate);
     }
 
     private native long create(int format, byte channelCount, int sampleRate, int bufferSize);

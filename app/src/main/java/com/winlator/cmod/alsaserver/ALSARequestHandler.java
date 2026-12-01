@@ -101,7 +101,7 @@ public class ALSARequestHandler implements RequestHandler {
         if (size > 0) {
             fd = SysVSharedMemory.createMemoryFd("alsa-shm" + (++maxSHMemoryId), size);
             if (fd >= 0) {
-                ByteBuffer buffer = SysVSharedMemory.mapSHMSegment(fd, size, 0, true);
+                ByteBuffer buffer = SysVSharedMemory.mapSHMSegment(fd, size, 0, false);
                 if (buffer != null) {
                     alsaClient.setSharedBuffer(buffer);
                     sharedMemoryReady = true;

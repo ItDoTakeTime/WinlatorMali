@@ -23,14 +23,35 @@ void GLBuffer_release(GLBuffer* buffer) {
     if (buffer->deleted && buffer->references == 0) GLBuffer_free(buffer);
 }
 
+bool GLBuffer_isTargetValid(GLenum target) {
+    switch (target) {
+        case GL_ARRAY_BUFFER:
+        case GL_ELEMENT_ARRAY_BUFFER:
+        case GL_PIXEL_PACK_BUFFER:
+        case GL_PIXEL_UNPACK_BUFFER:
+        case GL_UNIFORM_BUFFER:
+        case GL_TEXTURE_BUFFER:
+        case GL_COPY_READ_BUFFER:
+        case GL_COPY_WRITE_BUFFER:
+            return true;
+        default:
+            return false;
+    }
+}
+
 GLBuffer* GLBuffer_getBound(GLenum target) {
+    if (!GLBuffer_isTargetValid(target)) return NULL;
     GLClientState* clientState = &currentRenderer->clientState;
-    return clientState->vao->buffer[indexOfGLTarget(target)];
+    int index = indexOfGLTarget(target);
+    if (index < 0 || index >= MAX_BUFFER_TARGETS) return NULL;
+    return clientState->vao->buffer[index];
 }
 
 bool GLBuffer_bind(GLenum target, GLuint id) {
+    if (!GLBuffer_isTargetValid(target)) return false;
     GLClientState* clientState = &currentRenderer->clientState;
     int index = indexOfGLTarget(target);
+    if (index < 0 || index >= MAX_BUFFER_TARGETS) return false;
 
     GLX_CONTEXT_LOCK();
     GLBuffer* previous = clientState->vao->buffer[index];

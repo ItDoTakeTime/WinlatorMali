@@ -165,6 +165,45 @@ bool RingBuffer_write(RingBuffer* ring, const void* data, uint32_t size) {
     return true;
 }
 
+static void RingBuffer_copyIn(RingBuffer* ring, uint32_t position, const void* source, uint32_t size) {
+    if (size == 0) return;
+
+    uint32_t offset = position & (ring->bufferSize - 1);
+    uint32_t firstPart = size < ring->bufferSize - offset ? size : ring->bufferSize - offset;
+    memcpy((char*)ring->buffer + offset, source, firstPart);
+    if (size > firstPart) {
+        memcpy(ring->buffer, (const char*)source + firstPart, size - firstPart);
+    }
+}
+
+bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
+                       const void* second, uint32_t secondSize) {
+    if (!RingBuffer_isValid(ring) ||
+        (firstSize > 0 && !first) ||
+        (secondSize > 0 && !second) ||
+        firstSize > UINT32_MAX - secondSize) return false;
+
+    uint32_t totalSize = firstSize + secondSize;
+    if (totalSize == 0) return true;
+    if (totalSize > ring->bufferSize) {
+        debug_printf("ring: buffer overflow on writev (%u/%u)\\n", totalSize, ring->bufferSize);
+        return false;
+    }
+
+    if (!RingBuffer_waitForWrite(ring, totalSize)) return false;
+
+    uint32_t tail = RingBuffer_getTail(ring);
+    RingBuffer_copyIn(ring, tail, first, firstSize);
+    RingBuffer_copyIn(ring, tail + firstSize, second, secondSize);
+
+    /*
+     * Publish both segments with one release-store. A consumer can never
+     * observe a request header whose payload has not yet been committed.
+     */
+    RingBuffer_setTail(ring, tail + totalSize);
+    return true;
+}
+
 uint32_t RingBuffer_getSHMemSize(uint32_t bufferSize) {
     STRUCT_OFFSETS();
 

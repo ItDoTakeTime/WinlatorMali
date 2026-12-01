@@ -135,6 +135,33 @@ static void swapDisplayBuffers(GLContext* context, int drawableId) {
     }
 }
 
+static bool isDSARequestPayloadValid(short requestCode, int payloadSize) {
+    int expectedSize;
+    switch (requestCode) {
+        case REQUEST_CODE_GL_DSA_SAVE_ACTIVE_TEXTURE:
+        case REQUEST_CODE_GL_DSA_SAVE_BOUND_TEXTURE:
+        case REQUEST_CODE_GL_DSA_SAVE_BOUND_ARB_PROGRAM:
+        case REQUEST_CODE_GL_DSA_SAVE_BOUND_FRAMEBUFFER:
+        case REQUEST_CODE_GL_DSA_SAVE_BOUND_RENDERBUFFER:
+            expectedSize = (int)sizeof(GLuint);
+            break;
+        case REQUEST_CODE_GL_DSA_SAVE_BOUND_BUFFER:
+            expectedSize = (int)sizeof(uint64_t);
+            break;
+        case REQUEST_CODE_GL_DSA_RESTORE_ACTIVE_TEXTURE:
+        case REQUEST_CODE_GL_DSA_RESTORE_BOUND_TEXTURE:
+        case REQUEST_CODE_GL_DSA_RESTORE_BOUND_BUFFER:
+        case REQUEST_CODE_GL_DSA_RESTORE_BOUND_ARB_PROGRAM:
+        case REQUEST_CODE_GL_DSA_RESTORE_BOUND_FRAMEBUFFER:
+        case REQUEST_CODE_GL_DSA_RESTORE_BOUND_RENDERBUFFER:
+            expectedSize = 0;
+            break;
+        default:
+            return false;
+    }
+    return payloadSize == expectedSize;
+}
+
 static bool isCanDrawImmediate(short requestCode) {
     return requestCode == REQUEST_CODE_GL_BEGIN ||
            requestCode == REQUEST_CODE_GL_END ||
@@ -211,6 +238,11 @@ static void* requestHandlerThread(void* param) {
             }
             default: {
                 if (requestCode >= REQUEST_CODE_GL_DSA_START && requestCode < REQUEST_CODE_GL_CALL_START) {
+                    if (!isDSARequestPayloadValid(requestCode, context->inputBuffer.size)) {
+                        println("gladio: malformed DSA request code=%d size=%d",
+                                requestCode, context->inputBuffer.size);
+                        break;
+                    }
                     handleDSARequest(context, requestCode);
                     break;
                 }

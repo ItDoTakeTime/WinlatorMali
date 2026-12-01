@@ -66,11 +66,19 @@ public class XConnectorEpoll implements Runnable {
     public void stop() {
         Thread thread;
         boolean signalShutdown;
+        boolean shutdownBeforeStart;
         synchronized (this) {
             thread = epollThread;
             if (thread == null) return;
             signalShutdown = running;
             running = false;
+            shutdownBeforeStart = thread.getState() == Thread.State.NEW;
+            if (shutdownBeforeStart) epollThread = null;
+        }
+
+        if (shutdownBeforeStart) {
+            shutdown();
+            return;
         }
 
         if (signalShutdown) requestShutdown();

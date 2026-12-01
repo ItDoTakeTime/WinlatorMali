@@ -21,8 +21,10 @@ public class ALSARequestHandler implements RequestHandler {
         XOutputStream outputStream = client.getOutputStream();
 
         if (inputStream.available() < 5) return false;
+        int requestStart = inputStream.getActivePosition();
         byte requestCode = inputStream.readByte();
         int requestLength = inputStream.readInt();
+        if (requestLength < 0) throw new IOException("Negative ALSA request length");
 
         switch (requestCode) {
             case RequestCodes.CLOSE:
@@ -38,10 +40,19 @@ public class ALSARequestHandler implements RequestHandler {
                 alsaClient.pause();
                 break;
             case RequestCodes.PREPARE:
-                if (inputStream.available() < requestLength) return false;
+                if (requestLength != 10) throw new IOException("Invalid ALSA PREPARE length");
+                if (inputStream.available() < requestLength) {
+                    inputStream.setActivePosition(requestStart);
+                    return false;
+                }
 
-                alsaClient.setChannelCount(inputStream.readByte());
-                alsaClient.setDataType(ALSAClient.DataType.values()[inputStream.readByte()]);
+                byte channels = inputStream.readByte();
+                int dataType = inputStream.readUnsignedByte();
+                if (channels < 1 || channels > 2 || dataType >= ALSAClient.DataType.values().length) {
+                    throw new IOException("Invalid ALSA PCM format");
+                }
+                alsaClient.setChannelCount(channels);
+                alsaClient.setDataType(ALSAClient.DataType.values()[dataType]);
                 alsaClient.setSampleRate(inputStream.readInt());
                 alsaClient.setBufferSize(inputStream.readInt());
                 alsaClient.prepare();
@@ -49,13 +60,19 @@ public class ALSARequestHandler implements RequestHandler {
                 createSharedMemory(alsaClient, outputStream);
                 break;
             case RequestCodes.WRITE:
+                if (requestLength == 0) break;
                 ByteBuffer buffer = alsaClient.getSharedBuffer();
                 if (buffer != null) {
+                    if (requestLength > buffer.capacity()) throw new IOException("ALSA shared write exceeds buffer");
+                    buffer.clear();
                     buffer.limit(requestLength);
                     alsaClient.writeDataToStream(buffer);
                 }
                 else {
-                    if (inputStream.available() < requestLength) return false;
+                    if (inputStream.available() < requestLength) {
+                        inputStream.setActivePosition(requestStart);
+                        return false;
+                    }
                     alsaClient.writeDataToStream(inputStream.readByteBuffer(requestLength));
                 }
                 break;

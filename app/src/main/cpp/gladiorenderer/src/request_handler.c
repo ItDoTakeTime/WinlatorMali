@@ -2193,7 +2193,8 @@ void gd_handle_glPixelStorei(GLContext* context) {
     GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
     GLint param = ArrayBuffer_getInt(&context->inputBuffer);
 
-    if (pname == GL_PACK_ROW_LENGTH ||
+    if (pname == GL_PACK_ALIGNMENT ||
+        pname == GL_PACK_ROW_LENGTH ||
         pname == GL_PACK_SKIP_PIXELS ||
         pname == GL_PACK_SKIP_ROWS ||
         pname == GL_UNPACK_ROW_LENGTH ||

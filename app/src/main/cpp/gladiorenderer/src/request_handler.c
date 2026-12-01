@@ -602,6 +602,29 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
     }
 
     if (!decompressedData) uploadValid = false;
+    if (uploadValid && decompressedData) {
+        GLTexture* texture = GLTexture_getBound(target);
+        int mipWidth;
+        int mipHeight;
+        if (!texture || texture->originFormat != (GLint)format) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            uploadValid = false;
+        }
+        else if (!bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+            uploadValid = false;
+        }
+        else if (xoffset < 0 || yoffset < 0 || width < 0 || height < 0 ||
+                 xoffset > mipWidth || yoffset > mipHeight ||
+                 width > mipWidth - xoffset || height > mipHeight - yoffset) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+            uploadValid = false;
+        }
+        else if (!bcIsValidCompressedSubImage(mipWidth, mipHeight, xoffset, yoffset, width, height)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            uploadValid = false;
+        }
+    }
     if (uploadValid && decompressedData) glTexSubImage2D(parseTexTarget(target), level, xoffset, yoffset, width, height, GL_BGRA, GL_UNSIGNED_BYTE, decompressedData);
     MEMFREE(decompressedData);
 }

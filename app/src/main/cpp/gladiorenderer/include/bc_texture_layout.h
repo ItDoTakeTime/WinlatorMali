@@ -15,6 +15,20 @@ static inline bool bcGetMipDimensions(int width, int height, int level, int* mip
     return true;
 }
 
+static inline bool bcIsValidCompressedSubImage(int textureWidth, int textureHeight,
+                                               int xoffset, int yoffset,
+                                               int width, int height) {
+    if (textureWidth <= 0 || textureHeight <= 0 || xoffset < 0 || yoffset < 0 ||
+        width <= 0 || height <= 0 || xoffset > textureWidth || yoffset > textureHeight ||
+        width > textureWidth - xoffset || height > textureHeight - yoffset)
+        return false;
+
+    if ((xoffset & 3) != 0 || (yoffset & 3) != 0) return false;
+    if ((width & 3) != 0 && xoffset + width != textureWidth) return false;
+    if ((height & 3) != 0 && yoffset + height != textureHeight) return false;
+    return true;
+}
+
 static inline int bcGetCompressedDataSize(int width, int height, int level, int blockBytes) {
     int mipWidth;
     int mipHeight;

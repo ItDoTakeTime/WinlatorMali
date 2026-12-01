@@ -20,6 +20,20 @@ static void testMipDimensions(void) {
     assert(!bcGetMipDimensions(7, 7, 0, NULL, &height));
 }
 
+static void testCompressedSubImageLayout(void) {
+    assert(bcIsValidCompressedSubImage(64, 64, 0, 0, 16, 16));
+    assert(bcIsValidCompressedSubImage(64, 64, 16, 20, 12, 8));
+    assert(bcIsValidCompressedSubImage(70, 50, 68, 48, 2, 2));
+    assert(bcIsValidCompressedSubImage(7, 5, 4, 4, 3, 1));
+    assert(!bcIsValidCompressedSubImage(64, 64, 2, 0, 4, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, 0, 2, 4, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, 0, 0, 6, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, 4, 0, 6, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, 60, 0, 8, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, -4, 0, 4, 4));
+    assert(!bcIsValidCompressedSubImage(64, 64, 0, 0, 0, 4));
+}
+
 static void testCompressedSizes(void) {
     assert(bcGetCompressedDataSize(1, 1, 0, 8) == 8);
     assert(bcGetCompressedDataSize(4, 4, 0, 8) == 8);
@@ -36,6 +50,7 @@ static void testCompressedSizes(void) {
 int main(void) {
     testMipDimensions();
     testCompressedSizes();
+    testCompressedSubImageLayout();
     puts("BC texture layout tests passed");
     return 0;
 }

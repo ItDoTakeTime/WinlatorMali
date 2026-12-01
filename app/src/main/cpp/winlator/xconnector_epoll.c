@@ -96,6 +96,8 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *en
 
     for (int i = 0; i < numFds; i++) {
         if (events[i].data.fd == serverFd) {
+            if (events[i].events & (EPOLLHUP | EPOLLERR)) return JNI_FALSE;
+
             int clientFd;
             do {
                 clientFd = accept(serverFd, NULL, NULL);

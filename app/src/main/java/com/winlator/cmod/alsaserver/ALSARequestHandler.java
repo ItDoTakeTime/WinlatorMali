@@ -95,16 +95,27 @@ public class ALSARequestHandler implements RequestHandler {
 
     private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream) throws IOException {
         int size = alsaClient.getBufferSizeInBytes();
-        int fd = SysVSharedMemory.createMemoryFd("alsa-shm"+(++maxSHMemoryId), size);
+        int fd = -1;
+        boolean sharedMemoryReady = false;
 
-        if (fd >= 0) {
-            ByteBuffer buffer = SysVSharedMemory.mapSHMSegment(fd, size, 0, true);
-            if (buffer != null) alsaClient.setSharedBuffer(buffer);
+        if (size > 0) {
+            fd = SysVSharedMemory.createMemoryFd("alsa-shm" + (++maxSHMemoryId), size);
+            if (fd >= 0) {
+                ByteBuffer buffer = SysVSharedMemory.mapSHMSegment(fd, size, 0, true);
+                if (buffer != null) {
+                    alsaClient.setSharedBuffer(buffer);
+                    sharedMemoryReady = true;
+                }
+                else {
+                    XConnectorEpoll.closeFd(fd);
+                    fd = -1;
+                }
+            }
         }
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte((byte)0);
-            outputStream.setAncillaryFd(fd);
+            if (sharedMemoryReady) outputStream.setAncillaryFd(fd);
         }
         finally {
             if (fd >= 0) XConnectorEpoll.closeFd(fd);

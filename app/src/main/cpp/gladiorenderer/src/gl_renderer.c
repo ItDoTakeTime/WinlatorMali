@@ -3,6 +3,7 @@
 #include "shader_material.h"
 #include "gl_context.h"
 #include "arb_program.h"
+#include "readback_size.h"
 
 thread_local GLRenderer* currentRenderer = NULL;
 
@@ -1361,34 +1362,49 @@ void GLRenderer_resetFrameCount(GLRenderer* renderer) {
 }
 
 void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels) {
-    int srcDataSize = width * height * 4;
+    int srcDataSize = 0;
+    if (!gd_checked_image_size_int((uint64_t)(width > 0 ? width : 0),
+                                   (uint64_t)(height > 0 ? height : 0),
+                                   1, 4, 1, &srcDataSize))
+        return;
+
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
+    GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     PixelReadCache* pixelReadCache = renderer->pixelReadCache;
-    if (pixelReadCache && x == 0 && y == 0 &&
-                          pixelReadCache->dataSize == srcDataSize &&
-                          pixelReadCache->framebuffer == framebuffer &&
-                         (renderer->frameCount-pixelReadCache->frameIndex) <= PIXEL_READ_CACHE_SKIP_FRAMES) {
-        memcpy(pixels, pixelReadCache->data, srcDataSize);
+    bool cacheable = !pixelPackBuffer && format == GL_RGBA && type == GL_UNSIGNED_BYTE;
+    if (cacheable && pixelReadCache && x == 0 && y == 0 &&
+        pixelReadCache->dataSize == srcDataSize &&
+        pixelReadCache->framebuffer == framebuffer &&
+        (renderer->frameCount-pixelReadCache->frameIndex) <= PIXEL_READ_CACHE_SKIP_FRAMES) {
+        if (pixels) memcpy(pixels, pixelReadCache->data, (size_t)srcDataSize);
         return;
     }
-
-    GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     bool convert = format != GL_RGBA && format != GL_BGRA;
     if (pixelPackBuffer && convert) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
-    char* srcData = convert ? malloc(srcDataSize) : pixels;
+    char* srcData = convert ? malloc((size_t)srcDataSize) : pixels;
+    if (convert && !srcData) {
+        if (pixelPackBuffer) glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
+        return;
+    }
     glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, srcData);
 
-    if (x == 0 && y == 0 && width <= 256 && height <= 256 && !convert) {
+    if (cacheable && x == 0 && y == 0 && width <= 256 && height <= 256) {
         if (!pixelReadCache) renderer->pixelReadCache = pixelReadCache = calloc(1, sizeof(PixelReadCache));
-        if (srcDataSize != pixelReadCache->dataSize) {
-            MEMFREE(pixelReadCache->data);
-            pixelReadCache->data = malloc(srcDataSize);
-            pixelReadCache->dataSize = srcDataSize;
+        if (!pixelReadCache) {
+            freePixelReadCache(renderer);
         }
-        pixelReadCache->framebuffer = framebuffer;
-        pixelReadCache->frameIndex = renderer->frameCount;
-        memcpy(pixelReadCache->data, srcData, srcDataSize);
+        else if (srcDataSize != pixelReadCache->dataSize) {
+            MEMFREE(pixelReadCache->data);
+            pixelReadCache->data = malloc((size_t)srcDataSize);
+            pixelReadCache->dataSize = pixelReadCache->data ? srcDataSize : 0;
+        }
+        if (pixelReadCache->data) {
+            pixelReadCache->framebuffer = framebuffer;
+            pixelReadCache->frameIndex = renderer->frameCount;
+            memcpy(pixelReadCache->data, srcData, (size_t)srcDataSize);
+        }
+        else freePixelReadCache(renderer);
     }
     else freePixelReadCache(renderer);
 

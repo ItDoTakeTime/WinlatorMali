@@ -2464,9 +2464,19 @@ void gd_handle_glReadPixels(GLContext* context) {
     GLintptr offset = pixelPackBuffer ? ArrayBuffer_getInt(&context->inputBuffer) : 0;
     if (width < 0 || height < 0) {
         if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        if (!pixelPackBuffer) {
+            int imageSize = 0;
+            gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
+        }
         return;
     }
-    if (width == 0 || height == 0) return;
+    if (width == 0 || height == 0) {
+        if (!pixelPackBuffer) {
+            int imageSize = 0;
+            gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
+        }
+        return;
+    }
 
     if (pixelPackBuffer) {
         GLint packRowLength = 0;

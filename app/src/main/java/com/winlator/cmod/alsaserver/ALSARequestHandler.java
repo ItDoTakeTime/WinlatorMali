@@ -61,6 +61,11 @@ public class ALSARequestHandler implements RequestHandler {
                 break;
             case RequestCodes.WRITE:
                 if (requestLength == 0) break;
+                int frameBytes = alsaClient.getChannelCount() * alsaClient.getDataType().byteCount;
+                if (frameBytes <= 0 || requestLength % frameBytes != 0 ||
+                        requestLength > alsaClient.getBufferSizeInBytes()) {
+                    throw new IOException("Invalid ALSA PCM write size");
+                }
                 ByteBuffer buffer = alsaClient.getSharedBuffer();
                 if (buffer != null) {
                     if (requestLength > buffer.capacity()) throw new IOException("ALSA shared write exceeds buffer");

@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include <limits.h>
 #include <string.h>
 #include <malloc.h>
 #include <stdlib.h>
@@ -460,8 +461,48 @@ int SparseArray_indexOfKey(SparseArray* sparseArray, int key) {
     SPARSEARRAY_BINARY_SEARCH(sparseArray, key, int);
 }
 
+bool SparseArray_tryPut(SparseArray* sparseArray, int key, void* value) {
+    if (!sparseArray) return false;
+
+    int index = SparseArray_indexOfKey(sparseArray, key);
+    if (index >= 0) {
+        sparseArray->entries[index].value = value;
+        return true;
+    }
+
+    if (sparseArray->size == INT_MAX) return false;
+    int targetSize = sparseArray->size + 1;
+    if (targetSize > sparseArray->capacity) {
+        int newCapacity = sparseArray->capacity < DEFAULT_ARRAY_CAPACITY
+            ? DEFAULT_ARRAY_CAPACITY
+            : sparseArray->capacity + (sparseArray->capacity >> 1);
+        if (newCapacity < targetSize) newCapacity = targetSize;
+        if (newCapacity <= sparseArray->capacity ||
+            (size_t)newCapacity > SIZE_MAX / sizeof(SparseArray_Entry)) return false;
+
+        SparseArray_Entry* entries = realloc(
+            sparseArray->entries, (size_t)newCapacity * sizeof(SparseArray_Entry));
+        if (!entries) return false;
+
+        memset(entries + sparseArray->capacity, 0,
+               (size_t)(newCapacity - sparseArray->capacity) * sizeof(SparseArray_Entry));
+        sparseArray->entries = entries;
+        sparseArray->capacity = newCapacity;
+    }
+
+    index = ~index;
+    if (index < sparseArray->size) {
+        memmove(sparseArray->entries + index + 1, sparseArray->entries + index,
+                (size_t)(sparseArray->size - index) * sizeof(SparseArray_Entry));
+    }
+    sparseArray->entries[index].key = key;
+    sparseArray->entries[index].value = value;
+    sparseArray->size = targetSize;
+    return true;
+}
+
 void SparseArray_put(SparseArray* sparseArray, int key, void* value) {
-    SPARSEARRAY_PUT(SparseArray, sparseArray, key, value);
+    SparseArray_tryPut(sparseArray, key, value);
 }
 
 void* SparseArray_get(SparseArray* sparseArray, int key) {

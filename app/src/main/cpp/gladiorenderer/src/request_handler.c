@@ -210,7 +210,10 @@ void gd_handle_glBindTexture(GLContext* context) {
 void gd_handle_glBindVertexArray(GLContext* context) {
     GLuint array = ArrayBuffer_getInt(&context->inputBuffer);
 
-    GLVertexArrayObject_setBound(&currentRenderer->clientState, array);
+    if (!GLVertexArrayObject_setBound(&currentRenderer->clientState, array)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_OUT_OF_MEMORY;
+        return;
+    }
     glBindVertexArray(array);
 }
 

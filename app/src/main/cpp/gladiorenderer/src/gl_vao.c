@@ -49,16 +49,21 @@ void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index
     }
 }
 
-void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id) {
+bool GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id) {
     if (id > 0) {
         GLVertexArrayObject* vao = SparseArray_get(&clientState->vertexArrays, id);
         if (!vao) {
             vao = calloc(1, sizeof(GLVertexArrayObject));
-            SparseArray_put(&clientState->vertexArrays, id, vao);
+            if (!vao) return false;
+            if (!SparseArray_tryPut(&clientState->vertexArrays, id, vao)) {
+                free(vao);
+                return false;
+            }
         }
         clientState->vao = vao;
     }
     else clientState->vao = &clientState->defaultVAO;
+    return true;
 }
 
 void GLVertexArrayObject_deleteLocked(GLClientState* clientState, GLuint id) {

@@ -50,7 +50,11 @@ bool GLBuffer_bind(GLenum target, GLuint id) {
             return false;
         }
         buffer->id = id;
-        SparseArray_put(clientState->buffers, id, buffer);
+        if (!SparseArray_tryPut(clientState->buffers, id, buffer)) {
+            free(buffer);
+            GLX_CONTEXT_UNLOCK();
+            return false;
+        }
     }
     if (previous != buffer) {
         clientState->vao->buffer[index] = buffer;

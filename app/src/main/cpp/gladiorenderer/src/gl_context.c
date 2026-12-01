@@ -1,3 +1,4 @@
+#include <limits.h>
 #include "gl_context.h"
 #include "gl_renderer.h"
 #include "gl_dsa.h"
@@ -172,9 +173,9 @@ static void* requestHandlerThread(void* param) {
 
                 if (glxContext && context->glxContext != glxContext) {
                     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+                    destroyDisplayBuffer();
                     if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, glxContext->eglContext) == EGL_TRUE) {
                         GLXContext* previousContext = context->glxContext;
-                        destroyDisplayBuffer();
                         context->glxContext = glxContext;
                         currentRenderer = &glxContext->renderer;
                         GLRenderer_resetFrameCount(currentRenderer);

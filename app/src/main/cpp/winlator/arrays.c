@@ -96,12 +96,21 @@ void ArrayBuffer_putBytes(ArrayBuffer* arrayBuffer, const void* bytes, int size)
 }
 
 void ArrayBuffer_putString(ArrayBuffer* arrayBuffer, const char* string, ...) {
-    char buffer[strlen(string) + 128];
-    va_list valist;
-    va_start(valist, string);
-    vsprintf(buffer, string, valist);
-    va_end(valist);
-    ArrayBuffer_putBytes(arrayBuffer, buffer, strlen(buffer));
+    if (!arrayBuffer || !string) return;
+    va_list args;
+    va_start(args, string);
+    va_list measure;
+    va_copy(measure, args);
+    int length = vsnprintf(NULL, 0, string, measure);
+    va_end(measure);
+    if (length < 0 || length == INT_MAX) { va_end(args); return; }
+    size_t bufferSize = (size_t)length + 1;
+    char* buffer = malloc(bufferSize);
+    if (!buffer) { va_end(args); return; }
+    int written = vsnprintf(buffer, bufferSize, string, args);
+    va_end(args);
+    if (written == length) ArrayBuffer_putBytes(arrayBuffer, buffer, length);
+    free(buffer);
 }
 
 char ArrayBuffer_get(ArrayBuffer* arrayBuffer) {

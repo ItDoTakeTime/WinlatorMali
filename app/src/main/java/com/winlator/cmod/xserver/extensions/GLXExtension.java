@@ -310,7 +310,10 @@ public class GLXExtension implements Extension {
             else if (name == GLXEnums.GLX_CONTEXT_MINOR_VERSION_ARB) glMinorVersion = value;
         }
 
-        boolean success = glMajorVersion >= 1;
+        // Gladio exposes an OpenGL ES 3 context through this GLX compatibility layer.
+        // Do not claim desktop GL versions newer than the supported 3.3 compatibility ceiling.
+        boolean success = glMajorVersion >= 1 &&
+            (glMajorVersion < 3 || (glMajorVersion == 3 && glMinorVersion <= 3));
         Log.i("GLXExtension", "createContextAttribsARB: requested GL " + glMajorVersion + "." + glMinorVersion + ", contextId=" + contextId + ", fbConfigId=" + fbConfigId + ", success=" + success);
         if (success) createGLXContextForClient(client, contextId, shareContext);
         else Log.w("GLXExtension", "createContextAttribsARB: rejected GL version " + glMajorVersion + "." + glMinorVersion);

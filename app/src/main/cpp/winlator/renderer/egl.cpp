@@ -789,22 +789,31 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
     }
 
     if (drawable->glTexture == nullptr) {
-        if (drawable->ahb != nullptr)
+        if (drawable->ahb != nullptr && nativeBufferImportSupported)
             drawable->glTexture = allocateTextureDirect(drawable->ahb);
-        else if (drawable->data != nullptr) {
+
+        // Fall back when the OEM EGL driver rejects this buffer's EGLImage import.
+        if (drawable->glTexture == nullptr && drawable->data != nullptr) {
             drawable->glTexture = allocateTexture(drawable->width, drawable->height);
-            if (drawable->glTexture == nullptr)
-                return;
+            if (drawable->glTexture == nullptr) return;
             drawable->glTexture->isDirty = true;
         }
+        if (drawable->glTexture == nullptr) return;
     }
     else if (drawable->glTexture->sizeChanged) {
-        bool resized = drawable->ahb != nullptr
+        bool resized = drawable->ahb != nullptr && nativeBufferImportSupported
             ? reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb)
-            : reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
-        if (!resized)
-            return;
-        drawable->glTexture->isDirty = drawable->ahb == nullptr;
+            : drawable->ahb == nullptr && reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
+
+        if (!resized && drawable->data != nullptr) {
+            destroyTexture(drawable->glTexture.get());
+            drawable->glTexture = allocateTexture(drawable->width, drawable->height);
+            if (drawable->glTexture == nullptr) return;
+            drawable->glTexture->isDirty = true;
+            resized = true;
+        }
+        if (!resized) return;
+        if (drawable->ahb == nullptr) drawable->glTexture->isDirty = true;
         drawable->glTexture->sizeChanged = false;
     }
 

@@ -81,17 +81,17 @@ public class XOutputStream {
         if (buffer.position() != 0) {
             buffer.flip();
 
+            int fdToSend = ancillaryFd;
+            if (fdToSend != -1) ancillaryFd = -1;
+
             try {
-                if (ancillaryFd != -1) {
-                    int fdToSend = ancillaryFd;
-                    ancillaryFd = -1;
-                    clientSocket.sendAncillaryMsg(buffer, fdToSend);
-                }
+                if (fdToSend != -1) clientSocket.sendAncillaryMsg(buffer, fdToSend);
                 else clientSocket.write(buffer);
 
                 buffer.clear();
             }
             catch (IOException e) {
+                if (fdToSend != -1 && buffer.position() == 0) ancillaryFd = fdToSend;
                 buffer.compact();
                 throw e;
             }

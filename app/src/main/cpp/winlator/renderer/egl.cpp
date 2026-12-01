@@ -60,6 +60,24 @@ static bool hasEGLExtension(EGLDisplay display, const char *name) {
     return false;
 }
 
+static bool lockDrawableForCpuRead(Drawable *drawable) {
+    if (!drawable || !drawable->ahb) return false;
+    if (drawable->cpuLocked && drawable->cpuData) {
+        drawable->data = drawable->cpuData;
+        return true;
+    }
+    AHardwareBuffer_Desc desc{};
+    AHardwareBuffer_describe(drawable->ahb, &desc);
+    uint64_t usage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK;
+    if (usage == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER) return false;
+    void *pixels = nullptr;
+    if (AHardwareBuffer_lock(drawable->ahb, usage, -1, nullptr, &pixels) != 0 || !pixels) return false;
+    drawable->cpuData = pixels;
+    drawable->cpuLocked = true;
+    drawable->data = pixels;
+    return true;
+}
+
 void EGLRenderer::start() {
     std::lock_guard<std::mutex> lifecycleLock(threadLifecycleLock);
     auto lock = renderLock.lock();
@@ -792,57 +810,59 @@ void EGLRenderer::renderCursor() {
 }
 
 void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow) {
-    if (drawable == nullptr)
-        return;
+    if (drawable == nullptr) return;
 
-    // A resized window keeps showing its previous frame until the client redraws,
-    // with a short timeout for clients that never do.
     if (drawable->pendingAhb != nullptr) {
         int64_t now = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-        if (now - drawable->pendingSince > PENDING_BUFFER_TIMEOUT_NS)
-            applyPendingBuffer(drawable);
+        if (now - drawable->pendingSince > PENDING_BUFFER_TIMEOUT_NS) applyPendingBuffer(drawable);
     }
 
-    if (drawable->glTexture == nullptr) {
-        if (drawable->ahb != nullptr && nativeBufferImportSupported)
-            drawable->glTexture = allocateTextureDirect(drawable->ahb);
+    if (drawable->ahb != nullptr) waitReadbackFence(drawable->ahb);
 
-        // Fall back when the OEM EGL driver rejects this buffer's EGLImage import.
-        if (drawable->glTexture == nullptr && drawable->data != nullptr) {
+    if (drawable->glTexture == nullptr) {
+        if (drawable->ahb != nullptr && !drawable->directImportFailed) {
+            if (nativeBufferImportSupported)
+                drawable->glTexture = allocateTextureDirect(drawable->ahb);
+            if (drawable->glTexture == nullptr) drawable->directImportFailed = true;
+        }
+        if (drawable->glTexture == nullptr && drawable->ahb != nullptr && lockDrawableForCpuRead(drawable)) {
             drawable->glTexture = allocateTexture(drawable->width, drawable->height);
-            if (drawable->glTexture == nullptr) return;
-            drawable->glTexture->isDirty = true;
+            if (drawable->glTexture != nullptr) drawable->glTexture->isDirty = true;
+        }
+        else if (drawable->glTexture == nullptr && drawable->ahb == nullptr && drawable->data != nullptr) {
+            drawable->glTexture = allocateTexture(drawable->width, drawable->height);
+            if (drawable->glTexture != nullptr) drawable->glTexture->isDirty = true;
         }
         if (drawable->glTexture == nullptr) return;
     }
     else if (drawable->glTexture->sizeChanged) {
-        bool resized = drawable->ahb != nullptr && nativeBufferImportSupported
-            ? reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb)
-            : drawable->ahb == nullptr && reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
-
-        if (!resized && drawable->data != nullptr) {
-            destroyTexture(drawable->glTexture.get());
-            drawable->glTexture = allocateTexture(drawable->width, drawable->height);
-            if (drawable->glTexture == nullptr) return;
-            drawable->glTexture->isDirty = true;
-            resized = true;
+        bool resized = false;
+        if (drawable->ahb != nullptr) {
+            if (nativeBufferImportSupported && !drawable->directImportFailed)
+                resized = reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb);
+            if (!resized) {
+                drawable->directImportFailed = true;
+                if (!lockDrawableForCpuRead(drawable)) return;
+                destroyTexture(drawable->glTexture.get());
+                drawable->glTexture = allocateTexture(drawable->width, drawable->height);
+                if (drawable->glTexture == nullptr) return;
+                drawable->glTexture->isDirty = true;
+                resized = true;
+            }
+        }
+        else {
+            resized = reallocateTexture(drawable->glTexture.get(), drawable->width, drawable->height);
+            if (resized) drawable->glTexture->isDirty = true;
         }
         if (!resized) return;
-        if (drawable->ahb == nullptr) drawable->glTexture->isDirty = true;
         drawable->glTexture->sizeChanged = false;
     }
 
-    if (drawable->glTexture == nullptr || drawable->glTexture->id == 0)
-        return;
-
+    if (drawable->glTexture == nullptr || drawable->glTexture->id == 0) return;
     if (drawable->glTexture->isDirty) {
-        if (!updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data))
-            return;
+        if (!updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data)) return;
         drawable->glTexture->isDirty = false;
     }
-
-    if (drawable->ahb != nullptr)
-        waitReadbackFence(drawable->ahb);
 
     XForm::set(tmpXForm1, x, y, drawable->width, drawable->height);
     XForm::multiply(tmpXForm1, tmpXForm1, tmpXForm2);

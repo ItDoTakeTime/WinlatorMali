@@ -320,11 +320,17 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
     }
     context->eglContext = eglContext;
     context->renderer.contextId = contextId;
-    GLVertexArrayObject_setBound(&context->renderer.clientState, 0);
-    GLClientState_init(&context->renderer.clientState, sharedContext ? &sharedContext->renderer.clientState : NULL);
 
     GLX_CONTEXT_LOCK();
-    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
+    if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext) != EGL_TRUE) {
+        GLX_CONTEXT_UNLOCK();
+        eglDestroyContext(eglDisplay, context->eglContext);
+        free(context);
+        return NULL;
+    }
+
+    GLVertexArrayObject_setBound(&context->renderer.clientState, 0);
+    GLClientState_init(&context->renderer.clientState, sharedContext ? &sharedContext->renderer.clientState : NULL);
     GLRenderer_initOnEGLContext(&context->renderer);
     eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     GLX_CONTEXT_UNLOCK();

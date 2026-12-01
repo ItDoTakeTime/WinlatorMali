@@ -88,6 +88,7 @@ int main(void) {
     assert(!RingBuffer_writev3(&ring, firstSegment, sizeof(firstSegment),
                                secondSegment, sizeof(secondSegment), NULL, 1));
     assert(!RingBuffer_writev3(&ring, header, UINT32_MAX, payload, 1, thirdSegment, 1));
+    assert(!RingBuffer_writev3(&ring, header, 1, payload, UINT32_MAX - 1u, thirdSegment, 1));
     assert(!RingBuffer_writev3(&ring, header, sizeof(header), payload, sizeof(payload),
                                thirdSegment, sizeof(thirdSegment)));
     assert(RingBuffer_getTail(&ring) == 20u);

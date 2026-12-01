@@ -36,10 +36,15 @@ public class XClientRequestHandler implements RequestHandler {
         XInputStream inputStream = client.getInputStream();
         XOutputStream outputStream = client.getOutputStream();
 
-        if (xClient.isAuthenticated()) {
-            return handleNormalRequest(xClient, inputStream, outputStream);
+        try {
+            if (xClient.isAuthenticated()) {
+                return handleNormalRequest(xClient, inputStream, outputStream);
+            }
+            else return handleAuthRequest(xClient, inputStream, outputStream);
         }
-        else return handleAuthRequest(xClient, inputStream, outputStream);
+        catch (java.nio.BufferUnderflowException | IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException e) {
+            throw new IOException("Malformed X11 request from client.", e);
+        }
     }
 
     private void sendServerInformation(XClient client, XOutputStream outputStream) throws IOException {
@@ -133,7 +138,7 @@ public class XClientRequestHandler implements RequestHandler {
         inputStream.skip(1);
 
         short majorVersion = inputStream.readShort();
-        if (majorVersion != 11) throw new UnsupportedOperationException("Unsupported major X protocol version "+majorVersion+".");
+        if (majorVersion != 11) throw new IOException("Unsupported X11 protocol major version: " + majorVersion);
 
         inputStream.skip(2);
         int nameLength = inputStream.readUnsignedShort();

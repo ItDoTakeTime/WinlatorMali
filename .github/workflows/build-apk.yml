@@ -116,6 +116,12 @@ jobs:
             sleep $((attempt * 10))
           done
 
+      - name: Run benchmark capture shell tests
+        run: |
+          bash -n tools/benchmark/capture_launch_metrics.sh
+          bash -n tools/benchmark/test_capture_launch_metrics.sh
+          timeout 15s bash tools/benchmark/test_capture_launch_metrics.sh
+
       - name: Run benchmark parser unit tests
         run: python3 -m unittest discover -s tools/benchmark -p 'test_*.py' -v
 

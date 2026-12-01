@@ -17,7 +17,7 @@ The script starts filtered logcat capture without clearing the device log buffer
 
     ANDROID_SERIAL=DEVICE_SERIAL bash tools/benchmark/capture_launch_metrics.sh run-a.log run-a.csv
 
-The selected serial is now used for both the device preflight and logcat stream, so multi-device ADB setups do not fail the preflight with an ambiguous-device error.
+The selected serial is now used for both the device preflight and logcat stream, so multi-device ADB setups do not fail the preflight with an ambiguous-device error. If logcat exits before you stop the capture with Ctrl-C or SIGTERM (for example, after an ADB/device disconnect), the script fails instead of silently treating a partial log as a complete capture.
 
 To parse an existing capture:
 

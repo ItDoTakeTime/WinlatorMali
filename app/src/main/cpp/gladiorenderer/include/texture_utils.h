@@ -125,6 +125,9 @@ static inline int computeTexImageDataSize(uint32_t format, uint32_t type, uint32
         case GL_RGBA: case GL_BGRA: case GL_RGBA_INTEGER: case GL_BGRA_INTEGER:
             channels = 4;
             break;
+        case GL_DEPTH_COMPONENT: case GL_STENCIL_INDEX: case GL_DEPTH_STENCIL:
+            channels = 1;
+            break;
         default:
             return 0;
     }
@@ -146,11 +149,21 @@ static inline int computeTexImageDataSize(uint32_t format, uint32_t type, uint32
             channels = 1;
             bytesPerPixel = 2;
             break;
+        case GL_UNSIGNED_INT_2_10_10_10_REV: case GL_INT_2_10_10_10_REV:
+        case GL_UNSIGNED_INT_10F_11F_11F_REV: case GL_UNSIGNED_INT_5_9_9_9_REV:
+        case GL_UNSIGNED_INT_24_8:
+            channels = 1;
+            bytesPerPixel = 4;
+            break;
+        case GL_FLOAT_32_UNSIGNED_INT_24_8_REV:
+            channels = 1;
+            bytesPerPixel = 8;
+            break;
         case GL_UNSIGNED_INT: case GL_INT: case GL_FLOAT:
             bytesPerPixel = 4;
             break;
         case GL_UNSIGNED_INT_8_8_8_8: case GL_UNSIGNED_INT_8_8_8_8_REV:
-        case GL_UNSIGNED_INT_10_10_10_2:
+        case GL_UNSIGNED_INT_10_10_10_2: case GL_UNSIGNED_INT_2_10_10_10_REV:
             channels = 1;
             bytesPerPixel = 4;
             break;

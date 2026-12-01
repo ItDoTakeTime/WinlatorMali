@@ -400,6 +400,13 @@ void destroyGLContext(JNIEnv* env, GLContext* context) {
 
 static void destroyGLXContextLocked(GLXContext* context) {
     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    EGLDisplay previousDisplay = eglGetCurrentDisplay();
+    EGLContext previousEGLContext = eglGetCurrentContext();
+    EGLSurface previousDrawSurface = eglGetCurrentSurface(EGL_DRAW);
+    EGLSurface previousReadSurface = eglGetCurrentSurface(EGL_READ);
+    bool restorePreviousBinding = previousDisplay != EGL_NO_DISPLAY &&
+                                  previousEGLContext != EGL_NO_CONTEXT &&
+                                  previousEGLContext != context->eglContext;
     GLRenderer* previousRenderer = currentRenderer;
     EGLBoolean current = eglMakeCurrent(eglDisplay, getGLXSurface(context), getGLXSurface(context), context->eglContext);
     if (current == EGL_TRUE) {
@@ -419,6 +426,7 @@ static void destroyGLXContextLocked(GLXContext* context) {
         if (sharedContext->references > 0) sharedContext->references--;
         if (sharedContext->references != 0 || !sharedContext->destroyRequested) break;
 
+        if (sharedContext->eglContext == previousEGLContext) restorePreviousBinding = false;
         EGLBoolean sharedCurrent = eglMakeCurrent(eglDisplay, getGLXSurface(sharedContext), getGLXSurface(sharedContext), sharedContext->eglContext);
         if (sharedCurrent == EGL_TRUE) {
             GLRenderer* savedRenderer = currentRenderer;
@@ -433,6 +441,13 @@ static void destroyGLXContextLocked(GLXContext* context) {
         GLXContext* parent = sharedContext->sharedContext;
         free(sharedContext);
         sharedContext = parent;
+    }
+
+    if (restorePreviousBinding) {
+        if (eglMakeCurrent(previousDisplay, previousDrawSurface, previousReadSurface, previousEGLContext) != EGL_TRUE) {
+            EGLint error = eglGetError();
+            println("gladio: failed to restore EGL context after GLX destruction, error=0x%x", error);
+        }
     }
 }
 

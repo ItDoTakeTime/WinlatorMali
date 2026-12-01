@@ -209,14 +209,16 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
     bool requested_shm = server->use_shm;
     android_aserver_release_shm(server);
     char channels = (char)io->channels;
-    int request_length = 10;
-    char request_data[MIN_REQUEST_LENGTH + 10];
+    int request_length = 11;
+    char request_data[MIN_REQUEST_LENGTH + 11];
+    unsigned char request_shared_memory = requested_shm ? 1 : 0;
     request_data[0] = REQUEST_CODE_PREPARE;
     memcpy(request_data + 1, &request_length, 4);
     memcpy(request_data + 5, &channels, 1);
     memcpy(request_data + 6, &data_type, 1);
     memcpy(request_data + 7, &io->rate, 4);
     memcpy(request_data + 11, &io->buffer_size, 4);
+    memcpy(request_data + 15, &request_shared_memory, 1);
 
     int result = android_aserver_write_full(server->fd, request_data, sizeof(request_data));
     if (result < 0) return result;

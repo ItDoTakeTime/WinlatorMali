@@ -46,7 +46,7 @@ public class ALSARequestHandler implements RequestHandler {
                 else alsaClient.start();
                 break;
             case RequestCodes.PREPARE:
-                if (requestLength != 10) throw new IOException("Invalid ALSA PREPARE length");
+                if (requestLength != 11) throw new IOException("Invalid ALSA PREPARE length");
                 if (inputStream.available() < requestLength) {
                     inputStream.setActivePosition(requestStart);
                     return false;
@@ -63,9 +63,10 @@ public class ALSARequestHandler implements RequestHandler {
                 alsaClient.setDataType(ALSAClient.DataType.values()[dataType]);
                 alsaClient.setSampleRate(inputStream.readInt());
                 alsaClient.setBufferSize(inputStream.readInt());
+                boolean requestSharedMemory = inputStream.readUnsignedByte() != 0;
                 alsaClient.prepare();
 
-                createSharedMemory(alsaClient, outputStream);
+                createSharedMemory(alsaClient, outputStream, requestSharedMemory);
                 break;
             case RequestCodes.WRITE:
                 if (requestLength == 0) break;
@@ -101,8 +102,8 @@ public class ALSARequestHandler implements RequestHandler {
         return true;
     }
 
-    private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream) throws IOException {
-        int size = alsaClient.getBufferSizeInBytes();
+    private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream, boolean requested) throws IOException {
+        int size = requested ? alsaClient.getBufferSizeInBytes() : 0;
         int fd = -1;
         boolean sharedMemoryReady = false;
 

@@ -178,7 +178,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             }
 
             fdTransferred = true;
-            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window);
+            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window, stride);
         }
         finally {
             if (!fdTransferred) XConnectorEpoll.closeFd(fd);

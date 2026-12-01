@@ -2472,10 +2472,14 @@ void gd_handle_glProgramStringARB(GLContext* context) {
     GLenum target = ArrayBuffer_getInt(&context->inputBuffer);
     GLenum format = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei len = ArrayBuffer_getInt(&context->inputBuffer);
+    if (len < 0 || len > ArrayBuffer_available(&context->inputBuffer)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return;
+    }
     char* string = context->inputBuffer.buffer + context->inputBuffer.position;
 
     ARBProgram* program = ARBProgram_getBound(target);
-    ARBProgram_setSource(program, format, string, len);
+    ARBProgram_setSource(program, format, string, (GLuint)len);
 }
 
 void gd_handle_glProvokingVertex(GLContext* context) {

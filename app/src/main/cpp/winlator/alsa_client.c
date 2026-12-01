@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <aaudio/AAudio.h>
 #include <jni.h>
 

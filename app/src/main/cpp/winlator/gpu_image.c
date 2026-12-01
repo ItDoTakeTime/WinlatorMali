@@ -110,8 +110,7 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
     if (desc.width == 0 || desc.height == 0 || desc.layers != 1 || desc.stride == 0 ||
         desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
         (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
-        (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT_MAX ||
-        false) {
+        (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT_MAX) {
         printf("Unsupported AHardwareBuffer descriptor\\n");
         return NULL;
     }

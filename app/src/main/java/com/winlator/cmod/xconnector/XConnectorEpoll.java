@@ -127,23 +127,28 @@ public class XConnectorEpoll implements Runnable {
 
     public void killConnection(Client client) {
         client.connected = false;
-        connectionHandler.handleConnectionShutdown(client);
         if (multithreadedClients) {
             if (Thread.currentThread() != client.pollThread) {
                 client.requestShutdown();
 
-                while (client.pollThread.isAlive()) {
+                boolean interrupted = false;
+                while (client.pollThread != null && client.pollThread.isAlive()) {
                     try {
                         client.pollThread.join();
                     }
-                    catch (InterruptedException e) {}
+                    catch (InterruptedException e) {
+                        interrupted = true;
+                    }
                 }
 
                 client.pollThread = null;
+                if (interrupted) Thread.currentThread().interrupt();
             }
             closeFd(client.shutdownFd);
         }
         else removeFdFromEpoll(epollFd, client.clientSocket.fd);
+
+        connectionHandler.handleConnectionShutdown(client);
         closeFd(client.clientSocket.fd);
         connectedClients.remove(client.clientSocket.fd);
     }

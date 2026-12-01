@@ -1157,11 +1157,18 @@ void gd_handle_glFlushMappedBufferRange(GLContext* context) {
     GLsizeiptr length = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    if (buffer) {
-        if (buffer->mappedData) {
-            void* dstData = glMapBufferRange(target, offset, length, GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
+    if (buffer && buffer->mappedData) {
+        GLint gpuBufferSize = 0;
+        glGetBufferParameteriv(target, GL_BUFFER_SIZE, &gpuBufferSize);
+        if (!gd_pbo_range_valid(true, buffer->size, length, offset) ||
+            !gd_pbo_range_valid(true, gpuBufferSize, length, offset)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        }
+        else if (length > 0) {
+            void* dstData = glMapBufferRange(target, offset, length,
+                                             GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
             if (dstData) {
-                memcpy(dstData, buffer->mappedData + offset, length);
+                memcpy(dstData, buffer->mappedData + offset, (size_t)length);
                 glUnmapBuffer(target);
             }
         }

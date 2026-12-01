@@ -62,27 +62,24 @@ public class ALSAClient {
 
     public void start() {
         if (streamPtr > 0 && !playing) {
-            start(streamPtr);
-            playing = true;
+            playing = start(streamPtr) == 0;
         }
     }
 
     public void stop() {
         if (streamPtr > 0 && playing) {
-            stop(streamPtr);
-            playing = false;
+            if (stop(streamPtr) == 0) playing = false;
         }
     }
 
     public void pause() {
-        if (streamPtr > 0) {
-            pause(streamPtr);
-            playing = false;
+        if (streamPtr > 0 && playing) {
+            if (pause(streamPtr) == 0) playing = false;
         }
     }
 
     public void drain() {
-        if (streamPtr > 0) flush(streamPtr);
+        if (streamPtr > 0 && !playing) flush(streamPtr);
     }
 
     public void writeDataToStream(ByteBuffer data) {
@@ -165,13 +162,13 @@ public class ALSAClient {
 
     private native int write(long streamPtr, ByteBuffer buffer, int numFrames);
 
-    private native void start(long streamPtr);
+    private native int start(long streamPtr);
 
-    private native void stop(long streamPtr);
+    private native int stop(long streamPtr);
 
-    private native void pause(long streamPtr);
+    private native int pause(long streamPtr);
 
-    private native void flush(long streamPtr);
+    private native int flush(long streamPtr);
 
     private native void close(long streamPtr);
 }

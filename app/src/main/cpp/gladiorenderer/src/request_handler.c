@@ -2461,14 +2461,14 @@ void gd_handle_glReadPixels(GLContext* context) {
     GLenum type = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
-    if (pixelPackBuffer) {
-        GLintptr offset = ArrayBuffer_getInt(&context->inputBuffer);
-        if (width < 0 || height < 0) {
-            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
-            return;
-        }
-        if (width == 0 || height == 0) return;
+    GLintptr offset = pixelPackBuffer ? ArrayBuffer_getInt(&context->inputBuffer) : 0;
+    if (width < 0 || height < 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return;
+    }
+    if (width == 0 || height == 0) return;
 
+    if (pixelPackBuffer) {
         GLint packRowLength = 0;
         GLint packSkipPixels = 0;
         GLint packSkipRows = 0;

@@ -163,7 +163,7 @@ static inline int computeTexImageDataSize(uint32_t format, uint32_t type, uint32
             bytesPerPixel = 4;
             break;
         case GL_UNSIGNED_INT_8_8_8_8: case GL_UNSIGNED_INT_8_8_8_8_REV:
-        case GL_UNSIGNED_INT_10_10_10_2: case GL_UNSIGNED_INT_2_10_10_10_REV:
+        case GL_UNSIGNED_INT_10_10_10_2:
             channels = 1;
             bytesPerPixel = 4;
             break;

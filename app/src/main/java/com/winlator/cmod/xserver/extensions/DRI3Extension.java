@@ -111,57 +111,78 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
     private void pixmapFromBuffer(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         int pixmapId = inputStream.readInt();
         int windowId = inputStream.readInt();
-        int size = inputStream.readInt();
+        long size = inputStream.readUnsignedInt();
         int width = inputStream.readUnsignedShort();
         int height = inputStream.readUnsignedShort();
         int stride = inputStream.readUnsignedShort();
-        byte depth = inputStream.readByte();
+        int depth = inputStream.readUnsignedByte();
         inputStream.skip(1);
 
-        Window window = client.xServer.windowManager.getWindow(windowId);
-        if (window == null) throw new BadWindow(windowId);
-
-        Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
-        if (pixmap != null) throw new BadIdChoice(pixmapId);
-
         int fd = inputStream.getAncillaryFd();
-        if (width == 0 || height == 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE || stride < width * 4L || size <= 0 || (long)size < (long)stride * height) {
-            XConnectorEpoll.closeFd(fd);
-            throw new BadValue(pixmapId);
+        boolean fdTransferred = false;
+        try {
+            Window window = client.xServer.windowManager.getWindow(windowId);
+            if (window == null) throw new BadWindow(windowId);
+            Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
+            if (pixmap != null) throw new BadIdChoice(pixmapId);
+            if (fd < 0 || width <= 0 || height <= 0 || stride < (long)width * 4L ||
+                size == 0 || size < (long)stride * height ||
+                client.xServer.pixmapManager.getVisualForDepth((byte)depth) == null) {
+                throw new BadValue(pixmapId);
+            }
+            fdTransferred = true;
+            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window);
         }
-        pixmapFromHardwareBuffer(client, pixmapId, width, height, depth, fd, window);
+        finally {
+            if (!fdTransferred) XConnectorEpoll.closeFd(fd);
+        }
     }
 
     private void pixmapFromBuffers(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        Log.d("Dri3", "Received pixmap from buffers");
         int pixmapId = inputStream.readInt();
-        Log.d("Dri3", "Read pixmap id " + pixmapId);
         int windowId = inputStream.readInt();
-        Log.d("Dri3", "Read window id " + windowId);
-        inputStream.skip(4);
-        short width = inputStream.readShort();
-        Log.d("Dri3", "Read width " + width);
-        short height = inputStream.readShort();
-        Log.d("Dri3", "Read height " + height);
-        int stride = inputStream.readInt();
-        Log.d("Dri3", "Read stride " + stride);
-        int offset = inputStream.readInt();
-        Log.d("Dri3", "Read offset " + offset);
-        inputStream.skip(24);
-        byte depth = inputStream.readByte();
-        Log.d("Dri3", "Read depth " + depth);
+        int bufferCount = inputStream.readUnsignedByte();
         inputStream.skip(3);
-        long modifiers = inputStream.readLong();
-        Log.d("Dri3", "Read modifiers " + modifiers);
-        
-        Window window = client.xServer.windowManager.getWindow(windowId);
-        if (window == null) throw new BadWindow(windowId);
-        Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
-        if (pixmap != null) throw new BadIdChoice(pixmapId);
-        
-        int fd = inputStream.getAncillaryFd();
+        int width = inputStream.readUnsignedShort();
+        int height = inputStream.readUnsignedShort();
+        long stride = inputStream.readUnsignedInt();
+        long offset = inputStream.readUnsignedInt();
+        inputStream.skip(24);
+        int depth = inputStream.readUnsignedByte();
+        int bitsPerPixel = inputStream.readUnsignedByte();
+        inputStream.skip(2);
+        long modifier = inputStream.readLong();
 
-        pixmapFromHardwareBuffer(client, pixmapId, width, height, depth, fd, window);
+        int fd = -1;
+        boolean hasSingleBuffer = bufferCount == 1;
+        for (int i = 0; i < bufferCount; i++) {
+            int receivedFd = inputStream.getAncillaryFd();
+            if (i == 0 && hasSingleBuffer) fd = receivedFd;
+            else XConnectorEpoll.closeFd(receivedFd);
+        }
+
+        boolean fdTransferred = false;
+        try {
+            Window window = client.xServer.windowManager.getWindow(windowId);
+            if (window == null) throw new BadWindow(windowId);
+            Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
+            if (pixmap != null) throw new BadIdChoice(pixmapId);
+
+            // This importer currently accepts one linear, 32-bpp AHardwareBuffer plane only.
+            if (!hasSingleBuffer || fd < 0 || width <= 0 || height <= 0 ||
+                width > Short.MAX_VALUE || height > Short.MAX_VALUE ||
+                stride < (long)width * 4L || offset != 0 ||
+                bitsPerPixel != 32 || modifier != 0 ||
+                client.xServer.pixmapManager.getVisualForDepth((byte)depth) == null) {
+                throw new BadValue(pixmapId);
+            }
+
+            fdTransferred = true;
+            pixmapFromHardwareBuffer(client, pixmapId, width, height, (byte)depth, fd, window);
+        }
+        finally {
+            if (!fdTransferred) XConnectorEpoll.closeFd(fd);
+        }
     }
     
     private void pixmapFromHardwareBuffer(XClient client, int pixmapId, int width, int height, byte depth, int fd, Window window) throws IOException, XRequestError {

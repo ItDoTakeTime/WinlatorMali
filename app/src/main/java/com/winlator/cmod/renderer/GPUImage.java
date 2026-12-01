@@ -9,6 +9,8 @@ public class GPUImage {
     public int format = 5;
     private ByteBuffer virtualData;
     public short stride;
+    public int bufferWidth;
+    public int bufferHeight;
 
     static {
         System.loadLibrary("winlator");
@@ -47,21 +49,25 @@ public class GPUImage {
     }
 
     @Keep
-    private void setStride(short stride) {
+    private void setBufferInfo(short stride, int format, int width, int height) {
         this.stride = stride;
+        this.format = format;
+        this.bufferWidth = width;
+        this.bufferHeight = height;
     }
 
     public ByteBuffer getVirtualData() {
         return virtualData;
     }
 
-    /** Releases this reference; the native renderer keeps its own EGLImage reference until it drops the texture. */
+    /** Unlocks the CPU mapping and releases this AHardwareBuffer reference. */
     public void destroy() {
         if (hardwareBufferPtr != 0) {
+            if (virtualData != null) unlockHardwareBuffer(hardwareBufferPtr);
+            virtualData = null;
             destroyHardwareBuffer(hardwareBufferPtr);
             hardwareBufferPtr = 0;
         }
-        virtualData = null;
     }
 
     private native long hardwareBufferFromSocket(int fd);
@@ -69,6 +75,8 @@ public class GPUImage {
     private native long createHardwareBuffer(short width, short height);
 
     private native void destroyHardwareBuffer(long hardwareBufferPtr);
+
+    private native void unlockHardwareBuffer(long hardwareBufferPtr);
 
     private native ByteBuffer lockHardwareBuffer(long hardwareBufferPtr);
 }

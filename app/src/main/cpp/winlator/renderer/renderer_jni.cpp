@@ -50,13 +50,12 @@ static std::unique_ptr<struct Drawable> createDrawable(JNIEnv *env, jobject draw
         }
     }
 
-    // Drawables without a hardware buffer are uploaded from their CPU memory instead.
-    if (drawable->ahb == nullptr) {
-        jobject dataObj = env->GetObjectField(drawableObj, cache.drawableData);
-        if (dataObj != nullptr) {
-            drawable->data = env->GetDirectBufferAddress(dataObj);
-            env->DeleteLocalRef(dataObj);
-        }
+    // Keep a CPU mapping when available: it is the fallback if the vendor EGL driver
+    // rejects AHardwareBuffer-to-EGLImage import for this allocation.
+    jobject dataObj = env->GetObjectField(drawableObj, cache.drawableData);
+    if (dataObj != nullptr) {
+        drawable->data = env->GetDirectBufferAddress(dataObj);
+        env->DeleteLocalRef(dataObj);
     }
     return drawable;
 }

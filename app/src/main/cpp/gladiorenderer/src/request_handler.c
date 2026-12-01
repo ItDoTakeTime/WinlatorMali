@@ -2486,6 +2486,10 @@ void gd_handle_glReadPixels(GLContext* context) {
     }
 
     if (pixelPackBuffer) {
+        if (format != GL_RGBA || type != GL_UNSIGNED_BYTE) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            return;
+        }
         GLint packRowLength = 0;
         GLint packSkipPixels = 0;
         GLint packSkipRows = 0;

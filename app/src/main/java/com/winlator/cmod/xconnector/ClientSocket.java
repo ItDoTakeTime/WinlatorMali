@@ -33,6 +33,13 @@ public class ClientSocket {
         ancillaryFds.add(ancillaryFd);
     }
 
+    public void closeAncillaryFds() {
+        while (!ancillaryFds.isEmpty()) {
+            int ancillaryFd = ancillaryFds.poll();
+            if (ancillaryFd >= 0) XConnectorEpoll.closeFd(ancillaryFd);
+        }
+    }
+
     public int read(ByteBuffer data) throws IOException {
         int position = data.position();
         int bytesRead = read(fd, data, position, data.remaining());

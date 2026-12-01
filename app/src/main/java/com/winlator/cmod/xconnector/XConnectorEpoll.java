@@ -149,6 +149,7 @@ public class XConnectorEpoll implements Runnable {
         else removeFdFromEpoll(epollFd, client.clientSocket.fd);
 
         connectionHandler.handleConnectionShutdown(client);
+        client.clientSocket.closeAncillaryFds();
         closeFd(client.clientSocket.fd);
         connectedClients.remove(client.clientSocket.fd);
     }

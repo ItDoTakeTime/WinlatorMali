@@ -21,7 +21,9 @@ public class GPUImage {
         if (hardwareBufferPtr != 0) {
             virtualData = lockHardwareBuffer(hardwareBufferPtr);
             if (virtualData == null) {
-                System.err.println("Warning: Imported AHardwareBuffer is not CPU-readable; EGLImage import is required");
+                System.err.println("Error: Failed to lock newly allocated hardware buffer");
+                destroyHardwareBuffer(hardwareBufferPtr);
+                hardwareBufferPtr = 0;
             }
         } else {
             System.err.println("Error: Failed to create hardware buffer");
@@ -33,9 +35,7 @@ public class GPUImage {
         if (hardwareBufferPtr != 0) {
             virtualData = lockHardwareBuffer(hardwareBufferPtr);
             if (virtualData == null) {
-                System.err.println("Error: Failed to lock hardware buffer");
-                destroyHardwareBuffer(hardwareBufferPtr);
-                hardwareBufferPtr = 0;
+                System.err.println("Warning: Imported AHardwareBuffer is not CPU-readable; EGLImage import is required");
             }
         } else {
             System.err.println("Error: Failed to create hardware buffer");

@@ -187,38 +187,53 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
     
     private void pixmapFromHardwareBuffer(XClient client, int pixmapId, int width, int height, byte depth, int fd, Window window, long expectedStrideBytes) throws IOException, XRequestError {
         GPUImage gpuImage = null;
+        Drawable drawable = null;
+        boolean pixmapCreated = false;
         try {
-            if (fd < 0 || width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE || client.xServer.pixmapManager.getVisualForDepth(depth) == null) {
+            if (fd < 0 || width <= 0 || height <= 0 || width > Short.MAX_VALUE ||
+                height > Short.MAX_VALUE || depth != 24 ||
+                client.xServer.pixmapManager.getVisualForDepth(depth) == null) {
                 throw new BadValue(pixmapId);
             }
+
             gpuImage = new GPUImage(fd);
             if (gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null ||
                 gpuImage.getStride() <= 0 || (long)gpuImage.getStride() * 4L != expectedStrideBytes ||
                 gpuImage.bufferWidth < width || gpuImage.bufferHeight < height ||
                 gpuImage.format != 5 ||
                 gpuImage.getVirtualData().capacity() < expectedStrideBytes * height) {
-                gpuImage.destroy();
                 throw new BadImplementation();
             }
-            Drawable drawable = client.xServer.drawableManager.createDrawable(pixmapId, (short)width, (short)height, depth);
-            if (drawable == null) {
-                gpuImage.destroy();
-                throw new BadIdChoice(pixmapId);
-            }
-            drawable.setGPUImage(gpuImage);
-            drawable.setOnDrawListener(() -> client.xServer.windowManager.triggerOnUpdateWindowContentDirect(window, drawable));
+
+            drawable = client.xServer.drawableManager.createDrawableFromGPUImage(
+                    pixmapId, (short)width, (short)height, depth, gpuImage);
+            if (drawable == null) throw new BadIdChoice(pixmapId);
+
+            // DrawableManager now owns the imported buffer; its removal path releases the mapping.
+            gpuImage = null;
+            drawable.setOnDrawListener(() ->
+                    client.xServer.windowManager.triggerOnUpdateWindowContentDirect(window, drawable));
+
+            Pixmap pixmap = client.xServer.pixmapManager.createPixmap(drawable);
+            if (pixmap == null) throw new BadIdChoice(pixmapId);
+            pixmapCreated = true;
+            client.registerAsOwnerOfResource(pixmap);
+
+            DirectContent directContent = new DirectContent(window, pixmap);
+            directContents.put(pixmap.id, directContent);
             if (client.xServer.getRenderer() != null) {
                 client.xServer.getRenderer().addDirectContent(window, drawable);
             }
-            Pixmap pixmap = client.xServer.pixmapManager.createPixmap(drawable);
-            client.registerAsOwnerOfResource(pixmap);
-            
-            DirectContent directContent = new DirectContent(window, pixmap);
-            directContents.put(pixmap.id, directContent);
+        }
+        catch (RuntimeException | Error e) {
+            if (pixmapCreated) client.xServer.pixmapManager.freePixmap(pixmapId);
+            else if (drawable != null) client.xServer.drawableManager.removeDrawable(pixmapId);
+            else if (gpuImage != null) gpuImage.destroy();
+            throw e;
         }
         finally {
             XConnectorEpoll.closeFd(fd);
-        }   
+        }
     }
 
     @Override

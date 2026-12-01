@@ -79,7 +79,7 @@ public class ALSAClient {
     }
 
     public void drain() {
-        if (streamPtr > 0 && !playing) flush(streamPtr);
+        if (streamPtr > 0 && playing && stop(streamPtr) == 0) playing = false;
     }
 
     public void writeDataToStream(ByteBuffer data) {

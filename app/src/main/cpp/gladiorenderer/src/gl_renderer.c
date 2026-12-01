@@ -1532,10 +1532,21 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
 
         switch (format) {
             case GL_RED:
+                for (int i = 0, k = 0; i < srcDataSize; i += 4, k++) dstData[k] = srcData[i];
+                break;
             case GL_GREEN:
+                for (int i = 0, k = 0; i < srcDataSize; i += 4, k++) dstData[k] = srcData[i+1];
+                break;
             case GL_BLUE:
+                for (int i = 0, k = 0; i < srcDataSize; i += 4, k++) dstData[k] = srcData[i+2];
+                break;
             case GL_LUMINANCE:
-                for (int i = 0, j = format - GL_RED, k = 0; i < srcDataSize; i += 4, k++) dstData[k] = srcData[i+j];
+                for (int i = 0, k = 0; i < srcDataSize; i += 4, k++) {
+                    unsigned int luminance = 77u * (uint8_t)srcData[i] +
+                                             150u * (uint8_t)srcData[i+1] +
+                                             29u * (uint8_t)srcData[i+2];
+                    dstData[k] = (char)((luminance + 128u) >> 8);
+                }
                 break;
             case GL_RGB:
                 if (type == GL_UNSIGNED_SHORT_5_6_5) {

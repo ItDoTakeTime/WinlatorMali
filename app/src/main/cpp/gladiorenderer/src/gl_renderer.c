@@ -1306,9 +1306,27 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
         glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
     }
 
+    GLint packAlignment = 4;
+    GLint packRowLength = 0;
+    GLint packSkipPixels = 0;
+    GLint packSkipRows = 0;
+    glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+    glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
+    glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
+    glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
+    glPixelStorei(GL_PACK_ALIGNMENT, 1);
+    glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+    glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+
     freePixelReadCache(renderer);
     GLRenderer_readPixels(renderer, 0, 0, mipWidth, mipHeight, format, type, pixels);
     freePixelReadCache(renderer);
+
+    glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
+    glPixelStorei(GL_PACK_ROW_LENGTH, packRowLength);
+    glPixelStorei(GL_PACK_SKIP_PIXELS, packSkipPixels);
+    glPixelStorei(GL_PACK_SKIP_ROWS, packSkipRows);
 
     if (pixelPackBuffer) {
         renderer->clientState.vao->buffer[indexOfGLTarget(GL_PIXEL_PACK_BUFFER)] = pixelPackBuffer;

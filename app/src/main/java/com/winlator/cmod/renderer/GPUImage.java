@@ -3,7 +3,7 @@ package com.winlator.cmod.renderer;
 import androidx.annotation.Keep;
 import java.nio.ByteBuffer;
 
-/** CPU-mappable AHardwareBuffer shared with the native EGL renderer (DRI3 client buffers). */
+/** AHardwareBuffer shared with the native EGL renderer; imported buffers are mapped only for fallback uploads. */
 public class GPUImage {
     public long hardwareBufferPtr;
     public int format = 5;

@@ -25,9 +25,14 @@ static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
     } while (0)
 
 #define ARRAY_BUFFER_GET_TYPE(arrayBuffer, type) \
-    type value = *(type*)(arrayBuffer->buffer + arrayBuffer->position); \
-    arrayBuffer->position += sizeof(type); \
-    return value
+    do { \
+        type value = 0; \
+        if (arrayBuffer && arrayBuffer->buffer && arrayBuffer->position >= 0 && arrayBuffer->position <= arrayBuffer->size && arrayBuffer->size - arrayBuffer->position >= (int)sizeof(type)) { \
+            memcpy(&value, arrayBuffer->buffer + arrayBuffer->position, sizeof(type)); \
+            arrayBuffer->position += (int)sizeof(type); \
+        } \
+        return value; \
+    } while (0)
 
 void ArrayBuffer_put(ArrayBuffer* arrayBuffer, char value) {
     if (!arrayBuffer || arrayBuffer->size == INT_MAX || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 1)) return;
@@ -114,6 +119,7 @@ void ArrayBuffer_putString(ArrayBuffer* arrayBuffer, const char* string, ...) {
 }
 
 char ArrayBuffer_get(ArrayBuffer* arrayBuffer) {
+    if (!arrayBuffer || !arrayBuffer->buffer || arrayBuffer->position < 0 || arrayBuffer->position >= arrayBuffer->size) return 0;
     return arrayBuffer->buffer[arrayBuffer->position++];
 }
 
@@ -138,17 +144,22 @@ double ArrayBuffer_getDouble(ArrayBuffer* arrayBuffer) {
 }
 
 void* ArrayBuffer_getBytes(ArrayBuffer* arrayBuffer, int size) {
-    char* bytes = arrayBuffer->buffer + arrayBuffer->position;
-    arrayBuffer->position += size;
+    if (!arrayBuffer || !arrayBuffer->buffer || size < 0 || arrayBuffer->position < 0 ||
+        arrayBuffer->position > arrayBuffer->size || size > arrayBuffer->size - arrayBuffer->position) return NULL;
+    void* bytes=arrayBuffer->buffer+arrayBuffer->position;
+    arrayBuffer->position+=size;
     return bytes;
 }
 
 void ArrayBuffer_skip(ArrayBuffer* arrayBuffer, int length) {
-    arrayBuffer->position += length;
+    if (!arrayBuffer || length < 0 || arrayBuffer->position < 0 || arrayBuffer->position > arrayBuffer->size ||
+        length > arrayBuffer->size-arrayBuffer->position) return;
+    arrayBuffer->position+=length;
 }
 
 int ArrayBuffer_available(ArrayBuffer* arrayBuffer) {
-    return arrayBuffer->size - arrayBuffer->position;
+    if (!arrayBuffer || arrayBuffer->position < 0 || arrayBuffer->position > arrayBuffer->size) return 0;
+    return arrayBuffer->size-arrayBuffer->position;
 }
 
 void ArrayBuffer_rewind(ArrayBuffer* arrayBuffer) {
@@ -168,9 +179,17 @@ void ArrayBuffer_free(ArrayBuffer* arrayBuffer) {
 }
 
 void ArrayBuffer_copy(ArrayBuffer* src, ArrayBuffer* dst) {
+    if (!src || !dst || src == dst || src->size < 0 || (src->size > 0 && !src->buffer)) return;
+    char* copy = NULL;
+    if (src->size > 0) {
+        copy = malloc((size_t)src->size);
+        if (!copy) return;
+        memcpy(copy, src->buffer, (size_t)src->size);
+    }
     ArrayBuffer_free(dst);
-    dst->buffer = memdup(src->buffer, src->size);
-    dst->capacity = dst->size = src->size;
+    dst->buffer=copy;
+    dst->capacity=dst->size=src->size;
+    dst->position=src->position <= src->size && src->position >= 0 ? src->position : 0;
 }
 
 static int intCompare(const void * a, const void * b) {

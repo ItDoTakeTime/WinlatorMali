@@ -92,15 +92,24 @@ public class ALSAClient {
             data.order(ByteOrder.BIG_ENDIAN);
         }
 
-        if (playing) {
-            int byteCount = data.remaining();
-            if (byteCount == 0 || byteCount % frameBytes != 0) return;
+        int byteCount = data.remaining();
+        if (byteCount == 0 || byteCount % frameBytes != 0) return;
 
-            int numFrames = byteCount / frameBytes;
-            int framesWritten = write(streamPtr, data, numFrames);
-            if (framesWritten > 0) position = (int)(((long)position + framesWritten) % bufferSize);
-            data.rewind();
+        int remainingFrames = byteCount / frameBytes;
+        while (remainingFrames > 0 && playing) {
+            int framesWritten = write(streamPtr, data, remainingFrames);
+            if (framesWritten <= 0 || framesWritten > remainingFrames) {
+                playing = false;
+                break;
+            }
+
+            int bytesWritten = framesWritten * frameBytes;
+            data.position(data.position() + bytesWritten);
+            remainingFrames -= framesWritten;
+            position = (int)(((long)position + framesWritten) % bufferSize);
         }
+
+        data.rewind();
     }
 
     public int pointer() {

@@ -19,6 +19,12 @@ The script starts filtered logcat capture without clearing the device log buffer
 
 The selected serial is now used for both the device preflight and logcat stream, so multi-device ADB setups do not fail the preflight with an ambiguous-device error. If logcat exits before you stop the capture with Ctrl-C or SIGTERM (for example, after an ADB/device disconnect), the script fails instead of silently treating a partial log as a complete capture.
 
+Before combining captures from different builds, compare their stable device metadata:
+
+    python3 tools/benchmark/compare_capture_metadata.py build-a.metadata.txt build-b.metadata.txt
+
+The checker fails with exit code 1 when Android build/product, CPU topology/policy, or SurfaceFlinger GLES metadata differs. It reports initial thermal-service differences separately as context, since temperature is expected to vary between trials.
+
 To parse an existing capture:
 
     python3 tools/benchmark/parse_winlator_logcat.py run-a.log run-a.csv

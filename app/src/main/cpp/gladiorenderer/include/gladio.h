@@ -28,7 +28,7 @@
 #define MAX_TEXTURES 8
 #define MAX_TEXTURE_TARGETS 4
 #define MAX_FRAMEBUFFER_TARGETS 3
-#define MAX_BUFFER_TARGETS 8
+#define MAX_BUFFER_TARGETS 13
 #define MAX_ARB_PROGRAM_TARGETS 2
 #define MAX_FB_COLOR_ATTACHMENTS 8
 #define MIN_VERTEX_ATTRIBS 3
@@ -313,6 +313,16 @@ static inline int indexOfGLTarget(GLenum target) {
             return 6;
         case GL_COPY_WRITE_BUFFER:
             return 7;
+        case GL_TRANSFORM_FEEDBACK_BUFFER:
+            return 8;
+        case GL_DRAW_INDIRECT_BUFFER:
+            return 9;
+        case GL_DISPATCH_INDIRECT_BUFFER:
+            return 10;
+        case GL_SHADER_STORAGE_BUFFER:
+            return 11;
+        case GL_ATOMIC_COUNTER_BUFFER:
+            return 12;
         default:
             if (target >= GL_TEXTURE_CUBE_MAP_POSITIVE_X && target <= GL_TEXTURE_CUBE_MAP_NEGATIVE_Z) return 2;
             println("gladio: unimplemented gl target %x", target);

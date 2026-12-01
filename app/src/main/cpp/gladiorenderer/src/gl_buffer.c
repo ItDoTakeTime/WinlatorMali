@@ -13,8 +13,10 @@ static void GLBuffer_free(GLBuffer* buffer) {
     MEMFREE(buffer);
 }
 
-void GLBuffer_retain(GLBuffer* buffer) {
-    if (buffer && buffer->references < UINT_MAX) buffer->references++;
+bool GLBuffer_retain(GLBuffer* buffer) {
+    if (!buffer || buffer->references == UINT_MAX) return false;
+    buffer->references++;
+    return true;
 }
 
 void GLBuffer_release(GLBuffer* buffer) {
@@ -83,8 +85,11 @@ bool GLBuffer_bind(GLenum target, GLuint id) {
         }
     }
     if (previous != buffer) {
+        if (!GLBuffer_retain(buffer)) {
+            GLX_CONTEXT_UNLOCK();
+            return false;
+        }
         clientState->vao->buffer[index] = buffer;
-        GLBuffer_retain(buffer);
         GLBuffer_release(previous);
     }
     GLX_CONTEXT_UNLOCK();

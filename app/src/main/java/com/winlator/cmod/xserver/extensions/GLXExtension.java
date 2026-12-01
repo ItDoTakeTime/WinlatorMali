@@ -83,15 +83,25 @@ public class GLXExtension implements Extension {
         int contextId = inputStream.readInt();
         Log.i("GLXExtension", "createGLContext clientFd=" + client.fd + ", contextId=" + contextId);
 
+        if (contextId == 0) throw new GLXBadContext();
+
         SparseLongArray contexts = clientGLContexts.get(client.fd);
-        if (contexts == null) {
-            clientGLContexts.put(client.fd, contexts = new SparseLongArray());
-            client.addOnDestroyListener(onDestroyClientListener);
+        if (contexts != null && contexts.get(contextId, 0L) != 0) {
+            throw new GLXBadContext();
         }
 
         long context = createGLContext(client.fd);
-        if (context != 0) contexts.put(contextId, context);
-        else Log.e("GLXExtension", "createGLContext native call returned 0 for clientFd=" + client.fd);
+        if (context == 0) {
+            Log.e("GLXExtension", "createGLContext native call returned 0 for clientFd=" + client.fd);
+            throw new BadAlloc();
+        }
+
+        if (contexts == null) {
+            contexts = new SparseLongArray();
+            clientGLContexts.put(client.fd, contexts);
+            client.addOnDestroyListener(onDestroyClientListener);
+        }
+        contexts.put(contextId, context);
     }
 
     private void destroyGLContext(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
@@ -102,7 +112,8 @@ public class GLXExtension implements Extension {
         if (contexts == null) throw new GLXBadContext();
 
         long context = contexts.get(contextId, 0L);
-        if (context != 0) destroyGLContext(context);
+        if (context == 0) throw new GLXBadContext();
+        destroyGLContext(context);
         contexts.delete(contextId);
 
         try (XStreamLock lock = outputStream.lock()) {

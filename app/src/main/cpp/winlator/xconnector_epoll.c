@@ -44,10 +44,20 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_createAFUnixSocket(JNIEnv *env
     serverAddr.sun_family = AF_LOCAL;
 
     const char *pathPtr = (*env)->GetStringUTFChars(env, path, 0);
+    if (pathPtr == NULL) {
+        close(fd);
+        return -1;
+    }
 
-    int addrLength = sizeof(sa_family_t) + strlen(pathPtr);
-    strncpy(serverAddr.sun_path, pathPtr, sizeof(serverAddr.sun_path) - 1);
+    size_t pathLength = strlen(pathPtr);
+    if (pathLength == 0 || pathLength >= sizeof(serverAddr.sun_path)) {
+        (*env)->ReleaseStringUTFChars(env, path, pathPtr);
+        close(fd);
+        return -1;
+    }
 
+    int addrLength = (int) (sizeof(sa_family_t) + pathLength + 1);
+    memcpy(serverAddr.sun_path, pathPtr, pathLength + 1);
     (*env)->ReleaseStringUTFChars(env, path, pathPtr);
 
     unlink(serverAddr.sun_path);

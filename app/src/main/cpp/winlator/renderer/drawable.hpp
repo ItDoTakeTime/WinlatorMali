@@ -33,6 +33,9 @@ struct Drawable {
     void *data;
     jobject drawableObj;
     AHardwareBuffer *ahb;
+    void *cpuData;
+    bool cpuLocked;
+    bool directImportFailed;
     int sync_fence;
 };
 
@@ -40,6 +43,13 @@ struct Drawable {
 inline void applyPendingBuffer(Drawable *drawable) {
     if (drawable->pendingAhb == nullptr)
         return;
+
+    if (drawable->cpuLocked && drawable->ahb != nullptr)
+        AHardwareBuffer_unlock(drawable->ahb, nullptr);
+    drawable->cpuData = nullptr;
+    drawable->cpuLocked = false;
+    drawable->data = nullptr;
+    drawable->directImportFailed = false;
 
     if (drawable->ahb != nullptr)
         AHardwareBuffer_release(drawable->ahb);

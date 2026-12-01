@@ -43,8 +43,11 @@ if [[ "$1" == "get-state" ]]; then
     exit 0
 fi
 if [[ "$1" == "shell" ]]; then
-    if [[ "$2" == "dumpsys" ]]; then
+    if [[ "$2" == "dumpsys" && "$3" == "SurfaceFlinger" ]]; then
         echo "GLES: ARM, Mali-G720 MC7"
+    elif [[ "$2" == "dumpsys" && "$3" == "thermalservice" ]]; then
+        echo "Thermal Status: 0"
+        echo "Temperature{mValue=34.0 mType=CPU mName=cpu0}"
     else
         echo "ro.product.model=FakeModel"
         echo "cpu_online=0-7"
@@ -81,4 +84,5 @@ CAPTURE_PID=""
 grep -q "first_glx_present" "$TEMP_DIR/stop.csv"
 grep -q "FakeModel" "$TEMP_DIR/stop.metadata.txt"
 grep -q "Mali-G720 MC7" "$TEMP_DIR/stop.metadata.txt"
+grep -q "Thermal Status: 0" "$TEMP_DIR/stop.metadata.txt"
 echo "benchmark capture shell tests passed"

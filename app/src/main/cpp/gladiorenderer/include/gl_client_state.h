@@ -73,6 +73,10 @@ static inline void GLClientState_init(GLClientState* clientState, GLClientState*
 }
 
 static inline void GLClientState_destroy(GLClientState* clientState) {
+    GLVertexArrayObject_releaseBuffers(&clientState->defaultVAO);
+    for (int i = 0; i < clientState->vertexArrays.size; i++) {
+        GLVertexArrayObject_releaseBuffers(clientState->vertexArrays.entries[i].value);
+    }
     SparseArray_free(&clientState->vertexArrays, true);
 
 #ifndef GL_SERVER

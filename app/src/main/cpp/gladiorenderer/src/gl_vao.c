@@ -70,6 +70,8 @@ void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
     else vao = &clientState->defaultVAO;
     if (!vao) return;
 
+    GLVertexArrayObject_releaseBuffers(vao);
+
     if (vao->bgraBuffer > 0) {
         glDeleteBuffers(1, &vao->bgraBuffer);
         vao->bgraBuffer = 0;

@@ -2,6 +2,26 @@
 #include "gl_context.h"
 #include "sysvshared_memory.h"
 
+static void GLBuffer_free(GLBuffer* buffer) {
+    if (!buffer) return;
+    if (buffer->mappedData) {
+        munmap(buffer->mappedData, buffer->size);
+        buffer->mappedData = NULL;
+        buffer->size = 0;
+    }
+    MEMFREE(buffer);
+}
+
+void GLBuffer_retain(GLBuffer* buffer) {
+    if (buffer && buffer->references < UINT_MAX) buffer->references++;
+}
+
+void GLBuffer_release(GLBuffer* buffer) {
+    if (!buffer || buffer->references == 0) return;
+    buffer->references--;
+    if (buffer->deleted && buffer->references == 0) GLBuffer_free(buffer);
+}
+
 GLBuffer* GLBuffer_getBound(GLenum target) {
     GLClientState* clientState = &currentRenderer->clientState;
     return clientState->vao->buffer[indexOfGLTarget(target)];
@@ -9,8 +29,11 @@ GLBuffer* GLBuffer_getBound(GLenum target) {
 
 void GLBuffer_bind(GLenum target, GLuint id) {
     GLClientState* clientState = &currentRenderer->clientState;
+    int index = indexOfGLTarget(target);
+    GLBuffer* previous = clientState->vao->buffer[index];
     if (id == 0) {
-        clientState->vao->buffer[indexOfGLTarget(target)] = NULL;
+        clientState->vao->buffer[index] = NULL;
+        GLBuffer_release(previous);
         if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
         return;
     }
@@ -22,16 +45,12 @@ void GLBuffer_bind(GLenum target, GLuint id) {
         SparseArray_put(clientState->buffers, id, buffer);
     }
     GLX_CONTEXT_UNLOCK();
-    clientState->vao->buffer[indexOfGLTarget(target)] = buffer;
-    if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
-}
-
-static void unmapBuffer(GLBuffer* buffer) {
-    if (buffer->mappedData) {
-        munmap(buffer->mappedData, buffer->size);
-        buffer->mappedData = NULL;
-        buffer->size = 0;
+    if (previous != buffer) {
+        clientState->vao->buffer[index] = buffer;
+        GLBuffer_retain(buffer);
+        GLBuffer_release(previous);
     }
+    if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
 }
 
 int GLBuffer_allocateMemory(GLBuffer* buffer, int size) {
@@ -59,17 +78,29 @@ void GLBuffer_delete(GLuint id) {
     GLX_CONTEXT_LOCK();
     GLBuffer* buffer = SparseArray_get(clientState->buffers, id);
     if (buffer) {
+        unsigned int releasedReferences = 0;
         for (int i = 0; i < clientState->vertexArrays.size; i++) {
             GLVertexArrayObject* vbo = clientState->vertexArrays.entries[i].value;
-            for (int j = 0; j < MAX_BUFFER_TARGETS; j++) if (vbo->buffer[j] == buffer) vbo->buffer[j] = NULL;
+            for (int j = 0; j < MAX_BUFFER_TARGETS; j++) {
+                if (vbo->buffer[j] == buffer) {
+                    vbo->buffer[j] = NULL;
+                    releasedReferences++;
+                }
+            }
         }
         for (int i = 0; i < MAX_BUFFER_TARGETS; i++) {
-            if (clientState->defaultVAO.buffer[i] == buffer) clientState->defaultVAO.buffer[i] = NULL;
+            if (clientState->defaultVAO.buffer[i] == buffer) {
+                clientState->defaultVAO.buffer[i] = NULL;
+                releasedReferences++;
+            }
         }
 
-        unmapBuffer(buffer);
-        MEMFREE(buffer);
+        buffer->deleted = true;
+        if (releasedReferences <= buffer->references) {
+            buffer->references -= releasedReferences;
+        }
         SparseArray_remove(clientState->buffers, id);
+        if (buffer->references == 0) GLBuffer_free(buffer);
     }
     glDeleteBuffers(1, &id);
     GLX_CONTEXT_UNLOCK();
@@ -78,8 +109,8 @@ void GLBuffer_delete(GLuint id) {
 void GLBuffer_onDestroy(GLClientState* clientState) {
     for (int i = clientState->buffers->size-1; i >= 0; i--) {
         GLBuffer* buffer = clientState->buffers->entries[i].value;
-        unmapBuffer(buffer);
-        MEMFREE(buffer);
+        buffer->deleted = true;
+        if (buffer->references == 0) GLBuffer_free(buffer);
         SparseArray_removeAt(clientState->buffers, i);
     }
 }

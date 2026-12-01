@@ -75,6 +75,15 @@ typedef struct GLVertexArrayObject {
     } \
     while (0)
 
+static inline void GLVertexArrayObject_releaseBuffers(GLVertexArrayObject* vao) {
+    if (!vao) return;
+    for (int i = 0; i < MAX_BUFFER_TARGETS; i++) {
+        GLBuffer* buffer = vao->buffer[i];
+        vao->buffer[i] = NULL;
+        GLBuffer_release(buffer);
+    }
+}
+
 extern void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index, uint8_t state, bool clear);
 extern void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id);
 extern void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id);

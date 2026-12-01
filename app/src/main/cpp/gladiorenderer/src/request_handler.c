@@ -832,6 +832,7 @@ void gd_handle_glDeleteRenderbuffers(GLContext* context) {
 void gd_handle_glDeleteSamplers(GLContext* context) {
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLuint* samplers = gd_getCountedPayload(context, count, 1, sizeof(GLuint));
+    if (count < 0 || (count > 0 && !samplers)) return;
 
     glDeleteSamplers(count, samplers);
 }

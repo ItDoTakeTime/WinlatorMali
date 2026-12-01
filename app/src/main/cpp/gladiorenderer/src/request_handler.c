@@ -1165,12 +1165,7 @@ void gd_handle_glFlushMappedBufferRange(GLContext* context) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         }
         else if (length > 0) {
-            void* dstData = glMapBufferRange(target, offset, length,
-                                             GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT);
-            if (dstData) {
-                memcpy(dstData, buffer->mappedData + offset, (size_t)length);
-                glUnmapBuffer(target);
-            }
+            glBufferSubData(target, offset, length, buffer->mappedData + offset);
         }
     }
 

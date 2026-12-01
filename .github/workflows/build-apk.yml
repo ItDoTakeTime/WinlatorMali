@@ -146,7 +146,7 @@ jobs:
       - name: Upload Built APK Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: winlator-mali-${{ github.event.inputs.flavor }}-${{ github.event.inputs.build_type }}
+          name: winlator-mali-${{ github.event.inputs.flavor || 'standard' }}-${{ github.event.inputs.build_type || 'debug' }}
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14

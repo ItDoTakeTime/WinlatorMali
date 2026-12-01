@@ -106,15 +106,21 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
 
     private void open(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         int drawableId = inputStream.readInt();
-        int providerId = inputStream.readInt();
+        inputStream.skip(4);
 
         Drawable drawable = client.xServer.drawableManager.getDrawable(drawableId);
         if (drawable == null) throw new BadDrawable(drawableId);
-        if (providerId != 0) throw new BadMatch();
 
-        // This renderer uses Android EGL/AHardwareBuffer and has no DRM render-node FD.
-        // DRI3Open requires exactly one device FD; never send a success reply with nfd=0.
-        throw new BadMatch();
+        // Preserve the original Android compatibility response. This renderer
+        // has no DRM render-node FD, but the 1.2 baseline acknowledged this
+        // capability probe with nfd=0 instead of aborting the client's probe.
+        try (XStreamLock lock = outputStream.lock()) {
+            outputStream.writeByte(RESPONSE_CODE_SUCCESS);
+            outputStream.writeByte((byte)0);
+            outputStream.writeShort(client.getSequenceNumber());
+            outputStream.writeInt(0);
+            outputStream.writePad(24);
+        }
     }
 
     private void fenceFromFd(XClient client, XInputStream inputStream) throws IOException, XRequestError {

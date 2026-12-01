@@ -1454,7 +1454,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         if (pixels) memcpy(pixels, pixelReadCache->data, (size_t)srcDataSize);
         return;
     }
-    bool convert = format != GL_RGBA && format != GL_BGRA;
+    bool convert = format != GL_RGBA;
     if (pixelPackBuffer && convert) glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
 
     char* srcData = convert ? malloc((size_t)srcDataSize) : pixels;

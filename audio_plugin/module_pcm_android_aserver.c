@@ -221,18 +221,18 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
     int result = android_aserver_write_full(server->fd, request_data, sizeof(request_data));
     if (result < 0) return result;
 
-    if (requested_shm) {
-        int descriptor = android_aserver_recv_fd(server->fd);
-        if (descriptor >= 0) {
+    int descriptor = android_aserver_recv_fd(server->fd);
+    if (descriptor >= 0) {
+        if (requested_shm) {
             size_t bytes = (size_t)io->buffer_size * (size_t)frame_bytes;
             void* mapping = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0);
-            close(descriptor);
             if (mapping != MAP_FAILED) {
                 server->buffer = mapping;
                 server->buffer_size = (int)bytes;
                 server->use_shm = true;
             }
         }
+        close(descriptor);
     }
     return 0;
 }

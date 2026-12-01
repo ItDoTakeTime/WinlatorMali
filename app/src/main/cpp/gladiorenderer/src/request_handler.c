@@ -516,6 +516,10 @@ void gd_handle_glClearStencil(GLContext* context) {
 void gd_handle_glClientActiveTexture(GLContext* context) {
     GLenum texture = ArrayBuffer_getInt(&context->inputBuffer);
 
+    if (texture < GL_TEXTURE0 || texture >= GL_TEXTURE0 + MAX_TEXTURES) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_ENUM;
+        return;
+    }
     currentRenderer->clientState.activeTexCoord = texture - GL_TEXTURE0;
 }
 

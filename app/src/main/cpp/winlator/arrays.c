@@ -725,8 +725,44 @@ int SparseArray64_indexOfKey(SparseArray64* sparseArray, int64_t key) {
     SPARSEARRAY_BINARY_SEARCH(sparseArray, key, int64_t);
 }
 
+bool SparseArray64_tryPut(SparseArray64* sparseArray, int64_t key, void* value) {
+    if (!sparseArray || sparseArray->size < 0 || sparseArray->capacity < 0 ||
+        sparseArray->size > sparseArray->capacity ||
+        (sparseArray->capacity > 0 && !sparseArray->entries)) return false;
+    int index = SparseArray64_indexOfKey(sparseArray, key);
+    if (index >= 0) {
+        sparseArray->entries[index].value = value;
+        return true;
+    }
+    index = ~index;
+    if (sparseArray->size == INT_MAX) return false;
+    int required = sparseArray->size + 1;
+    if (required > sparseArray->capacity) {
+        int newCapacity = sparseArray->capacity < DEFAULT_ARRAY_CAPACITY ? DEFAULT_ARRAY_CAPACITY : sparseArray->capacity;
+        if (newCapacity >= DEFAULT_ARRAY_CAPACITY) {
+            int growth = newCapacity >> 1;
+            if (newCapacity > INT_MAX - growth) return false;
+            newCapacity += growth;
+        }
+        if (newCapacity < required) newCapacity = required;
+        if ((size_t)newCapacity > SIZE_MAX / sizeof(SparseArray64_Entry)) return false;
+        SparseArray64_Entry* entries = realloc(sparseArray->entries, (size_t)newCapacity * sizeof(SparseArray64_Entry));
+        if (!entries) return false;
+        memset(entries + sparseArray->capacity, 0, (size_t)(newCapacity - sparseArray->capacity) * sizeof(SparseArray64_Entry));
+        sparseArray->entries = entries;
+        sparseArray->capacity = newCapacity;
+    }
+    if (index < sparseArray->size)
+        memmove(sparseArray->entries + index + 1, sparseArray->entries + index,
+                (size_t)(sparseArray->size - index) * sizeof(SparseArray64_Entry));
+    sparseArray->entries[index].key = key;
+    sparseArray->entries[index].value = value;
+    sparseArray->size = required;
+    return true;
+}
+
 void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value) {
-    SPARSEARRAY_PUT(SparseArray64, sparseArray, key, value);
+    (void)SparseArray64_tryPut(sparseArray, key, value);
 }
 
 void* SparseArray64_get(SparseArray64* sparseArray, int64_t key) {

@@ -38,11 +38,16 @@ static AAudioStream *aaudioCreate(int32_t format, int8_t channelCount, int32_t s
         return NULL;
     }
 
-    AAudioStream_setBufferSizeInFrames(stream, bufferSize);
+    if (bufferSize > 0) {
+        aaudio_result_t configured = AAudioStream_setBufferSizeInFrames(stream, bufferSize);
+        if (configured < 0) {
+            AAudioStream_close(stream);
+            AAudioStreamBuilder_delete(builder);
+            return NULL;
+        }
+    }
 
-    result = AAudioStreamBuilder_delete(builder);
-    if (result != AAUDIO_OK) return NULL;
-
+    AAudioStreamBuilder_delete(builder);
     return stream;
 }
 
@@ -81,10 +86,17 @@ JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlong streamPtr, jobject buffer,
                                               jint numFrames) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
-    if (aaudioStream) {
-        return aaudioWrite(aaudioStream, (*env)->GetDirectBufferAddress(env, buffer), numFrames);
-    }
-    else return -1;
+    if (!aaudioStream || !buffer || numFrames <= 0) return AAUDIO_ERROR_ILLEGAL_ARGUMENT;
+
+    void *data = (*env)->GetDirectBufferAddress(env, buffer);
+    jlong capacity = (*env)->GetDirectBufferCapacity(env, buffer);
+    int32_t bytesPerFrame = AAudioStream_getBytesPerFrame(aaudioStream);
+    if (!data || capacity < 0 || bytesPerFrame <= 0) return AAUDIO_ERROR_INVALID_FORMAT;
+
+    jlong requiredBytes = (jlong)numFrames * (jlong)bytesPerFrame;
+    if (requiredBytes > capacity) return AAUDIO_ERROR_OUT_OF_RANGE;
+
+    return aaudioWrite(aaudioStream, data, numFrames);
 }
 
 JNIEXPORT void JNICALL

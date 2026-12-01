@@ -584,9 +584,7 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
             int offset = ArrayBuffer_getInt(&context->inputBuffer);
-            if (offset < 0 || !pixelUnpackBuffer->mappedData || pixelUnpackBuffer->size < 0 ||
-                offset > pixelUnpackBuffer->size || imageSize > pixelUnpackBuffer->size - offset) {
-                if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            if (!gd_validateCompressedUnpackPboRange(context, pixelUnpackBuffer, imageSize, offset)) {
                 uploadValid = false;
             }
             else {

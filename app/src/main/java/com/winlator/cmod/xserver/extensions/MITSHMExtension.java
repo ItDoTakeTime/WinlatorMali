@@ -85,8 +85,8 @@ public class MITSHMExtension implements Extension {
         int srcY = inputStream.readUnsignedShort();
         int srcWidth = inputStream.readUnsignedShort();
         int srcHeight = inputStream.readUnsignedShort();
-        int dstX = inputStream.readUnsignedShort();
-        int dstY = inputStream.readUnsignedShort();
+        int dstX = inputStream.readShort();
+        int dstY = inputStream.readShort();
         int depth = inputStream.readUnsignedByte();
         int format = inputStream.readUnsignedByte();
         int sendEvent = inputStream.readUnsignedByte();

@@ -234,7 +234,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
                 client.xServer.getRenderer().addDirectContent(window, drawable);
             }
         }
-        catch (RuntimeException | Error e) {
+        catch (XRequestError | RuntimeException | Error e) {
             if (pixmapCreated) client.xServer.pixmapManager.freePixmap(pixmapId);
             else if (drawable != null) client.xServer.drawableManager.removeDrawable(pixmapId);
             else if (gpuImage != null) gpuImage.destroy();

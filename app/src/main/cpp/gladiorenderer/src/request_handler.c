@@ -2850,7 +2850,7 @@ void gd_handle_glTexSubImage2D(GLContext* context) {
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, 1, pointer)) {
+        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, 1, false, pointer)) {
             convertTexImageFormat(target, NULL, &format, &type, NULL, 0);
             glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }
@@ -2882,7 +2882,7 @@ void gd_handle_glTexSubImage3D(GLContext* context) {
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, depth, pointer)) {
+        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, depth, true, pointer)) {
             convertTexImageFormat(target, NULL, &format, &type, NULL, 0);
         glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }

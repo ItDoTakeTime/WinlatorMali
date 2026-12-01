@@ -16,6 +16,17 @@
 #define MAX_EVENTS 10
 #define MAX_FDS 32
 
+static char *get_direct_buffer_region(JNIEnv *env, jobject buffer, jint offset, jint length) {
+    if (offset < 0 || length < 0) return NULL;
+
+    char *base = (*env)->GetDirectBufferAddress(env, buffer);
+    jlong capacity = (*env)->GetDirectBufferCapacity(env, buffer);
+    if (base == NULL || capacity < 0 || (jlong) offset > capacity ||
+        (jlong) length > capacity - (jlong) offset) return NULL;
+
+    return base + offset;
+}
+
 struct epoll_event events[MAX_EVENTS];
 
 JNIEXPORT jint JNICALL
@@ -115,20 +126,29 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_removeFdFromEpoll(JNIEnv *env,
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_read(JNIEnv *env, jobject obj, jint fd, jobject data,
                                                jint offset, jint length) {
-    char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
-    return read(fd, dataAddr + offset, length);
+    char *dataAddr = get_direct_buffer_region(env, data, offset, length);
+    if (dataAddr == NULL) return -1;
+
+    ssize_t result;
+    do {
+        result = read(fd, dataAddr, (size_t) length);
+    } while (result < 0 && errno == EINTR);
+
+    return (jint) result;
 }
 
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_write(JNIEnv *env, jobject obj, jint fd, jobject data,
                                                 jint offset, jint length) {
-    char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
+    char *dataAddr = get_direct_buffer_region(env, data, offset, length);
+    if (dataAddr == NULL) return -1;
+
     ssize_t result;
     do {
-        result = send(fd, dataAddr + offset, (size_t) length, MSG_NOSIGNAL);
+        result = send(fd, dataAddr, (size_t) length, MSG_NOSIGNAL);
         if (result < 0 && errno == ENOTSOCK) {
             do {
-                result = write(fd, dataAddr + offset, (size_t) length);
+                result = write(fd, dataAddr, (size_t) length);
             } while (result < 0 && errno == EINTR);
             break;
         }
@@ -145,9 +165,10 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_createEventFd(JNIEnv *env, job
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd, jobject data,
                                                            jint offset, jint length) {
-    char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
+    char *dataAddr = get_direct_buffer_region(env, data, offset, length);
+    if (dataAddr == NULL) return -1;
 
-    struct iovec iovmsg = {.iov_base = dataAddr + offset, .iov_len = length};
+    struct iovec iovmsg = {.iov_base = dataAddr, .iov_len = (size_t) length};
     union {
         struct cmsghdr align;
         unsigned char bytes[CMSG_SPACE(MAX_FDS * sizeof(int))];
@@ -162,7 +183,14 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
         .msg_controllen = sizeof(ctrlmsg.bytes)
     };
 
-    int size = (int) recvmsg(clientFd, &msg, 0);
+    ssize_t recvResult;
+    do {
+        msg.msg_controllen = sizeof(ctrlmsg.bytes);
+        msg.msg_flags = 0;
+        recvResult = recvmsg(clientFd, &msg, 0);
+    } while (recvResult < 0 && errno == EINTR);
+
+    int size = (int) recvResult;
     int receivedFds[MAX_FDS];
     int receivedCount = 0;
     int invalidControl = (msg.msg_flags & MSG_CTRUNC) != 0;
@@ -210,6 +238,7 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
             for (i = 0; i < receivedCount; i++) {
                 (*env)->CallVoidMethod(env, obj, addAncillaryFd, receivedFds[i]);
                 if ((*env)->ExceptionCheck(env)) {
+                    close(receivedFds[i]);
                     for (int j = i + 1; j < receivedCount; j++) close(receivedFds[j]);
                     return -1;
                 }
@@ -222,9 +251,10 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd,
                                                            jobject data, jint offset, jint length, jint ancillaryFd) {
-    char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
+    char *dataAddr = get_direct_buffer_region(env, data, offset, length);
+    if (dataAddr == NULL) return -1;
 
-    struct iovec iovmsg = {.iov_base = dataAddr + offset, .iov_len = (size_t) length};
+    struct iovec iovmsg = {.iov_base = dataAddr, .iov_len = (size_t) length};
     union {
         struct cmsghdr align;
         unsigned char bytes[CMSG_SPACE(sizeof(int))];

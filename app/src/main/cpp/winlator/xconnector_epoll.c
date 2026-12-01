@@ -137,9 +137,9 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
 
     struct iovec iovmsg = {.iov_base = dataAddr + offset, .iov_len = length};
-    struct {
+    union {
         struct cmsghdr align;
-        int fds[MAX_FDS];
+        unsigned char bytes[CMSG_SPACE(MAX_FDS * sizeof(int))];
     } ctrlmsg;
 
     struct msghdr msg = {
@@ -147,24 +147,59 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
         .msg_namelen = 0,
         .msg_iov = &iovmsg,
         .msg_iovlen = 1,
-        .msg_control = &ctrlmsg,
-        .msg_controllen = sizeof(struct cmsghdr) + MAX_FDS * sizeof(int)
+        .msg_control = ctrlmsg.bytes,
+        .msg_controllen = sizeof(ctrlmsg.bytes)
     };
 
-    int size = recvmsg(clientFd, &msg, 0);
+    int size = (int) recvmsg(clientFd, &msg, 0);
+    int receivedFds[MAX_FDS];
+    int receivedCount = 0;
+    int invalidControl = (msg.msg_flags & MSG_CTRUNC) != 0;
 
     if (size >= 0) {
         struct cmsghdr *cmsg;
         for (cmsg = CMSG_FIRSTHDR(&msg); cmsg; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
-            if (cmsg->cmsg_level == SOL_SOCKET && cmsg->cmsg_type == SCM_RIGHTS) {
-                int numFds = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
-                if (numFds > 0) {
-                    jclass cls = (*env)->GetObjectClass(env, obj);
-                    jmethodID addAncillaryFd = (*env)->GetMethodID(env, cls, "addAncillaryFd", "(I)V");
-                    for (int i = 0; i < numFds; i++) {
-                        int ancillaryFd = ((int*)CMSG_DATA(cmsg))[i];
-                        (*env)->CallVoidMethod(env, obj, addAncillaryFd, ancillaryFd);
-                    }
+            if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS) continue;
+
+            if (cmsg->cmsg_len < CMSG_LEN(0)) {
+                invalidControl = 1;
+                continue;
+            }
+
+            size_t payloadSize = cmsg->cmsg_len - CMSG_LEN(0);
+            if (payloadSize % sizeof(int) != 0) invalidControl = 1;
+
+            size_t numFds = payloadSize / sizeof(int);
+            int *fds = (int*) CMSG_DATA(cmsg);
+            for (size_t i = 0; i < numFds; i++) {
+                if (receivedCount < MAX_FDS) receivedFds[receivedCount++] = fds[i];
+                else {
+                    close(fds[i]);
+                    invalidControl = 1;
+                }
+            }
+        }
+
+        if (invalidControl) {
+            for (int i = 0; i < receivedCount; i++) close(receivedFds[i]);
+            return -1;
+        }
+
+        if (receivedCount > 0) {
+            jclass cls = (*env)->GetObjectClass(env, obj);
+            jmethodID addAncillaryFd = cls == NULL ? NULL :
+                    (*env)->GetMethodID(env, cls, "addAncillaryFd", "(I)V");
+            if (addAncillaryFd == NULL) {
+                for (int i = 0; i < receivedCount; i++) close(receivedFds[i]);
+                return -1;
+            }
+
+            int i;
+            for (i = 0; i < receivedCount; i++) {
+                (*env)->CallVoidMethod(env, obj, addAncillaryFd, receivedFds[i]);
+                if ((*env)->ExceptionCheck(env)) {
+                    for (int j = i + 1; j < receivedCount; j++) close(receivedFds[j]);
+                    return -1;
                 }
             }
         }

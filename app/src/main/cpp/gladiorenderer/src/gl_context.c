@@ -332,14 +332,23 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
 }
 
 void destroyGLXContext(GLXContext* context) {
+    if (!context) return;
+
     GLX_CONTEXT_LOCK();
-    GLClientState_destroy(&context->renderer.clientState);
     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
-    GLRenderer_destroy(&context->renderer);
-    eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    GLRenderer* previousRenderer = currentRenderer;
+    EGLBoolean current = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
+    if (current == EGL_TRUE) {
+        currentRenderer = &context->renderer;
+        GLClientState_destroy(&context->renderer.clientState);
+        GLRenderer_destroy(&context->renderer);
+        currentRenderer = previousRenderer;
+        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    }
     GLX_CONTEXT_UNLOCK();
+
     eglDestroyContext(eglDisplay, context->eglContext);
+    free(context);
 }
 
 static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int elementIdx, ArrayBuffer* dstBuffer, float* constValue) {

@@ -1,4 +1,4 @@
-static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
+bool ArrayBuffer_ensureCapacity(ArrayBuffer* arrayBuffer, int targetSize) {
     if (!arrayBuffer || targetSize < 0 || arrayBuffer->size < 0 || arrayBuffer->capacity < 0 || arrayBuffer->size > arrayBuffer->capacity || (!arrayBuffer->buffer && arrayBuffer->capacity != 0)) return false;
     if (targetSize <= arrayBuffer->capacity) return true;
     int newCapacity=arrayBuffer->capacity<DEFAULT_ARRAY_CAPACITY?DEFAULT_ARRAY_CAPACITY:arrayBuffer->capacity;
@@ -19,7 +19,7 @@ static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
 
 #define ARRAY_BUFFER_PUT_TYPE(arrayBuffer, type, value) \
     do { \
-        if (!arrayBuffer || arrayBuffer->size > INT_MAX - (int)sizeof(type) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + (int)sizeof(type))) return; \
+        if (!arrayBuffer || arrayBuffer->size > INT_MAX - (int)sizeof(type) || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + (int)sizeof(type))) return; \
         memcpy(arrayBuffer->buffer + arrayBuffer->size, &(value), sizeof(type)); \
         arrayBuffer->size += (int)sizeof(type); \
     } while (0)
@@ -35,7 +35,7 @@ static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
     } while (0)
 
 void ArrayBuffer_put(ArrayBuffer* arrayBuffer, char value) {
-    if (!arrayBuffer || arrayBuffer->size == INT_MAX || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 1)) return;
+    if (!arrayBuffer || arrayBuffer->size == INT_MAX || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + 1)) return;
     arrayBuffer->buffer[arrayBuffer->size++] = value;
 }
 
@@ -56,7 +56,7 @@ void ArrayBuffer_putFloat(ArrayBuffer* arrayBuffer, float value) {
 }
 
 float* ArrayBuffer_putFloat2(ArrayBuffer* arrayBuffer, float x, float y) {
-    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 2 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 2 * (int)sizeof(float))) return NULL;
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 2 * (int)sizeof(float) || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + 2 * (int)sizeof(float))) return NULL;
     int targetSize = arrayBuffer->size + 2 * (int)sizeof(float);
     float* vec2 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec2[0] = x;
@@ -66,7 +66,7 @@ float* ArrayBuffer_putFloat2(ArrayBuffer* arrayBuffer, float x, float y) {
 }
 
 float* ArrayBuffer_putFloat3(ArrayBuffer* arrayBuffer, float x, float y, float z) {
-    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 3 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 3 * (int)sizeof(float))) return NULL;
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 3 * (int)sizeof(float) || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + 3 * (int)sizeof(float))) return NULL;
     int targetSize = arrayBuffer->size + 3 * (int)sizeof(float);
     float* vec3 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec3[0] = x;
@@ -77,7 +77,7 @@ float* ArrayBuffer_putFloat3(ArrayBuffer* arrayBuffer, float x, float y, float z
 }
 
 float* ArrayBuffer_putFloat4(ArrayBuffer* arrayBuffer, float x, float y, float z, float w) {
-    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 4 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 4 * (int)sizeof(float))) return NULL;
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 4 * (int)sizeof(float) || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + 4 * (int)sizeof(float))) return NULL;
     int targetSize = arrayBuffer->size + 4 * (int)sizeof(float);
     float* vec4 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec4[0] = x;
@@ -93,7 +93,7 @@ void ArrayBuffer_putDouble(ArrayBuffer* arrayBuffer, double value) {
 }
 
 void ArrayBuffer_putBytes(ArrayBuffer* arrayBuffer, const void* bytes, int size) {
-    if (!arrayBuffer || size < 0 || arrayBuffer->size > INT_MAX - size || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + size)) return;
+    if (!arrayBuffer || size < 0 || arrayBuffer->size > INT_MAX - size || !ArrayBuffer_ensureCapacity(arrayBuffer, arrayBuffer->size + size)) return;
     if (size == 0) return;
     if (!bytes) memset(arrayBuffer->buffer + arrayBuffer->size, 0, (size_t)size);
     else memcpy(arrayBuffer->buffer + arrayBuffer->size, bytes, (size_t)size);

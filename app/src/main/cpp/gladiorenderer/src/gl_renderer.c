@@ -1474,6 +1474,11 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         if (pixelPackBuffer) glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
         return;
     }
+    if (!pixelPackBuffer && pixels) {
+        int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,
+                                                 (uint32_t)height, 1);
+        if (outputSize > 0) memset(pixels, 0, (size_t)outputSize);
+    }
     if (!pixelPackBuffer) {
         /* The client-ring response is tightly packed; application pack state must not
          * make GLES write row padding or skip beyond the response allocation. */

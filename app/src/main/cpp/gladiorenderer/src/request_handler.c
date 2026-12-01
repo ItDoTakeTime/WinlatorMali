@@ -1,4 +1,7 @@
 #include "request_handler.h"
+
+#include <limits.h>
+#include <stddef.h>
 #include "pixel_readback.h"
 #include "shader_converter.h"
 #include "gl_formats.h"
@@ -11,6 +14,33 @@
 #include "readback_size.h"
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
+
+static void* gd_getCountedPayload(GLContext* context, GLsizei count,
+                                  size_t components, size_t elementSize) {
+    if (!context || count < 0 || components == 0 || elementSize == 0 ||
+        components > (size_t)INT_MAX / elementSize) {
+        if (context && context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return NULL;
+    }
+
+    size_t elementCount = components * elementSize;
+    if ((size_t)count > (size_t)INT_MAX / elementCount) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return NULL;
+    }
+
+    int byteCount = (int)((size_t)count * elementCount);
+    if (byteCount > ArrayBuffer_available(&context->inputBuffer)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return NULL;
+    }
+
+    void* payload = ArrayBuffer_getBytes(&context->inputBuffer, byteCount);
+    if (byteCount > 0 && !payload && context->pendingError == GL_NO_ERROR) {
+        context->pendingError = GL_INVALID_VALUE;
+    }
+    return payload;
+}
 
 static bool gd_validateCompressedUnpackPboRange(GLContext* context, GLBuffer* buffer,
                                                        GLint imageSize, GLint offset) {
@@ -796,7 +826,7 @@ void gd_handle_glDeleteRenderbuffers(GLContext* context) {
 
 void gd_handle_glDeleteSamplers(GLContext* context) {
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* samplers = ArrayBuffer_getBytes(&context->inputBuffer, count * sizeof(GLuint));
+    GLuint* samplers = gd_getCountedPayload(context, count, 1, sizeof(GLuint));
 
     glDeleteSamplers(count, samplers);
 }
@@ -3037,7 +3067,7 @@ void gd_handle_glUniform1f(GLContext* context) {
 void gd_handle_glUniform1fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 1, sizeof(GLfloat));
 
     glUniform1fv(location, count, value);
 }
@@ -3052,7 +3082,7 @@ void gd_handle_glUniform1i(GLContext* context) {
 void gd_handle_glUniform1iv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * sizeof(GLint));
+    GLint* value = gd_getCountedPayload(context, count, 1, sizeof(GLint));
 
     glUniform1iv(location, count, value);
 }
@@ -3067,7 +3097,7 @@ void gd_handle_glUniform1ui(GLContext* context) {
 void gd_handle_glUniform1uiv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * sizeof(GLuint));
+    GLuint* value = gd_getCountedPayload(context, count, 1, sizeof(GLuint));
 
     glUniform1uiv(location, count, value);
 }
@@ -3083,7 +3113,7 @@ void gd_handle_glUniform2f(GLContext* context) {
 void gd_handle_glUniform2fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 2 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 2, sizeof(GLfloat));
 
     glUniform2fv(location, count, value);
 }
@@ -3099,7 +3129,7 @@ void gd_handle_glUniform2i(GLContext* context) {
 void gd_handle_glUniform2iv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 2 * sizeof(GLint));
+    GLint* value = gd_getCountedPayload(context, count, 2, sizeof(GLint));
 
     glUniform2iv(location, count, value);
 }
@@ -3115,7 +3145,7 @@ void gd_handle_glUniform2ui(GLContext* context) {
 void gd_handle_glUniform2uiv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 2 * sizeof(GLuint));
+    GLuint* value = gd_getCountedPayload(context, count, 2, sizeof(GLuint));
 
     glUniform2uiv(location, count, value);
 }
@@ -3132,7 +3162,7 @@ void gd_handle_glUniform3f(GLContext* context) {
 void gd_handle_glUniform3fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 3 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 3, sizeof(GLfloat));
 
     glUniform3fv(location, count, value);
 }
@@ -3149,7 +3179,7 @@ void gd_handle_glUniform3i(GLContext* context) {
 void gd_handle_glUniform3iv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 3 * sizeof(GLint));
+    GLint* value = gd_getCountedPayload(context, count, 3, sizeof(GLint));
 
     glUniform3iv(location, count, value);
 }
@@ -3166,7 +3196,7 @@ void gd_handle_glUniform3ui(GLContext* context) {
 void gd_handle_glUniform3uiv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 3 * sizeof(GLuint));
+    GLuint* value = gd_getCountedPayload(context, count, 3, sizeof(GLuint));
 
     glUniform3uiv(location, count, value);
 }
@@ -3184,7 +3214,7 @@ void gd_handle_glUniform4f(GLContext* context) {
 void gd_handle_glUniform4fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 4 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 4, sizeof(GLfloat));
 
     glUniform4fv(location, count, value);
 }
@@ -3202,7 +3232,7 @@ void gd_handle_glUniform4i(GLContext* context) {
 void gd_handle_glUniform4iv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 4 * sizeof(GLint));
+    GLint* value = gd_getCountedPayload(context, count, 4, sizeof(GLint));
 
     glUniform4iv(location, count, value);
 }
@@ -3220,7 +3250,7 @@ void gd_handle_glUniform4ui(GLContext* context) {
 void gd_handle_glUniform4uiv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 4 * sizeof(GLuint));
+    GLuint* value = gd_getCountedPayload(context, count, 4, sizeof(GLuint));
 
     glUniform4uiv(location, count, value);
 }
@@ -3237,7 +3267,7 @@ void gd_handle_glUniformMatrix2fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 4 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 4, sizeof(GLfloat));
 
     glUniformMatrix2fv(location, count, transpose, value);
 }
@@ -3246,7 +3276,7 @@ void gd_handle_glUniformMatrix2x3fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 6 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 6, sizeof(GLfloat));
 
     glUniformMatrix2x3fv(location, count, transpose, value);
 }
@@ -3255,7 +3285,7 @@ void gd_handle_glUniformMatrix2x4fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 8 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 8, sizeof(GLfloat));
 
     glUniformMatrix2x4fv(location, count, transpose, value);
 }
@@ -3264,7 +3294,7 @@ void gd_handle_glUniformMatrix3fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 9 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 9, sizeof(GLfloat));
 
     glUniformMatrix3fv(location, count, transpose, value);
 }
@@ -3273,7 +3303,7 @@ void gd_handle_glUniformMatrix3x2fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 6 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 6, sizeof(GLfloat));
 
     glUniformMatrix3x2fv(location, count, transpose, value);
 }
@@ -3282,7 +3312,7 @@ void gd_handle_glUniformMatrix3x4fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 12 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 12, sizeof(GLfloat));
 
     glUniformMatrix3x4fv(location, count, transpose, value);
 }
@@ -3291,7 +3321,7 @@ void gd_handle_glUniformMatrix4fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 16 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 16, sizeof(GLfloat));
 
     glUniformMatrix4fv(location, count, transpose, value);
 }
@@ -3300,7 +3330,7 @@ void gd_handle_glUniformMatrix4x2fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 8 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 8, sizeof(GLfloat));
 
     glUniformMatrix4x2fv(location, count, transpose, value);
 }
@@ -3309,7 +3339,7 @@ void gd_handle_glUniformMatrix4x3fv(GLContext* context) {
     GLint location = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
     GLboolean transpose = ArrayBuffer_get(&context->inputBuffer);
-    GLfloat* value = ArrayBuffer_getBytes(&context->inputBuffer, count * 12 * sizeof(GLfloat));
+    GLfloat* value = gd_getCountedPayload(context, count, 12, sizeof(GLfloat));
 
     glUniformMatrix4x3fv(location, count, transpose, value);
 }

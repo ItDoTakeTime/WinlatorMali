@@ -760,16 +760,18 @@ void gd_handle_glCullFace(GLContext* context) {
 
 void gd_handle_glDeleteBuffers(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* buffers = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* buffers = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !buffers)) return;
 
-    for (int i = 0, j; i < n; i++) GLBuffer_delete(buffers[i]);
+    for (GLsizei i = 0; i < n; i++) GLBuffer_delete(buffers[i]);
 }
 
 void gd_handle_glDeleteFramebuffers(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* framebuffers = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* framebuffers = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !framebuffers)) return;
 
-    for (int i = 0, j; i < n; i++) GLFramebuffer_delete(framebuffers[i]);
+    for (GLsizei i = 0; i < n; i++) GLFramebuffer_delete(framebuffers[i]);
 }
 
 void gd_handle_glDeleteLists(GLContext* context) {
@@ -798,23 +800,26 @@ void gd_handle_glDeleteProgram(GLContext* context) {
 
 void gd_handle_glDeleteProgramsARB(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* programs = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* programs = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !programs)) return;
 
-    for (int i = 0; i < n; i++) ARBProgram_delete(programs[i]);
+    for (GLsizei i = 0; i < n; i++) ARBProgram_delete(programs[i]);
 }
 
 void gd_handle_glDeleteQueries(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* ids = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* ids = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !ids)) return;
 
-    for (int i = 0; i < n; i++) GLQuery_delete(ids[i]);
+    for (GLsizei i = 0; i < n; i++) GLQuery_delete(ids[i]);
 }
 
 void gd_handle_glDeleteRenderbuffers(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* renderbuffers = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* renderbuffers = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !renderbuffers)) return;
 
-    for (int i = 0; i < n; i++) {
+    for (GLsizei i = 0; i < n; i++) {
         if (renderbuffers[i] == currentRenderer->clientState.renderbuffer) {
             currentRenderer->clientState.renderbuffer = 0;
             break;
@@ -845,16 +850,18 @@ void gd_handle_glDeleteSync(GLContext* context) {
 
 void gd_handle_glDeleteTextures(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* textures = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* textures = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !textures)) return;
 
-    for (int i = 0; i < n; i++) GLTexture_delete(textures[i]);
+    for (GLsizei i = 0; i < n; i++) GLTexture_delete(textures[i]);
 }
 
 void gd_handle_glDeleteVertexArrays(GLContext* context) {
     GLsizei n = ArrayBuffer_getInt(&context->inputBuffer);
-    GLuint* arrays = ArrayBuffer_getBytes(&context->inputBuffer, n * sizeof(GLuint));
+    GLuint* arrays = gd_getCountedPayload(context, n, 1, sizeof(GLuint));
+    if (n < 0 || (n > 0 && !arrays)) return;
 
-    for (int i = 0; i < n; i++) GLVertexArrayObject_delete(&currentRenderer->clientState, arrays[i]);
+    for (GLsizei i = 0; i < n; i++) GLVertexArrayObject_delete(&currentRenderer->clientState, arrays[i]);
     glDeleteVertexArrays(n, arrays);
 }
 

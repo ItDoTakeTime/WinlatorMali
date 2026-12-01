@@ -4,6 +4,7 @@
 #include "gl_context.h"
 #include "arb_program.h"
 #include "readback_size.h"
+#include "pbo_pack_layout.h"
 
 thread_local GLRenderer* currentRenderer = NULL;
 
@@ -1470,13 +1471,38 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
 
     if (pixelPackBuffer) {
         if (!convert) {
-            srcData = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, pixelPackBuffer->size, GL_MAP_READ_BIT);
-            if (srcData) {
-                memcpy(pixelPackBuffer->mappedData, srcData, (size_t)pixelPackBuffer->size);
-                glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+            GLint packRowLength = 0;
+            GLint packSkipPixels = 0;
+            GLint packSkipRows = 0;
+            GLint packAlignment = 0;
+            GLintptr offset = (GLintptr)(uintptr_t)pixels;
+            int64_t requiredBytes = 0;
+            glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
+            glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
+            glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
+            glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+
+            if (pixelPackBuffer->mappedData &&
+                pixelPackBuffer->size > 0 &&
+                offset >= 0 &&
+                gd_pbo_required_bytes_rgba8(width, height, packRowLength,
+                                            packSkipPixels, packSkipRows,
+                                            packAlignment, &requiredBytes) &&
+                requiredBytes > 0 &&
+                (uint64_t)offset <= (uint64_t)pixelPackBuffer->size &&
+                (uint64_t)requiredBytes <= (uint64_t)pixelPackBuffer->size - (uint64_t)offset) {
+                uint64_t mapLength = (uint64_t)offset + (uint64_t)requiredBytes;
+                srcData = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mapLength, GL_MAP_READ_BIT);
+                if (srcData) {
+                    memcpy(pixelPackBuffer->mappedData, srcData, (size_t)mapLength);
+                    glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                }
+                else {
+                    println("gladio:readPixels: failed to map pixel pack buffer");
+                }
             }
             else {
-                println("gladio:readPixels: failed to map pixel pack buffer");
+                println("gladio:readPixels: invalid pixel pack buffer mirror range");
             }
         }
         else glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);

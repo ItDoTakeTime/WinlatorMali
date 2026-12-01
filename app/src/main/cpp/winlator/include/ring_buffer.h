@@ -3,6 +3,8 @@
 
 #include <stdatomic.h>
 #include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "events.h"
 
@@ -43,14 +45,15 @@ extern bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size);
         if (size == 0 || !RingBuffer_waitForRead(ring, size)) break; \
         ringHead = RingBuffer_getHead(ring); \
         uint32_t ringOffset = ringHead & (ring->bufferSize - 1); \
-        if ((ringOffset + size) <= ring->bufferSize) { \
-            data = ring->buffer + ringOffset; \
+        if (size <= ring->bufferSize - ringOffset) { \
+            data = (char*)ring->buffer + ringOffset; \
         } \
         else { \
             data = malloc(size); \
+            if (!data) { ringHead = 0; break; } \
             uint32_t start = ring->bufferSize - ringOffset; \
-            memcpy(data, ring->buffer + ringOffset, start); \
-            memcpy(data + start, ring->buffer, size - start);\
+            memcpy(data, (char*)ring->buffer + ringOffset, start); \
+            memcpy((char*)data + start, ring->buffer, size - start);\
             ringData = data; \
         } \
         ringHead += size; \
@@ -81,6 +84,7 @@ extern bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size);
         } \
         else { \
             ringData = malloc(size); \
+            if (!ringData) { ringTail = 0; break; } \
             ringDataSize = size; \
         } \
         ringTail += size; \
@@ -91,8 +95,8 @@ extern bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size);
     do { \
         if (ringDataSize > 0) {  \
             uint32_t ringStart = ring->bufferSize - ringOffset; \
-            memcpy(ring->buffer + ringOffset, ringData, ringStart); \
-            memcpy(ring->buffer, ringData + ringStart, ringDataSize - ringStart); \
+            memcpy((char*)ring->buffer + ringOffset, ringData, ringStart); \
+            memcpy(ring->buffer, (char*)ringData + ringStart, ringDataSize - ringStart); \
             free(ringData); \
             ringData = NULL; \
         } \

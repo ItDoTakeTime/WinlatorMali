@@ -255,17 +255,14 @@ void IntArray_addAll(IntArray* intArray, int valueCount, ...) {
 }
 
 void IntArray_remove(IntArray* intArray, int offset, int count) {
-    size_t newSize;
-    int* newValues = memdel(intArray->values, intArray->size * sizeof(int), offset * sizeof(int), count * sizeof(int), &newSize);
-    if (newValues) {
-        int* oldValues = intArray->values;
-        intArray->size = newSize / sizeof(int);
-        intArray->values = newValues;
-        free(oldValues);
-    }
-    else if (intArray->size <= 1) {
-        IntArray_clear(intArray);
-    }
+    if (!intArray || !intArray->values || intArray->size < 0 || offset < 0 || count <= 0 || offset >= intArray->size) return;
+    if (count > intArray->size - offset) count = intArray->size - offset;
+    int remaining = intArray->size - offset - count;
+    if (remaining > 0) memmove(intArray->values + offset, intArray->values + offset + count, (size_t)remaining * sizeof(int));
+    int newSize = intArray->size - count;
+    memset(intArray->values + newSize, 0, (size_t)count * sizeof(int));
+    intArray->size = newSize;
+    if (newSize == 0) IntArray_clear(intArray);
 }
 
 int IntArray_removeAt(IntArray* intArray, int index) {

@@ -89,18 +89,22 @@ Java_com_winlator_cmod_xserver_Drawable_drawBitmap(JNIEnv *env, jclass obj,
     uint8_t *dstDataAddr = (*env)->GetDirectBufferAddress(env, dstData);
     jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
     jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
-    if (!srcDataAddr || !dstDataAddr || width <= 0 || height <= 0 ||
-        dstStride < width || srcLength < 0 || dstLength < 0 ||
-        (int64_t)getBitmapBytePad(width) * height > srcLength ||
+    if (!srcDataAddr || !dstDataAddr || srcX < 0 || srcY < 0 ||
+        width <= 0 || height <= 0 || totalWidth <= 0 ||
+        (int64_t)srcX + width > totalWidth || dstStride < width ||
+        srcLength < 0 || dstLength < 0 ||
+        (int64_t)getBitmapBytePad(totalWidth) * ((int64_t)srcY + height) > srcLength ||
         !validRgbaRegion(dstLength, 0, 0, width, height, dstStride)) {
         printf("Rejected invalid drawBitmap buffer region\\n");
         return;
     }
-    int sourceStride = getBitmapBytePad(width);
+    int sourceStride = getBitmapBytePad(totalWidth);
     for (int y = 0; y < height; y++) {
         int *dst = (int *)dstDataAddr + (int64_t)y * dstStride;
-        const uint8_t *src = srcDataAddr + (int64_t)y * sourceStride;
-        for (int x = 0; x < width; x++) dst[x] = getBit((uint8_t *)src, x) ? WHITE : BLACK;
+        const uint8_t *src = srcDataAddr + (int64_t)(srcY + y) * sourceStride;
+        for (int x = 0; x < width; x++) {
+            dst[x] = getBit((uint8_t *)src, srcX + x) ? WHITE : BLACK;
+        }
     }
 }
 

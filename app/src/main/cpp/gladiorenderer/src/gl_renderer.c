@@ -1462,7 +1462,21 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         if (pixelPackBuffer) glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
         return;
     }
+    if (!pixelPackBuffer) {
+        /* The client-ring response is tightly packed; application pack state must not
+         * make GLES write row padding or skip beyond the response allocation. */
+        glPixelStorei(GL_PACK_ALIGNMENT, 1);
+        glPixelStorei(GL_PACK_ROW_LENGTH, 0);
+        glPixelStorei(GL_PACK_SKIP_PIXELS, 0);
+        glPixelStorei(GL_PACK_SKIP_ROWS, 0);
+    }
     glReadPixels(x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, srcData);
+    if (!pixelPackBuffer) {
+        glPixelStorei(GL_PACK_ALIGNMENT, packAlignment);
+        glPixelStorei(GL_PACK_ROW_LENGTH, packRowLength);
+        glPixelStorei(GL_PACK_SKIP_PIXELS, packSkipPixels);
+        glPixelStorei(GL_PACK_SKIP_ROWS, packSkipRows);
+    }
 
     if (cacheable && x == 0 && y == 0 && width <= 256 && height <= 256) {
         if (!pixelReadCache) renderer->pixelReadCache = pixelReadCache = calloc(1, sizeof(PixelReadCache));

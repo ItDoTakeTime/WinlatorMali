@@ -161,7 +161,8 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
         for (cmsg = CMSG_FIRSTHDR(&msg); cmsg; cmsg = CMSG_NXTHDR(&msg, cmsg)) {
             if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS) continue;
 
-            if (cmsg->cmsg_len < CMSG_LEN(0)) {
+            if (cmsg->cmsg_len < CMSG_LEN(0) ||
+                cmsg->cmsg_len > msg.msg_controllen) {
                 invalidControl = 1;
                 continue;
             }

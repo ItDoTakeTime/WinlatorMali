@@ -2413,8 +2413,11 @@ void gd_handle_glReadPixels(GLContext* context) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
             return;
         }
+        GLint gpuBufferSize = 0;
+        glGetBufferParameteriv(GL_PIXEL_PACK_BUFFER, GL_BUFFER_SIZE, &gpuBufferSize);
         if (!gd_pbo_range_valid(pixelPackBuffer->mappedData != NULL,
-                                pixelPackBuffer->size, requiredBytes, (int64_t)offset)) {
+                                pixelPackBuffer->size, requiredBytes, (int64_t)offset) ||
+            !gd_pbo_range_valid(true, gpuBufferSize, requiredBytes, (int64_t)offset)) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
             return;
         }

@@ -7,6 +7,7 @@
 
 typedef struct GLXContext {
     EGLContext eglContext;
+    EGLSurface eglSurface;
     GLRenderer renderer;
     struct GLXContext* sharedContext;
     unsigned int references;

@@ -93,7 +93,7 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
         desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
         (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
         (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT_MAX ||
-        (desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER) {
+        false) {
         printf("Unsupported AHardwareBuffer descriptor\\n");
         return NULL;
     }
@@ -105,6 +105,9 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
     (*env)->CallVoidMethod(env, obj, setBufferInfo, (jshort)desc.stride,
                            (jint)desc.format, (jint)desc.width, (jint)desc.height);
     if ((*env)->ExceptionCheck(env)) return NULL;
+
+    if ((desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER)
+        return NULL;
 
     uint64_t cpuReadUsage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK;
     void *virtualAddr = NULL;

@@ -23,6 +23,7 @@ public class SyncExtension implements Extension {
     public static final byte MAJOR_OPCODE = -104;
     private final SparseBooleanArray fences = new SparseBooleanArray();
     private final SparseArray<XClient> fenceOwners = new SparseArray<>();
+    private final SparseArray<Callback<XClient>> fenceCleanupListeners = new SparseArray<>();
 
     private static abstract class ClientOpcodes {
         private static final byte CREATE_FENCE = 14;
@@ -81,11 +82,13 @@ public class SyncExtension implements Extension {
                 synchronized (fences) {
                     if (fenceOwners.get(fenceId) == destroyedClient) {
                         fenceOwners.remove(fenceId);
+                        fenceCleanupListeners.remove(fenceId);
                         fences.delete(fenceId);
                         fences.notifyAll();
                     }
                 }
             };
+            fenceCleanupListeners.put(id, cleanup);
             client.addOnDestroyListener(cleanup);
         }
     }
@@ -115,6 +118,10 @@ public class SyncExtension implements Extension {
         synchronized (fences) {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+            XClient owner = fenceOwners.get(id);
+            Callback<XClient> cleanup = fenceCleanupListeners.get(id);
+            if (owner != null && cleanup != null) owner.removeOnDestroyListener(cleanup);
+            fenceCleanupListeners.remove(id);
             fences.delete(id);
             fenceOwners.remove(id);
             fences.notifyAll();

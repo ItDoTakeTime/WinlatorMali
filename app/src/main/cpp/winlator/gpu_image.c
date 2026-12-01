@@ -12,6 +12,8 @@
 #include <jni.h>
 #include <unistd.h>
 #include <string.h>
+#include <stdint.h>
+#include <limits.h>
 
 #define LOG_TAG "System.out"
 #define printf(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
@@ -68,53 +70,64 @@ Java_com_winlator_cmod_renderer_GPUImage_createHardwareBuffer(JNIEnv *env, jclas
 
 // JNI method to destroy a hardware buffer
 JNIEXPORT void JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_destroyHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
-    AHardwareBuffer* hardwareBuffer = (AHardwareBuffer*)hardwareBufferPtr;
-    if (hardwareBuffer) {
-        AHardwareBuffer_unlock(hardwareBuffer, NULL);
-        AHardwareBuffer_release(hardwareBuffer);
-    }
+Java_com_winlator_cmod_renderer_GPUImage_destroyHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
+    AHardwareBuffer *hardwareBuffer = (AHardwareBuffer *)hardwareBufferPtr;
+    if (hardwareBuffer) AHardwareBuffer_release(hardwareBuffer);
+}
+
+JNIEXPORT void JNICALL
+Java_com_winlator_cmod_renderer_GPUImage_unlockHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
+    AHardwareBuffer *hardwareBuffer = (AHardwareBuffer *)hardwareBufferPtr;
+    if (hardwareBuffer) AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
 // JNI method to lock a hardware buffer
 JNIEXPORT jobject JNICALL
-Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jclass obj, jlong hardwareBufferPtr) {
-    AHardwareBuffer* hardwareBuffer = (AHardwareBuffer*)hardwareBufferPtr;
-    if (!hardwareBuffer) {
-        printf("Invalid AHardwareBuffer pointer\n");
-        return NULL;
-    }
-    
-    void *virtualAddr;
-    if (AHardwareBuffer_lock(hardwareBuffer, AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN, -1, NULL, &virtualAddr) != 0) {
-        printf("Failed to lock AHardwareBuffer\n");
+Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
+    AHardwareBuffer *hardwareBuffer = (AHardwareBuffer *)hardwareBufferPtr;
+    if (!hardwareBuffer) return NULL;
+
+    AHardwareBuffer_Desc desc = {};
+    AHardwareBuffer_describe(hardwareBuffer, &desc);
+    if (desc.width == 0 || desc.height == 0 || desc.stride == 0 ||
+        desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
+        (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT64_MAX ||
+        (desc.usage & (AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
+                       AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY)) == 0) {
+        printf("Unsupported AHardwareBuffer descriptor\\n");
         return NULL;
     }
 
-    AHardwareBuffer_Desc buffDesc;
-    AHardwareBuffer_describe(hardwareBuffer, &buffDesc);
+    uint64_t cpuWriteUsage = desc.usage & (AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
+                                           AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY);
+    void *virtualAddr = NULL;
+    if (AHardwareBuffer_lock(hardwareBuffer, cpuWriteUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
+        printf("Failed to lock AHardwareBuffer\\n");
+        return NULL;
+    }
 
     jclass cls = (*env)->GetObjectClass(env, obj);
-    if (cls == NULL) {
-        printf("Failed to get Java class reference\n");
+    if (!cls) {
+        AHardwareBuffer_unlock(hardwareBuffer, NULL);
+        return NULL;
+    }
+    jmethodID setBufferInfo = (*env)->GetMethodID(env, cls, "setBufferInfo", "(SIII)V");
+    if (!setBufferInfo) {
+        AHardwareBuffer_unlock(hardwareBuffer, NULL);
+        return NULL;
+    }
+    (*env)->CallVoidMethod(env, obj, setBufferInfo, (jshort)desc.stride,
+                           (jint)desc.format, (jint)desc.width, (jint)desc.height);
+    if ((*env)->ExceptionCheck(env)) {
         AHardwareBuffer_unlock(hardwareBuffer, NULL);
         return NULL;
     }
 
-    jmethodID setStride = (*env)->GetMethodID(env, cls, "setStride", "(S)V");
-    if (setStride == NULL) {
-        printf("Failed to get setStride method ID\n");
+    uint64_t byteSize = (uint64_t)desc.stride * desc.height * 4U;
+    jobject buffer = (*env)->NewDirectByteBuffer(env, virtualAddr, (jlong)byteSize);
+    if (!buffer) {
         AHardwareBuffer_unlock(hardwareBuffer, NULL);
         return NULL;
     }
-    (*env)->CallVoidMethod(env, obj, setStride, (jshort)buffDesc.stride);
-
-    jlong size = buffDesc.stride * buffDesc.height * 4;
-    jobject buffer = (*env)->NewDirectByteBuffer(env, virtualAddr, size);
-    if (buffer == NULL) {
-        printf("Failed to create Java ByteBuffer\n");
-        AHardwareBuffer_unlock(hardwareBuffer, NULL);
-    }
-
     return buffer;
 }

@@ -47,6 +47,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         private static final byte QUERY_VERSION = 0;
         private static final byte OPEN = 1;
         private static final byte PIXMAP_FROM_BUFFER = 2;
+        private static final byte GET_SUPPORTED_MODIFIERS = 6;
         private static final byte PIXMAP_FROM_BUFFERS = 7;
     }
     
@@ -113,6 +114,28 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         // This renderer uses Android EGL/AHardwareBuffer and has no DRM render-node FD.
         // DRI3Open requires exactly one device FD; never send a success reply with nfd=0.
         throw new BadMatch();
+    }
+
+    private void getSupportedModifiers(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
+        int windowId = inputStream.readInt();
+        inputStream.readUnsignedByte(); // depth
+        inputStream.readUnsignedByte(); // bits per pixel
+        inputStream.skip(2);
+
+        Window window = client.xServer.windowManager.getWindow(windowId);
+        if (window == null) throw new BadWindow(windowId);
+
+        // No DRM modifier is advertised: Android AHardwareBuffer imports do not expose
+        // a verified DRM modifier through this renderer. Empty lists force legacy sharing.
+        try (XStreamLock lock = outputStream.lock()) {
+            outputStream.writeByte(RESPONSE_CODE_SUCCESS);
+            outputStream.writeByte((byte)0);
+            outputStream.writeShort(client.getSequenceNumber());
+            outputStream.writeInt(0);
+            outputStream.writeInt(0);
+            outputStream.writeInt(0);
+            outputStream.writePad(16);
+        }
     }
 
     private void pixmapFromBuffer(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
@@ -267,6 +290,11 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             case ClientOpcodes.PIXMAP_FROM_BUFFER:
                 try (XLock lock = client.xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.PIXMAP_MANAGER, XServer.Lockable.DRAWABLE_MANAGER)) {
                     pixmapFromBuffer(client, inputStream, outputStream);
+                }
+                break;
+            case ClientOpcodes.GET_SUPPORTED_MODIFIERS:
+                try (XLock lock = client.xServer.lock(XServer.Lockable.WINDOW_MANAGER)) {
+                    getSupportedModifiers(client, inputStream, outputStream);
                 }
                 break;
             case ClientOpcodes.PIXMAP_FROM_BUFFERS:

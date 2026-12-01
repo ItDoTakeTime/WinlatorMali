@@ -8,6 +8,9 @@
 typedef struct GLXContext {
     EGLContext eglContext;
     GLRenderer renderer;
+    struct GLXContext* sharedContext;
+    unsigned int references;
+    bool destroyRequested;
 } GLXContext;
 
 typedef struct GLContext {
@@ -38,6 +41,8 @@ extern GLContext* createGLContext(JNIEnv* env, jobject obj, int clientFd);
 extern void destroyGLContext(JNIEnv* env, GLContext* context);
 extern GLXContext* createGLXContext(int contextId, GLXContext* sharedContext);
 extern void destroyGLXContext(GLXContext* glxContext);
+extern bool retainGLXContext(GLXContext* glxContext);
+extern void releaseGLXContext(GLXContext* glxContext);
 extern void readCommandBuffer(GLContext* context);
 extern void readVertexArrayElement(GLContext* context, int arrayIdx, int elementIdx);
 extern bool readUnboundVertexArrays(GLContext* context, GLenum drawMode, int drawCount, void** outIndices, GLenum indexType);

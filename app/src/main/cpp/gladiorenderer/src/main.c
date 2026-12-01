@@ -41,6 +41,18 @@ Java_com_winlator_cmod_xserver_extensions_GLXExtension_destroyGLXContext(JNIEnv 
     destroyGLXContext((GLXContext*)contextPtr);
 }
 
+JNIEXPORT jboolean JNICALL
+Java_com_winlator_cmod_xserver_extensions_GLXExtension_retainGLXContext(JNIEnv *env, jobject obj,
+                                                                       jlong contextPtr) {
+    return retainGLXContext((GLXContext*)contextPtr) ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_winlator_xserver_extensions_GLXExtension_retainGLXContext(JNIEnv *env, jobject obj,
+                                                                   jlong contextPtr) {
+    return Java_com_winlator_cmod_xserver_extensions_GLXExtension_retainGLXContext(env, obj, contextPtr);
+}
+
 // Fallback symbols for non-cmod package if ever referenced
 JNIEXPORT jlong JNICALL
 Java_com_winlator_xserver_extensions_GLXExtension_createGLContext(JNIEnv *env, jobject obj,

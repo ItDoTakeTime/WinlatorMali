@@ -171,11 +171,21 @@ static void* requestHandlerThread(void* param) {
                 GLXContext* glxContext = (GLXContext*)(*jmethods->env)->CallLongMethod(jmethods->env, jmethods->obj, jmethods->getGLXContextPtr, context->clientFd, contextId);
 
                 if (glxContext && context->glxContext != glxContext) {
-                    destroyDisplayBuffer();
-                    eglMakeCurrent(eglGetDisplay(EGL_DEFAULT_DISPLAY), EGL_NO_SURFACE, EGL_NO_SURFACE, glxContext->eglContext);
-                    context->glxContext = glxContext;
-                    currentRenderer = &glxContext->renderer;
-                    GLRenderer_resetFrameCount(currentRenderer);
+                    EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+                    if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, glxContext->eglContext) == EGL_TRUE) {
+                        GLXContext* previousContext = context->glxContext;
+                        destroyDisplayBuffer();
+                        context->glxContext = glxContext;
+                        currentRenderer = &glxContext->renderer;
+                        GLRenderer_resetFrameCount(currentRenderer);
+                        if (previousContext) releaseGLXContext(previousContext);
+                    }
+                    else {
+                        releaseGLXContext(glxContext);
+                    }
+                }
+                else if (glxContext) {
+                    releaseGLXContext(glxContext);
                 }
 
                 setCurrentRenderWindow(context, windowId);
@@ -215,7 +225,10 @@ static void* requestHandlerThread(void* param) {
     destroyDisplayBufAttachment(context);
     if (context->glxContext) {
         eglMakeCurrent(eglGetDisplay(EGL_DEFAULT_DISPLAY), EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        GLXContext* previousContext = context->glxContext;
         context->glxContext = NULL;
+        if (currentRenderer == &previousContext->renderer) currentRenderer = NULL;
+        releaseGLXContext(previousContext);
     }
     (*context->jmethods.jvm)->DetachCurrentThread(context->jmethods.jvm);
     return NULL;
@@ -283,6 +296,61 @@ void destroyGLContext(JNIEnv* env, GLContext* context) {
     free(context);
 }
 
+static void destroyGLXContextLocked(GLXContext* context) {
+    EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    GLRenderer* previousRenderer = currentRenderer;
+    EGLBoolean current = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
+    if (current == EGL_TRUE) {
+        currentRenderer = &context->renderer;
+        GLClientState_destroy(&context->renderer.clientState);
+        GLRenderer_destroy(&context->renderer);
+        currentRenderer = previousRenderer == &context->renderer ? NULL : previousRenderer;
+        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    }
+
+    eglDestroyContext(eglDisplay, context->eglContext);
+    GLXContext* sharedContext = context->sharedContext;
+    free(context);
+
+    while (sharedContext) {
+        if (sharedContext->references > 0) sharedContext->references--;
+        if (sharedContext->references != 0 || !sharedContext->destroyRequested) break;
+
+        EGLBoolean sharedCurrent = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, sharedContext->eglContext);
+        if (sharedCurrent == EGL_TRUE) {
+            GLRenderer* savedRenderer = currentRenderer;
+            currentRenderer = &sharedContext->renderer;
+            GLClientState_destroy(&sharedContext->renderer.clientState);
+            GLRenderer_destroy(&sharedContext->renderer);
+            currentRenderer = savedRenderer == &sharedContext->renderer ? NULL : savedRenderer;
+            eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        }
+        eglDestroyContext(eglDisplay, sharedContext->eglContext);
+        GLXContext* parent = sharedContext->sharedContext;
+        free(sharedContext);
+        sharedContext = parent;
+    }
+}
+
+bool retainGLXContext(GLXContext* context) {
+    if (!context) return false;
+    GLX_CONTEXT_LOCK();
+    bool retained = !context->destroyRequested && context->references < UINT_MAX;
+    if (retained) context->references++;
+    GLX_CONTEXT_UNLOCK();
+    return retained;
+}
+
+void releaseGLXContext(GLXContext* context) {
+    if (!context) return;
+    GLX_CONTEXT_LOCK();
+    if (context->references > 0) context->references--;
+    if (context->references == 0 && context->destroyRequested) {
+        destroyGLXContextLocked(context);
+    }
+    GLX_CONTEXT_UNLOCK();
+}
+
 GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
     static const EGLint confAttribList[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
@@ -296,36 +364,51 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
         EGL_CONTEXT_CLIENT_VERSION, 3,
         EGL_NONE
     };
-    EGLBoolean success;
+
+    if (sharedContext && !retainGLXContext(sharedContext)) return NULL;
 
     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (!eglDisplay) return NULL;
+    if (eglDisplay == EGL_NO_DISPLAY) {
+        if (sharedContext) releaseGLXContext(sharedContext);
+        return NULL;
+    }
 
     EGLint major, minor;
-    success = eglInitialize(eglDisplay, &major, &minor);
-    if (!success) return NULL;
+    if (eglInitialize(eglDisplay, &major, &minor) != EGL_TRUE) {
+        if (sharedContext) releaseGLXContext(sharedContext);
+        return NULL;
+    }
 
-    int numConfigs;
+    int numConfigs = 0;
     EGLConfig eglConfig;
-    success = eglChooseConfig(eglDisplay, confAttribList, &eglConfig, 1, &numConfigs);
-    if (!success || numConfigs != 1) return NULL;
+    if (eglChooseConfig(eglDisplay, confAttribList, &eglConfig, 1, &numConfigs) != EGL_TRUE || numConfigs != 1) {
+        if (sharedContext) releaseGLXContext(sharedContext);
+        return NULL;
+    }
 
     EGLContext eglContext = eglCreateContext(eglDisplay, eglConfig, sharedContext ? sharedContext->eglContext : globalEGLContext, ctxAttribList);
-    if (eglContext == EGL_NO_CONTEXT) return NULL;
+    if (eglContext == EGL_NO_CONTEXT) {
+        if (sharedContext) releaseGLXContext(sharedContext);
+        return NULL;
+    }
 
     GLXContext* context = calloc(1, sizeof(GLXContext));
     if (!context) {
         eglDestroyContext(eglDisplay, eglContext);
+        if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;
     }
     context->eglContext = eglContext;
     context->renderer.contextId = contextId;
+    context->sharedContext = sharedContext;
+    context->references = 1;
 
     GLX_CONTEXT_LOCK();
     if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext) != EGL_TRUE) {
         GLX_CONTEXT_UNLOCK();
         eglDestroyContext(eglDisplay, context->eglContext);
         free(context);
+        if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;
     }
 
@@ -339,22 +422,13 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
 
 void destroyGLXContext(GLXContext* context) {
     if (!context) return;
-
     GLX_CONTEXT_LOCK();
-    EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    GLRenderer* previousRenderer = currentRenderer;
-    EGLBoolean current = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
-    if (current == EGL_TRUE) {
-        currentRenderer = &context->renderer;
-        GLClientState_destroy(&context->renderer.clientState);
-        GLRenderer_destroy(&context->renderer);
-        currentRenderer = previousRenderer;
-        eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (!context->destroyRequested) {
+        context->destroyRequested = true;
+        if (context->references > 0) context->references--;
+        if (context->references == 0) destroyGLXContextLocked(context);
     }
     GLX_CONTEXT_UNLOCK();
-
-    eglDestroyContext(eglDisplay, context->eglContext);
-    free(context);
 }
 
 static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int elementIdx, ArrayBuffer* dstBuffer, float* constValue) {

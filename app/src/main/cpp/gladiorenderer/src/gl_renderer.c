@@ -1574,10 +1574,7 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 break;
             case GL_BGRA:
                 for (int i = 0; i < srcDataSize; i += 4) {
-                    dstData[i+0] = srcData[i+2];
-                    dstData[i+1] = srcData[i+1];
-                    dstData[i+2] = srcData[i+0];
-                    dstData[i+3] = srcData[i+3];
+                    gd_rgba8_to_bgra8((const uint8_t*)&srcData[i], (uint8_t*)&dstData[i]);
                 }
                 break;
             case GL_RGBA:

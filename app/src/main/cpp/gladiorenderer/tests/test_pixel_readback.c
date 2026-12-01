@@ -13,5 +13,13 @@ int main(void) {
     assert(gd_rgba8_luminance(red) == 77);
     assert(gd_rgba8_luminance(green) == 149);
     assert(gd_rgba8_luminance(blue) == 29);
+
+    const uint8_t rgba[4] = {12, 34, 56, 78};
+    uint8_t bgra[4] = {0, 0, 0, 0};
+    gd_rgba8_to_bgra8(rgba, bgra);
+    assert(bgra[0] == 56);
+    assert(bgra[1] == 34);
+    assert(bgra[2] == 12);
+    assert(bgra[3] == 78);
     return 0;
 }

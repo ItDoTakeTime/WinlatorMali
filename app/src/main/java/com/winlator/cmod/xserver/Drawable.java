@@ -114,7 +114,7 @@ public class Drawable extends XResource {
 
     public void drawImage(short srcX, short srcY, short dstX, short dstY, short width, short height, byte depth, ByteBuffer data, short totalWidth, short totalHeight) {
         if (depth == 1) {
-            drawBitmap(width, height, data, this.getStride(), this.data);
+            drawBitmap(srcX, srcY, width, height, totalWidth, data, this.getStride(), this.data);
         }
         else if (depth == 24 || depth == 32) {
             dstX = (short)Mathf.clamp(dstX, 0, this.width-1);
@@ -212,7 +212,7 @@ public class Drawable extends XResource {
         if (onDrawListener != null) onDrawListener.run();
     }
 
-    private static native void drawBitmap(short width, short height, ByteBuffer srcData, short dstStride, ByteBuffer dstData);
+    private static native void drawBitmap(short srcX, short srcY, short width, short height, short totalWidth, ByteBuffer srcData, short dstStride, ByteBuffer dstData);
 
     private static native void drawAlphaMaskedBitmap(byte foreRed, byte foreGreen, byte foreBlue, byte backRed, byte backGreen, byte backBlue, ByteBuffer srcData, short srcStride, ByteBuffer maskData, short maskStride, short width, short height, short dstStride, ByteBuffer dstData);
 

@@ -363,18 +363,31 @@ void gd_handle_glBufferStorage(GLContext* context) {
     GLbitfield flags = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    int fd = size > 0 ? GLBuffer_allocateMemory(buffer, size) : -1;
+    int fd = -1;
+    bool success = false;
 
-    bool success = fd >= 0;
-    if (size <= 0 && context->pendingError == GL_NO_ERROR) {
-        context->pendingError = GL_INVALID_VALUE;
+    if (size <= 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
     }
+    else if (!buffer) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+    }
+    else {
+        fd = GLBuffer_allocateMemory(buffer, (int)size);
+        success = fd >= 0;
+        if (!success && context->pendingError == GL_NO_ERROR) {
+            context->pendingError = GL_OUT_OF_MEMORY;
+        }
+    }
+
     if (success && target != GL_PIXEL_UNPACK_BUFFER) {
         GLenum usage = (flags & GL_DYNAMIC_STORAGE_BIT) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
         glBufferData(target, size, NULL, usage);
     }
 
-    send_fds(context->clientFd, &fd, 1, &success, sizeof(bool));
+    if (send_fds(context->clientFd, &fd, 1, &success, sizeof(bool)) < 0) {
+        println("gladio: failed to send buffer storage result fd=%d success=%d", fd, success);
+    }
     CLOSEFD(fd);
 }
 

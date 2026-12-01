@@ -554,7 +554,13 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
         else {
             void* imageData = NULL;
             RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-            decompressedData = decompressTexImage2D(internalformat, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
+            if (ringReadValid) {
+                decompressedData = decompressTexImage2D(internalformat, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
+            }
+            else if (context->pendingError == GL_NO_ERROR) {
+                context->pendingError = GL_INVALID_VALUE;
+                uploadValid = false;
+            }
             RING_READ_END(context->serverRing);
         }
     }
@@ -602,7 +608,13 @@ void gd_handle_glCompressedTexSubImage2D(GLContext* context) {
         else {
             void* imageData = NULL;
             RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-            decompressedData = decompressTexImage2D(format, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
+            if (ringReadValid) {
+                decompressedData = decompressTexImage2D(format, width, height, imageSize, imageData, context->threadPool, &context->pendingError);
+            }
+            else if (context->pendingError == GL_NO_ERROR) {
+                context->pendingError = GL_INVALID_VALUE;
+                uploadValid = false;
+            }
             RING_READ_END(context->serverRing);
         }
     }
@@ -988,7 +1000,8 @@ void gd_handle_glDrawPixels(GLContext* context) {
 
     void* pixels = NULL;
     RING_READ_BEGIN(context->serverRing, pixels, imageSize);
-    GLRenderer_drawPixels(currentRenderer, width, height, format, type, pixels);
+    if (ringReadValid) GLRenderer_drawPixels(currentRenderer, width, height, format, type, pixels);
+    else if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
     RING_READ_END(context->serverRing);
 }
 
@@ -2839,8 +2852,14 @@ void gd_handle_glTexImage2D(GLContext* context) {
     else {
         void* imageData = NULL;
         RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-        convertTexImageFormat(target, &internalformat, &format, &type, &imageData, imageSize);
-        glTexImage2D(target, level, internalformat, width, height, border, format, type, imageData);
+        if (ringReadValid) {
+            convertTexImageFormat(target, &internalformat, &format, &type, &imageData, imageSize);
+            glTexImage2D(target, level, internalformat, width, height, border, format, type, imageData);
+        }
+        else {
+            uploadSucceeded = false;
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        }
         RING_READ_END(context->serverRing);
     }
 
@@ -2889,8 +2908,11 @@ void gd_handle_glTexImage3D(GLContext* context) {
     else {
         void* imageData = NULL;
         RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-        convertTexImageFormat(target, &internalformat, &format, &type, &imageData, imageSize);
-        glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, imageData);
+        if (ringReadValid) {
+            convertTexImageFormat(target, &internalformat, &format, &type, &imageData, imageSize);
+            glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, imageData);
+        }
+        else if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         RING_READ_END(context->serverRing);
     }
 }
@@ -2948,8 +2970,11 @@ void gd_handle_glTexSubImage2D(GLContext* context) {
     else {
         void* imageData = NULL;
         RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-        convertTexImageFormat(target, NULL, &format, &type, &imageData, imageSize);
-        glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, imageData);
+        if (ringReadValid) {
+            convertTexImageFormat(target, NULL, &format, &type, &imageData, imageSize);
+            glTexSubImage2D(target, level, xoffset, yoffset, width, height, format, type, imageData);
+        }
+        else if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         RING_READ_END(context->serverRing);
     }
 }
@@ -2980,8 +3005,11 @@ void gd_handle_glTexSubImage3D(GLContext* context) {
     else {
         void* imageData = NULL;
         RING_READ_BEGIN(context->serverRing, imageData, imageSize);
-        convertTexImageFormat(target, NULL, &format, &type, &imageData, imageSize);
-        glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, imageData);
+        if (ringReadValid) {
+            convertTexImageFormat(target, NULL, &format, &type, &imageData, imageSize);
+            glTexSubImage3D(target, level, xoffset, yoffset, zoffset, width, height, depth, format, type, imageData);
+        }
+        else if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         RING_READ_END(context->serverRing);
     }
 }

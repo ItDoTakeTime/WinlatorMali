@@ -33,12 +33,9 @@ public class GPUImage {
     public GPUImage(int socketFd) {
         hardwareBufferPtr = hardwareBufferFromSocket(socketFd);
         if (hardwareBufferPtr != 0) {
-            virtualData = lockHardwareBuffer(hardwareBufferPtr);
-            if (virtualData == null) {
-                System.err.println("Warning: Imported AHardwareBuffer is not CPU-readable; EGLImage import is required");
-            }
+            describeHardwareBuffer(hardwareBufferPtr);
         } else {
-            System.err.println("Error: Failed to create hardware buffer");
+            System.err.println("Error: Failed to import hardware buffer");
         }
     }
 
@@ -75,6 +72,8 @@ public class GPUImage {
     private native void destroyHardwareBuffer(long hardwareBufferPtr);
 
     private native void unlockHardwareBuffer(long hardwareBufferPtr);
+
+    private native void describeHardwareBuffer(long hardwareBufferPtr);
 
     private native ByteBuffer lockHardwareBuffer(long hardwareBufferPtr);
 }

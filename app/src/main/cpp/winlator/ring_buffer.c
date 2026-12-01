@@ -186,7 +186,7 @@ bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
     uint32_t totalSize = firstSize + secondSize;
     if (totalSize == 0) return true;
     if (totalSize > ring->bufferSize) {
-        debug_printf("ring: buffer overflow on writev (%u/%u)\\n", totalSize, ring->bufferSize);
+        debug_printf("ring: buffer overflow on writev (%u/%u)\n", totalSize, ring->bufferSize);
         return false;
     }
 

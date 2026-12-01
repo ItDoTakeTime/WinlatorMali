@@ -44,6 +44,7 @@ public class XServer {
     private volatile int fpsLimit = 0;
     private WinHandler winHandler;
     private final EnumMap<Lockable, ReentrantLock> locks = new EnumMap<>(Lockable.class);
+    private final ReentrantLock requestProcessingLock = new ReentrantLock(true);
     private boolean relativeMouseMovement = false;
     private boolean simulateTouchScreen = false;
     private boolean isGrabbed = false;
@@ -153,6 +154,14 @@ public class XServer {
                 locks.get(lockables[i]).unlock();
             }
         }
+    }
+
+    public void lockRequestProcessing() {
+        requestProcessingLock.lock();
+    }
+
+    public void unlockRequestProcessing() {
+        requestProcessingLock.unlock();
     }
 
     public XLock lock(Lockable lockable) {

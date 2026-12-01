@@ -7,6 +7,7 @@
 
 #include "gl_enums.h"
 #include "string_utils.h"
+#include "readback_size.h"
 
 #define GL_LUMINANCE_LEGACY 1
 #define GL_LUMINANCE_ALPHA_LEGACY 2
@@ -111,71 +112,56 @@ static inline int computeTexImageDataSize(uint32_t format, uint32_t type, uint32
     int bytesPerPixel = 0;
 
     switch (format) {
-        case GL_RED:
-        case GL_RED_INTEGER:
-        case GL_GREEN:
-        case GL_BLUE:
-        case GL_LUMINANCE:
-        case GL_ALPHA:
+        case GL_RED: case GL_RED_INTEGER: case GL_GREEN: case GL_BLUE:
+        case GL_LUMINANCE: case GL_ALPHA:
             channels = 1;
             break;
-        case GL_RG:
-        case GL_RG_INTEGER:
-        case GL_LUMINANCE_ALPHA:
+        case GL_RG: case GL_RG_INTEGER: case GL_LUMINANCE_ALPHA:
             channels = 2;
             break;
-        case GL_RGB:
-        case GL_BGR:
-        case GL_RGB_INTEGER:
-        case GL_BGR_INTEGER:
+        case GL_RGB: case GL_BGR: case GL_RGB_INTEGER: case GL_BGR_INTEGER:
             channels = 3;
             break;
-        case GL_RGBA:
-        case GL_BGRA:
-        case GL_RGBA_INTEGER:
-        case GL_BGRA_INTEGER:
+        case GL_RGBA: case GL_BGRA: case GL_RGBA_INTEGER: case GL_BGRA_INTEGER:
             channels = 4;
             break;
+        default:
+            return 0;
     }
 
     switch (type) {
-        case GL_UNSIGNED_BYTE:
-        case GL_BYTE:
+        case GL_UNSIGNED_BYTE: case GL_BYTE:
             bytesPerPixel = 1;
             break;
-        case GL_UNSIGNED_BYTE_3_3_2:
-        case GL_UNSIGNED_BYTE_2_3_3_REV:
+        case GL_UNSIGNED_BYTE_3_3_2: case GL_UNSIGNED_BYTE_2_3_3_REV:
             channels = 1;
             bytesPerPixel = 1;
             break;
-        case GL_UNSIGNED_SHORT:
-        case GL_SHORT:
-        case GL_HALF_FLOAT:
+        case GL_UNSIGNED_SHORT: case GL_SHORT: case GL_HALF_FLOAT:
             bytesPerPixel = 2;
             break;
-        case GL_UNSIGNED_SHORT_5_6_5:
-        case GL_UNSIGNED_SHORT_5_6_5_REV:
-        case GL_UNSIGNED_SHORT_4_4_4_4:
-        case GL_UNSIGNED_SHORT_4_4_4_4_REV:
-        case GL_UNSIGNED_SHORT_5_5_5_1:
-        case GL_UNSIGNED_SHORT_1_5_5_5_REV:
+        case GL_UNSIGNED_SHORT_5_6_5: case GL_UNSIGNED_SHORT_5_6_5_REV:
+        case GL_UNSIGNED_SHORT_4_4_4_4: case GL_UNSIGNED_SHORT_4_4_4_4_REV:
+        case GL_UNSIGNED_SHORT_5_5_5_1: case GL_UNSIGNED_SHORT_1_5_5_5_REV:
             channels = 1;
             bytesPerPixel = 2;
             break;
-        case GL_UNSIGNED_INT:
-        case GL_INT:
-        case GL_FLOAT:
+        case GL_UNSIGNED_INT: case GL_INT: case GL_FLOAT:
             bytesPerPixel = 4;
             break;
-        case GL_UNSIGNED_INT_8_8_8_8:
-        case GL_UNSIGNED_INT_8_8_8_8_REV:
+        case GL_UNSIGNED_INT_8_8_8_8: case GL_UNSIGNED_INT_8_8_8_8_REV:
         case GL_UNSIGNED_INT_10_10_10_2:
             channels = 1;
             bytesPerPixel = 4;
             break;
+        default:
+            return 0;
     }
 
-    return width * height * depth * channels * bytesPerPixel;
+    int imageSize = 0;
+    return gd_checked_image_size_int(width, height, depth, (uint64_t)channels,
+                                     (uint64_t)bytesPerPixel, &imageSize)
+           ? imageSize : 0;
 }
 
 #ifdef __ANDROID__

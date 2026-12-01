@@ -31,3 +31,10 @@ target_link_libraries(gladiorenderer
                       EGL
                       GLESv2
                       GLESv3)
+option(GLADIO_BUILD_TESTS "Build standalone GladioRenderer native tests" OFF)
+if(GLADIO_BUILD_TESTS)
+    enable_testing()
+    add_executable(test_readback_size tests/test_readback_size.c)
+    target_include_directories(test_readback_size PRIVATE include)
+    add_test(NAME readback_size COMMAND test_readback_size)
+endif()

@@ -1,6 +1,7 @@
 #include "gl_buffer.h"
 #include "gl_context.h"
 #include "sysvshared_memory.h"
+#include <limits.h>
 
 static void GLBuffer_free(GLBuffer* buffer) {
     if (!buffer) return;

@@ -237,10 +237,25 @@ int ArrayList_indexOf(ArrayList* arrayList, void* element) {
     return -1;
 }
 
-void ArrayList_add(ArrayList* arrayList, void* element) {
-    if (!element) return;
-    ENSURE_ARRAY_CAPACITY(arrayList->size + 1, arrayList->capacity, arrayList->elements, sizeof(void*));
+bool ArrayList_tryAdd(ArrayList* arrayList, void* element) {
+    if (!arrayList || !element) return false;
+    if (arrayList->size == INT_MAX) return false;
+    if (arrayList->size + 1 > arrayList->capacity) {
+        int newCapacity = arrayList->capacity < DEFAULT_ARRAY_CAPACITY ? DEFAULT_ARRAY_CAPACITY : arrayList->capacity + (arrayList->capacity >> 1);
+        if (newCapacity < arrayList->size + 1) newCapacity = arrayList->size + 1;
+        if (newCapacity < 0 || (size_t)newCapacity > SIZE_MAX / sizeof(void*)) return false;
+        void** newElements = realloc(arrayList->elements, (size_t)newCapacity * sizeof(void*));
+        if (!newElements) return false;
+        memset(newElements + arrayList->capacity, 0, (size_t)(newCapacity - arrayList->capacity) * sizeof(void*));
+        arrayList->elements = newElements;
+        arrayList->capacity = newCapacity;
+    }
     arrayList->elements[arrayList->size++] = element;
+    return true;
+}
+
+void ArrayList_add(ArrayList* arrayList, void* element) {
+    (void)ArrayList_tryAdd(arrayList, element);
 }
 
 void ArrayList_addAt(ArrayList* arrayList, int index, void* element) {

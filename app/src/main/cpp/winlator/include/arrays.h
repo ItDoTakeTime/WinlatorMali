@@ -57,6 +57,7 @@ typedef struct ArrayList {
 } ArrayList;
 
 extern int ArrayList_indexOf(ArrayList* arrayList, void* element);
+extern bool ArrayList_tryAdd(ArrayList* arrayList, void* element);
 extern void ArrayList_add(ArrayList* arrayList, void* element);
 extern void ArrayList_addAt(ArrayList* arrayList, int index, void* element);
 extern void ArrayList_fill(ArrayList* arrayList, int size, void* element);

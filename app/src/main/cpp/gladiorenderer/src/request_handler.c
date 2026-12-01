@@ -3694,7 +3694,12 @@ void gd_handle_glVertexAttribPointer(GLContext* context) {
         if (GLRenderer_useARBProgram(currentRenderer, false)) index = clientState->arbProgram[0]->material->location.attributes[index];
     }
     else if (index >= INT32_MAX) {
-        int arrayIdx = index - INT32_MAX;
+        uint64_t arrayIdx64 = (uint64_t)index - (uint64_t)INT32_MAX;
+        if (arrayIdx64 >= VERTEX_ATTRIB_COUNT) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+            return;
+        }
+        int arrayIdx = (int)arrayIdx64;
         if (clientState->program) {
             index = clientState->program->location.attributes[arrayIdx];
         }

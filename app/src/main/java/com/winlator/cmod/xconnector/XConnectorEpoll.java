@@ -269,6 +269,8 @@ public class XConnectorEpoll implements Runnable {
     }
 
     public void setInitialInputBufferCapacity(int initialInputBufferCapacity) {
+        if (initialInputBufferCapacity <= 0) throw new IllegalArgumentException("Initial input capacity must be positive.");
+        if (running) throw new IllegalStateException("Input capacity cannot change while the connector is running.");
         this.initialInputBufferCapacity = initialInputBufferCapacity;
     }
 
@@ -277,6 +279,8 @@ public class XConnectorEpoll implements Runnable {
     }
 
     public void setInitialOutputBufferCapacity(int initialOutputBufferCapacity) {
+        if (initialOutputBufferCapacity <= 0) throw new IllegalArgumentException("Initial output capacity must be positive.");
+        if (running) throw new IllegalStateException("Output capacity cannot change while the connector is running.");
         this.initialOutputBufferCapacity = initialOutputBufferCapacity;
     }
 

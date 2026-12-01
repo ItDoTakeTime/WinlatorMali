@@ -141,21 +141,22 @@ static inline bool gl_sendv(RingBuffer* ring, short requestCode, const void* dat
 }
 
 static inline bool gl_recv(RingBuffer* ring, short* outRequestCode, ArrayBuffer* data) {
-    char header[HEADER_SIZE] = {0};
-    bool result = RingBuffer_read(ring, header, HEADER_SIZE);
-    if (!result) return false;
+    if (!ring || !data) return false;
 
-    if (outRequestCode != NULL) *outRequestCode = *(short*)(header + 0);
+    char header[HEADER_SIZE] = {0};
+    if (!RingBuffer_read(ring, header, HEADER_SIZE)) return false;
+
     int size = *(int*)(header + 2);
+    if (size < 0 || (uint32_t)size > ring->bufferSize) return false;
 
     ArrayBuffer_rewind(data);
-
     if (size > 0) {
-        ENSURE_ARRAY_CAPACITY(size, data->capacity, data->buffer, 1);
-        result = RingBuffer_read(ring, data->buffer, size);
-        if (!result) return false;
+        if (!ArrayBuffer_ensureCapacity(data, size)) return false;
+        if (!RingBuffer_read(ring, data->buffer, (uint32_t)size)) return false;
         data->size = size;
     }
+
+    if (outRequestCode != NULL) *outRequestCode = *(short*)(header + 0);
     return true;
 }
 

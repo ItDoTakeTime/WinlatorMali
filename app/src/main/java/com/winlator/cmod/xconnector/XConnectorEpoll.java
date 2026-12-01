@@ -199,6 +199,7 @@ public class XConnectorEpoll implements Runnable {
         if (multithreadedClients) {
             Thread pollThread = client.pollThread;
             if (pollThread != null && Thread.currentThread() != pollThread) {
+                pollThread.interrupt();
                 if (client.shutdownFd >= 0) client.requestShutdown();
 
                 boolean interrupted = false;

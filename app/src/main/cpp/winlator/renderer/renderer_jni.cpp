@@ -499,7 +499,8 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateWindowContent(JNIEnv *env,
 
     window->hasContent = true;
     renderer.markContentUpdate(id, false);
-    if (window->drawable && window->drawable->ahb == nullptr && window->drawable->glTexture != nullptr)
+    if (window->drawable && window->drawable->glTexture != nullptr &&
+        (window->drawable->ahb == nullptr || window->drawable->glTexture->eglImage == EGL_NO_IMAGE_KHR))
         window->drawable->glTexture->isDirty = true;
 
     // Unsynchronized peek: a missed pending buffer is still picked up by the render-side timeout.
@@ -696,6 +697,9 @@ Java_com_winlator_cmod_widget_XServerView_nativeUpdateDirectContent(JNIEnv *env,
             return;
 
         window->externalContent = it->second.get();
+        if (window->externalContent->glTexture != nullptr &&
+            (window->externalContent->ahb == nullptr || window->externalContent->glTexture->eglImage == EGL_NO_IMAGE_KHR))
+            window->externalContent->glTexture->isDirty = true;
     });
     renderer.markContentUpdate(windowId, true);
     renderer.requestRenderer();

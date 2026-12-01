@@ -1,7 +1,5 @@
 package com.winlator.cmod.xconnector;
 
-import android.util.Log;
-
 import androidx.annotation.Keep;
 
 import java.io.IOException;

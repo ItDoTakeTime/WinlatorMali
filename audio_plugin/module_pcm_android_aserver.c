@@ -86,7 +86,7 @@ static int android_aserver_recv_fd(int fd) {
     struct iovec iov = {.iov_base = &status, .iov_len = sizeof(status)};
     union {
         struct cmsghdr alignment;
-        unsigned char bytes[CMSG_SPACE(sizeof(int))];
+        unsigned char bytes[CMSG_SPACE(sizeof(int) * 4)];
     } control;
     memset(&control, 0, sizeof(control));
     struct msghdr message;
@@ -100,8 +100,10 @@ static int android_aserver_recv_fd(int fd) {
     do {
         received = recvmsg(fd, &message, 0);
     } while (received < 0 && errno == EINTR);
-    if (received != 1 || (message.msg_flags & MSG_CTRUNC)) return -1;
+    if (received < 0) return -1;
 
+    bool invalid_response = received != 1 || status != 0 ||
+            (message.msg_flags & MSG_CTRUNC) != 0;
     int received_fd = -1;
     for (struct cmsghdr* cmsg = CMSG_FIRSTHDR(&message); cmsg;
          cmsg = CMSG_NXTHDR(&message, cmsg)) {
@@ -110,11 +112,12 @@ static int android_aserver_recv_fd(int fd) {
         size_t count = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
         int* descriptors = (int*)CMSG_DATA(cmsg);
         for (size_t i = 0; i < count; ++i) {
-            if (received_fd < 0) received_fd = descriptors[i];
-            else close(descriptors[i]);
+            if (invalid_response || received_fd >= 0) close(descriptors[i]);
+            else received_fd = descriptors[i];
         }
     }
-    return received_fd;
+
+    return invalid_response ? -1 : received_fd;
 }
 
 static int android_aserver_close(snd_pcm_ioplug_t* io) {

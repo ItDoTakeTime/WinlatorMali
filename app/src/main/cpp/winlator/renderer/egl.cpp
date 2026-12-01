@@ -6,6 +6,8 @@
 #include <limits>
 #include <exception>
 #include <unistd.h>
+#include <poll.h>
+#include <cerrno>
 
 #define LOG_TAG "EGLRenderer"
 #define printf(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
@@ -905,12 +907,35 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
 // Makes this GPU queue wait (without blocking the CPU) for a pending GLX/Gladio copy into the buffer.
 void EGLRenderer::waitReadbackFence(AHardwareBuffer *ahb) {
     int fd = takeReadbackFence(ahb);
-    if (fd < 0)
+    if (fd < 0) return;
+
+    if (!nativeFenceWaitSupported) {
+        pollfd descriptor{};
+        descriptor.fd = fd;
+        descriptor.events = POLLIN;
+        int result;
+        do {
+            result = poll(&descriptor, 1, -1);
+        } while (result < 0 && errno == EINTR);
+        if (result < 0)
+            printf("Failed waiting for sync-file fence (errno %d)", errno);
+        close(fd);
         return;
+    }
 
     const EGLint attribs[] = {EGL_SYNC_NATIVE_FENCE_FD_ANDROID, fd, EGL_NONE};
     EGLSyncKHR sync = eglCreateSyncKHR(display, EGL_SYNC_NATIVE_FENCE_ANDROID, attribs);
     if (sync == EGL_NO_SYNC_KHR) {
+        EGLint error = eglGetError();
+        printf("eglCreateSyncKHR failed (EGL error 0x%x); waiting on sync-file directly", error);
+        pollfd descriptor{};
+        descriptor.fd = fd;
+        descriptor.events = POLLIN;
+        int result;
+        do {
+            result = poll(&descriptor, 1, -1);
+        } while (result < 0 && errno == EINTR);
+        if (result < 0) printf("Failed waiting for sync-file fence (errno %d)", errno);
         close(fd);
         return;
     }
@@ -1119,10 +1144,14 @@ EGLint EGLRenderer::createEGLSurface(ANativeWindow *window) {
     const bool hasNativeClientBuffer = hasEGLExtension(display, "EGL_ANDROID_get_native_client_buffer");
     const bool hasEGLImageBase = hasEGLExtension(display, "EGL_KHR_image_base");
     const bool hasGLImageTarget = hasGLExtension("GL_OES_EGL_image", contextVersion);
+    const bool hasNativeFence = hasEGLExtension(display, "EGL_ANDROID_native_fence_sync");
+    const bool hasWaitSync = hasEGLExtension(display, "EGL_KHR_wait_sync");
+    nativeFenceWaitSupported = hasNativeFence && hasWaitSync;
     nativeBufferImportSupported = hasNativeClientBuffer && hasEGLImageBase && hasGLImageTarget;
     printf("AHardwareBuffer EGLImage import: %s (native-client-buffer=%d, image-base=%d, GL_OES_EGL_image=%d)",
            nativeBufferImportSupported ? "available" : "unavailable; CPU upload fallback enabled",
            hasNativeClientBuffer, hasEGLImageBase, hasGLImageTarget);
+    printf("Native fence EGL wait: %s", nativeFenceWaitSupported ? "available" : "unavailable; sync-file poll fallback enabled");
 
     bgraTextureFormatSupported = hasGLExtension("GL_EXT_texture_format_BGRA8888", contextVersion);
     printf("GL_EXT_texture_format_BGRA8888: %s", bgraTextureFormatSupported ? "available" : "unavailable; using RGBA upload fallback");
@@ -1444,4 +1473,5 @@ void EGLRenderer::destroyEGLContext(bool contextLost) {
     contextVersion = 0;
     bgraTextureFormatSupported = false;
     nativeBufferImportSupported = false;
+    nativeFenceWaitSupported = false;
 }

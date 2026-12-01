@@ -11,6 +11,20 @@
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
 
+static bool gd_validateCompressedUnpackPboRange(GLContext* context, GLBuffer* buffer,
+                                                       GLint imageSize, GLint offset) {
+    GLint gpuBufferSize = -1;
+    glGetBufferParameteriv(GL_PIXEL_UNPACK_BUFFER, GL_BUFFER_SIZE, &gpuBufferSize);
+    if (imageSize <= 0 ||
+        !gd_pbo_range_valid(buffer && buffer->mappedData,
+                            buffer ? buffer->size : -1, imageSize, offset) ||
+        !gd_pbo_range_valid(true, gpuBufferSize, imageSize, offset)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+        return false;
+    }
+    return true;
+}
+
 static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer,
                                           GLenum format, GLenum type,
                                           GLsizei width, GLsizei height,
@@ -522,9 +536,7 @@ void gd_handle_glCompressedTexImage2D(GLContext* context) {
         GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
         if (pixelUnpackBuffer) {
             int offset = ArrayBuffer_getInt(&context->inputBuffer);
-            if (offset < 0 || !pixelUnpackBuffer->mappedData || pixelUnpackBuffer->size < 0 ||
-                offset > pixelUnpackBuffer->size || imageSize > pixelUnpackBuffer->size - offset) {
-                if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            if (!gd_validateCompressedUnpackPboRange(context, pixelUnpackBuffer, imageSize, offset)) {
                 uploadValid = false;
             }
             else {

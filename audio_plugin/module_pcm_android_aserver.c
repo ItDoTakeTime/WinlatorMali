@@ -39,6 +39,7 @@ typedef struct snd_pcm_android_aserver {
     unsigned int position;
     void* buffer;
     int buffer_size;
+    bool request_shm;
     bool use_shm;
 } snd_pcm_android_aserver_t;
 
@@ -209,7 +210,7 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
         default: return -EINVAL;
     }
 
-    bool requested_shm = server->use_shm;
+    bool requested_shm = server->request_shm;
     android_aserver_release_shm(server);
     char channels = (char)io->channels;
     int request_length = 11;
@@ -394,7 +395,7 @@ static int android_aserver_create(snd_pcm_t** pcmp, const char* name, snd_pcm_st
     if (android_aserver->fd < 0) goto error;
     
     char* use_shm_value = getenv("ANDROID_ASERVER_USE_SHM");
-    android_aserver->use_shm = use_shm_value && (strcmp(use_shm_value, "true") == 0 || strcmp(use_shm_value, "1") == 0);
+    android_aserver->request_shm = use_shm_value && (strcmp(use_shm_value, "true") == 0 || strcmp(use_shm_value, "1") == 0);
     
     res = snd_pcm_ioplug_create(&android_aserver->io, name, stream, mode);
     if (res < 0) goto error;

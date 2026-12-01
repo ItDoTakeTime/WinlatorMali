@@ -1142,15 +1142,16 @@ EGLint EGLRenderer::createEGLSurface(ANativeWindow *window) {
     }
 
     const bool hasNativeClientBuffer = hasEGLExtension(display, "EGL_ANDROID_get_native_client_buffer");
+    const bool hasNativeBufferTarget = hasEGLExtension(display, "EGL_ANDROID_image_native_buffer");
     const bool hasEGLImageBase = hasEGLExtension(display, "EGL_KHR_image_base");
     const bool hasGLImageTarget = hasGLExtension("GL_OES_EGL_image", contextVersion);
     const bool hasNativeFence = hasEGLExtension(display, "EGL_ANDROID_native_fence_sync");
     const bool hasWaitSync = hasEGLExtension(display, "EGL_KHR_wait_sync");
     nativeFenceWaitSupported = hasNativeFence && hasWaitSync;
-    nativeBufferImportSupported = hasNativeClientBuffer && hasEGLImageBase && hasGLImageTarget;
-    printf("AHardwareBuffer EGLImage import: %s (native-client-buffer=%d, image-base=%d, GL_OES_EGL_image=%d)",
+    nativeBufferImportSupported = hasNativeClientBuffer && hasNativeBufferTarget && hasEGLImageBase && hasGLImageTarget;
+    printf("AHardwareBuffer EGLImage import: %s (client-buffer=%d, native-buffer-target=%d, image-base=%d, GL_OES_EGL_image=%d)",
            nativeBufferImportSupported ? "available" : "unavailable; CPU upload fallback enabled",
-           hasNativeClientBuffer, hasEGLImageBase, hasGLImageTarget);
+           hasNativeClientBuffer, hasNativeBufferTarget, hasEGLImageBase, hasGLImageTarget);
     printf("Native fence EGL wait: %s", nativeFenceWaitSupported ? "available" : "unavailable; sync-file poll fallback enabled");
 
     bgraTextureFormatSupported = hasGLExtension("GL_EXT_texture_format_BGRA8888", contextVersion);

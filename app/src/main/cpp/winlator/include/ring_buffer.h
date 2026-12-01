@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
 
 #include "events.h"
 
@@ -15,6 +16,7 @@ typedef struct RingBuffer {
     void* buffer;
     void* sharedData;
     uint32_t bufferSize;
+    pthread_mutex_t writeMutex;
 } RingBuffer;
 
 #define RING_STATUS_IDLE (1u<<0)

@@ -20,7 +20,7 @@ static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
 #define ARRAY_BUFFER_PUT_TYPE(arrayBuffer, type, value) \
     do { \
         if (!arrayBuffer || arrayBuffer->size > INT_MAX - (int)sizeof(type) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + (int)sizeof(type))) return; \
-        *(type*)(arrayBuffer->buffer + arrayBuffer->size) = value; \
+        memcpy(arrayBuffer->buffer + arrayBuffer->size, &(value), sizeof(type)); \
         arrayBuffer->size += (int)sizeof(type); \
     } while (0)
 

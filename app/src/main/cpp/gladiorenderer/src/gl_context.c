@@ -311,8 +311,13 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
     if (!success || numConfigs != 1) return NULL;
 
     EGLContext eglContext = eglCreateContext(eglDisplay, eglConfig, sharedContext ? sharedContext->eglContext : globalEGLContext, ctxAttribList);
+    if (eglContext == EGL_NO_CONTEXT) return NULL;
 
     GLXContext* context = calloc(1, sizeof(GLXContext));
+    if (!context) {
+        eglDestroyContext(eglDisplay, eglContext);
+        return NULL;
+    }
     context->eglContext = eglContext;
     context->renderer.contextId = contextId;
     GLVertexArrayObject_setBound(&context->renderer.clientState, 0);

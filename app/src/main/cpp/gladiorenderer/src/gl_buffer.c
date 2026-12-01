@@ -31,14 +31,17 @@ GLBuffer* GLBuffer_getBound(GLenum target) {
 void GLBuffer_bind(GLenum target, GLuint id) {
     GLClientState* clientState = &currentRenderer->clientState;
     int index = indexOfGLTarget(target);
+
+    GLX_CONTEXT_LOCK();
     GLBuffer* previous = clientState->vao->buffer[index];
     if (id == 0) {
         clientState->vao->buffer[index] = NULL;
         GLBuffer_release(previous);
+        GLX_CONTEXT_UNLOCK();
         if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
         return;
     }
-    GLX_CONTEXT_LOCK();
+
     GLBuffer* buffer = SparseArray_get(clientState->buffers, id);
     if (!buffer) {
         buffer = calloc(1, sizeof(GLBuffer));

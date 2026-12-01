@@ -5,6 +5,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "ring_buffer.h"
 
@@ -97,10 +98,11 @@ int main(void) {
     unsigned char macroResult[sizeof(macroPayload)] = {0};
     atomic_store(&head, UINT32_MAX - 1u);
     atomic_store(&tail, UINT32_MAX - 1u);
-    RING_WRITE_BEGIN(&ring, sizeof(macroPayload));
+    RingBuffer* ringPtr = &ring;
+    RING_WRITE_BEGIN(ringPtr, sizeof(macroPayload));
     assert(ringWriteCommit);
     memcpy(ringData, macroPayload, sizeof(macroPayload));
-    RING_WRITE_END(&ring);
+    RING_WRITE_END(ringPtr);
     assert(RingBuffer_getTail(&ring) == 2u);
     assert(RingBuffer_read(&ring, macroResult, sizeof(macroResult)));
     assert(memcmp(macroPayload, macroResult, sizeof(macroPayload)) == 0);

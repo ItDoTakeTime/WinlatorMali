@@ -473,9 +473,15 @@ bool SparseArray_tryPut(SparseArray* sparseArray, int key, void* value) {
     if (sparseArray->size == INT_MAX) return false;
     int targetSize = sparseArray->size + 1;
     if (targetSize > sparseArray->capacity) {
-        int newCapacity = sparseArray->capacity < DEFAULT_ARRAY_CAPACITY
-            ? DEFAULT_ARRAY_CAPACITY
-            : sparseArray->capacity + (sparseArray->capacity >> 1);
+        int newCapacity;
+        if (sparseArray->capacity < DEFAULT_ARRAY_CAPACITY) {
+            newCapacity = DEFAULT_ARRAY_CAPACITY;
+        }
+        else {
+            int growth = sparseArray->capacity >> 1;
+            if (sparseArray->capacity > INT_MAX - growth) return false;
+            newCapacity = sparseArray->capacity + growth;
+        }
         if (newCapacity < targetSize) newCapacity = targetSize;
         if (newCapacity <= sparseArray->capacity ||
             (size_t)newCapacity > SIZE_MAX / sizeof(SparseArray_Entry)) return false;

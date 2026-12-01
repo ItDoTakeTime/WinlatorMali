@@ -81,6 +81,24 @@ Java_com_winlator_cmod_renderer_GPUImage_unlockHardwareBuffer(JNIEnv *env, jobje
     if (hardwareBuffer) AHardwareBuffer_unlock(hardwareBuffer, NULL);
 }
 
+JNIEXPORT void JNICALL
+Java_com_winlator_cmod_renderer_GPUImage_describeHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
+    AHardwareBuffer *hardwareBuffer = (AHardwareBuffer *)hardwareBufferPtr;
+    if (!hardwareBuffer) return;
+    AHardwareBuffer_Desc desc = {};
+    AHardwareBuffer_describe(hardwareBuffer, &desc);
+    if (desc.width == 0 || desc.height == 0 || desc.layers != 1 || desc.stride == 0 ||
+        desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
+        (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
+        (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT_MAX) return;
+    jclass cls = (*env)->GetObjectClass(env, obj);
+    if (!cls) return;
+    jmethodID setBufferInfo = (*env)->GetMethodID(env, cls, "setBufferInfo", "(SIII)V");
+    if (!setBufferInfo) return;
+    (*env)->CallVoidMethod(env, obj, setBufferInfo, (jshort)desc.stride,
+                           (jint)desc.format, (jint)desc.width, (jint)desc.height);
+}
+
 // JNI method to lock a hardware buffer
 JNIEXPORT jobject JNICALL
 Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject obj, jlong hardwareBufferPtr) {
@@ -109,9 +127,11 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
     if ((desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER)
         return NULL;
 
-    uint64_t cpuReadUsage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK;
+    uint64_t cpuAccessUsage = desc.usage & (AHARDWAREBUFFER_USAGE_CPU_READ_MASK | AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK);
+    if ((cpuAccessUsage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER ||
+        (cpuAccessUsage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK) == AHARDWAREBUFFER_USAGE_CPU_WRITE_NEVER) return NULL;
     void *virtualAddr = NULL;
-    if (AHardwareBuffer_lock(hardwareBuffer, cpuReadUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
+    if (AHardwareBuffer_lock(hardwareBuffer, cpuAccessUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
         printf("Failed to lock AHardwareBuffer\\n");
         return NULL;
     }

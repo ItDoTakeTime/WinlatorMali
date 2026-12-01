@@ -159,7 +159,7 @@ static void* requestHandlerThread(void* param) {
     loadJMethods(&context->jmethods);
     short requestCode;
 
-    while (context->running) {
+    while (atomic_load_explicit(&context->running, memory_order_acquire)) {
         if (!gl_recv(context->serverRing, &requestCode, &context->inputBuffer)) break;
 
         if (isCanDrawImmediate(requestCode)) GLRenderer_drawImmediate(currentRenderer);
@@ -263,9 +263,9 @@ GLContext* createGLContext(JNIEnv* env, jobject obj, int clientFd) {
     context->threadPool = ThreadPool_init(THREAD_POOL_NUM_THREADS);
     if (!context->threadPool) goto error;
 
-    context->running = true;
+    atomic_init(&context->running, true);
     if (pthread_create(&context->requestHandlerThread, NULL, requestHandlerThread, context) != 0) {
-        context->running = false;
+        atomic_store_explicit(&context->running, false, memory_order_release);
         goto error;
     }
     context->requestHandlerStarted = true;
@@ -278,7 +278,7 @@ GLContext* createGLContext(JNIEnv* env, jobject obj, int clientFd) {
 
 error:
     if (context->requestHandlerStarted) {
-        context->running = false;
+        atomic_store_explicit(&context->running, false, memory_order_release);
         if (context->serverRing) RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
         if (context->clientRing) RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
         pthread_join(context->requestHandlerThread, NULL);
@@ -309,7 +309,7 @@ error:
 void destroyGLContext(JNIEnv* env, GLContext* context) {
     if (!context) return;
 
-    context->running = false;
+    atomic_store_explicit(&context->running, false, memory_order_release);
 
     if (context->requestHandlerStarted) {
         if (context->serverRing) RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);

@@ -30,6 +30,9 @@ static std::unique_ptr<struct Drawable> createDrawable(JNIEnv *env, jobject draw
     drawable->width = env->GetShortField(drawableObj, cache.drawableWidth);
     drawable->height = env->GetShortField(drawableObj, cache.drawableHeight);
     drawable->ahb = (AHardwareBuffer *)env->GetLongField(drawableObj, cache.drawableAHB);
+    drawable->cpuData = nullptr;
+    drawable->cpuLocked = false;
+    drawable->directImportFailed = false;
     drawable->stride = env->GetShortField(drawableObj, cache.drawableStride);
     drawable->format = env->GetIntField(drawableObj, cache.drawableFormat);
     drawable->data = nullptr;
@@ -66,6 +69,13 @@ static void releaseDrawable(JNIEnv *env, Drawable *drawable) {
 
     if (drawable->glTexture != nullptr)
         renderer.destroyTexture(drawable->glTexture.get());
+
+    if (drawable->cpuLocked && drawable->ahb != nullptr) {
+        AHardwareBuffer_unlock(drawable->ahb, nullptr);
+        drawable->cpuLocked = false;
+        drawable->cpuData = nullptr;
+        drawable->data = nullptr;
+    }
 
     if (drawable->ahb != nullptr) {
         AHardwareBuffer_release(drawable->ahb);
@@ -111,6 +121,14 @@ static std::unique_ptr<struct Cursor> createRootCursor(JNIEnv *env, jobject cont
     cursorDrawable->width = w;
     cursorDrawable->height = h;
     cursorDrawable->data = nullptr;
+    cursorDrawable->cpuData = nullptr;
+    cursorDrawable->cpuLocked = false;
+    cursorDrawable->directImportFailed = false;
+    cursorDrawable->pendingAhb = nullptr;
+    cursorDrawable->pendingWidth = 0;
+    cursorDrawable->pendingHeight = 0;
+    cursorDrawable->pendingStride = 0;
+    cursorDrawable->pendingSince = 0;
     cursorDrawable->drawableObj = nullptr;
 
     AHardwareBuffer_Desc desc{};

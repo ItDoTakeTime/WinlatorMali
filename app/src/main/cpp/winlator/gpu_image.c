@@ -25,7 +25,7 @@ AHardwareBuffer* createHardwareBuffer(int width, int height) {
     buffDesc.width = width;
     buffDesc.height = height;
     buffDesc.layers = 1;
-    buffDesc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
+    buffDesc.usage = AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE | AHARDWAREBUFFER_USAGE_CPU_READ_OFTEN | AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN;
     buffDesc.format = HAL_PIXEL_FORMAT_BGRA_8888;
 
     AHardwareBuffer *hardwareBuffer = NULL;
@@ -93,32 +93,23 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
         desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
         (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
         (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT_MAX ||
-        (desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK) == AHARDWAREBUFFER_USAGE_CPU_WRITE_NEVER) {
+        (desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) == AHARDWAREBUFFER_USAGE_CPU_READ_NEVER) {
         printf("Unsupported AHardwareBuffer descriptor\\n");
         return NULL;
     }
 
-    uint64_t cpuWriteUsage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK;
-    void *virtualAddr = NULL;
-    if (AHardwareBuffer_lock(hardwareBuffer, cpuWriteUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
-        printf("Failed to lock AHardwareBuffer\\n");
-        return NULL;
-    }
-
     jclass cls = (*env)->GetObjectClass(env, obj);
-    if (!cls) {
-        AHardwareBuffer_unlock(hardwareBuffer, NULL);
-        return NULL;
-    }
+    if (!cls) return NULL;
     jmethodID setBufferInfo = (*env)->GetMethodID(env, cls, "setBufferInfo", "(SIII)V");
-    if (!setBufferInfo) {
-        AHardwareBuffer_unlock(hardwareBuffer, NULL);
-        return NULL;
-    }
+    if (!setBufferInfo) return NULL;
     (*env)->CallVoidMethod(env, obj, setBufferInfo, (jshort)desc.stride,
                            (jint)desc.format, (jint)desc.width, (jint)desc.height);
-    if ((*env)->ExceptionCheck(env)) {
-        AHardwareBuffer_unlock(hardwareBuffer, NULL);
+    if ((*env)->ExceptionCheck(env)) return NULL;
+
+    uint64_t cpuReadUsage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK;
+    void *virtualAddr = NULL;
+    if (AHardwareBuffer_lock(hardwareBuffer, cpuReadUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
+        printf("Failed to lock AHardwareBuffer\\n");
         return NULL;
     }
 

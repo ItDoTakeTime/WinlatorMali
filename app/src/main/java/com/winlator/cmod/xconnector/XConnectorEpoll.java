@@ -122,8 +122,13 @@ public class XConnectorEpoll implements Runnable {
                 return;
             }
             client.pollThread = new Thread(() -> {
-                connectionHandler.handleNewConnection(client);
-                while (client.connected && waitForSocketRead(client.clientSocket.fd, client.shutdownFd));
+                try {
+                    connectionHandler.handleNewConnection(client);
+                    while (client.connected && waitForSocketRead(client.clientSocket.fd, client.shutdownFd));
+                }
+                finally {
+                    if (client.connected) killConnection(client);
+                }
             });
             client.pollThread.start();
         }

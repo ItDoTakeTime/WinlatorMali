@@ -477,9 +477,17 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
 
     const bool surfacelessSupported = major > 1 || (major == 1 && minor >= 5) ||
                                       hasEGLExtension(eglDisplay, "EGL_KHR_surfaceless_context");
-    const EGLint confAttribList[] = {
+    const EGLint pbufferConfigAttribs[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
         EGL_SURFACE_TYPE, EGL_PBUFFER_BIT,
+        EGL_RED_SIZE, 8,
+        EGL_GREEN_SIZE, 8,
+        EGL_BLUE_SIZE, 8,
+        EGL_ALPHA_SIZE, 8,
+        EGL_NONE,
+    };
+    const EGLint surfacelessConfigAttribs[] = {
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
         EGL_RED_SIZE, 8,
         EGL_GREEN_SIZE, 8,
         EGL_BLUE_SIZE, 8,
@@ -489,9 +497,17 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
 
     int numConfigs = 0;
     EGLConfig eglConfig;
-    if (eglChooseConfig(eglDisplay, confAttribList, &eglConfig, 1, &numConfigs) != EGL_TRUE || numConfigs != 1) {
-        if (sharedContext) releaseGLXContext(sharedContext);
-        return NULL;
+    bool pbufferConfigAvailable =
+        eglChooseConfig(eglDisplay, pbufferConfigAttribs, &eglConfig, 1, &numConfigs) == EGL_TRUE &&
+        numConfigs == 1;
+    if (!pbufferConfigAvailable) {
+        numConfigs = 0;
+        if (!surfacelessSupported ||
+            eglChooseConfig(eglDisplay, surfacelessConfigAttribs, &eglConfig, 1, &numConfigs) != EGL_TRUE ||
+            numConfigs != 1) {
+            if (sharedContext) releaseGLXContext(sharedContext);
+            return NULL;
+        }
     }
 
     EGLSurface eglSurface = EGL_NO_SURFACE;

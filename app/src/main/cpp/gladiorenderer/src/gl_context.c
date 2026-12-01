@@ -166,8 +166,13 @@ static void* requestHandlerThread(void* param) {
 
         switch (requestCode) {
             case REQUEST_CODE_SET_CURRENT_RENDER_WINDOW: {
-                int windowId = ArrayBuffer_getInt(&context->inputBuffer);
-                int contextId = ArrayBuffer_getInt(&context->inputBuffer);
+                int windowId;
+                int contextId;
+                if (!ArrayBuffer_tryGetInt(&context->inputBuffer, &windowId) ||
+                    !ArrayBuffer_tryGetInt(&context->inputBuffer, &contextId)) {
+                    println("gladio: malformed SET_CURRENT_RENDER_WINDOW payload");
+                    continue;
+                }
                 JMethods* jmethods = &context->jmethods;
                 GLXContext* glxContext = (GLXContext*)(*jmethods->env)->CallLongMethod(jmethods->env, jmethods->obj, jmethods->getGLXContextPtr, context->clientFd, contextId);
 
@@ -194,7 +199,11 @@ static void* requestHandlerThread(void* param) {
                 break;
             }
             case REQUEST_CODE_SWAP_DISPLAY_BUFFERS: {
-                int drawableId = ArrayBuffer_getInt(&context->inputBuffer);
+                int drawableId;
+                if (!ArrayBuffer_tryGetInt(&context->inputBuffer, &drawableId)) {
+                    println("gladio: malformed SWAP_DISPLAY_BUFFERS payload");
+                    continue;
+                }
                 currentRenderer->frameCount++;
                 swapDisplayBuffers(context, drawableId);
                 gl_send(context->clientRing, REQUEST_CODE_SWAP_DISPLAY_BUFFERS, NULL, 0);

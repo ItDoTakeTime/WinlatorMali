@@ -33,6 +33,11 @@ bool GLBuffer_isTargetValid(GLenum target) {
         case GL_TEXTURE_BUFFER:
         case GL_COPY_READ_BUFFER:
         case GL_COPY_WRITE_BUFFER:
+        case GL_TRANSFORM_FEEDBACK_BUFFER:
+        case GL_DRAW_INDIRECT_BUFFER:
+        case GL_DISPATCH_INDIRECT_BUFFER:
+        case GL_SHADER_STORAGE_BUFFER:
+        case GL_ATOMIC_COUNTER_BUFFER:
             return true;
         default:
             return false;

@@ -18,6 +18,12 @@ public class XClientConnectionHandler implements ConnectionHandler {
 
     @Override
     public void handleConnectionShutdown(Client client) {
-        ((XClient)client.getTag()).freeResources();
+        xServer.lockRequestProcessing();
+        try {
+            ((XClient)client.getTag()).freeResources();
+        }
+        finally {
+            xServer.unlockRequestProcessing();
+        }
     }
 }

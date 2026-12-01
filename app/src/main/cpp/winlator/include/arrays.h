@@ -26,6 +26,8 @@ extern void ArrayBuffer_putBytes(ArrayBuffer* arrayBuffer, const void* bytes, in
 extern char ArrayBuffer_get(ArrayBuffer* arrayBuffer);
 extern short ArrayBuffer_getShort(ArrayBuffer* arrayBuffer);
 extern int ArrayBuffer_getInt(ArrayBuffer* arrayBuffer);
+extern bool ArrayBuffer_tryGetInt(ArrayBuffer* arrayBuffer, int* value);
+extern bool ArrayBuffer_tryGetShort(ArrayBuffer* arrayBuffer, short* value);
 extern long ArrayBuffer_getLong(ArrayBuffer* arrayBuffer);
 extern float ArrayBuffer_getFloat(ArrayBuffer* arrayBuffer);
 extern double ArrayBuffer_getDouble(ArrayBuffer* arrayBuffer);

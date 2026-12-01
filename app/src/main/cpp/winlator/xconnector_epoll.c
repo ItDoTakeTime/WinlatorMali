@@ -7,6 +7,7 @@
 #include <sys/un.h>
 #include <unistd.h>
 #include <string.h>
+#include <errno.h>
 #include <malloc.h>
 #include <jni.h>
 #include <android/log.h>
@@ -177,9 +178,9 @@ Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, job
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
 
     struct iovec iovmsg = {.iov_base = dataAddr, .iov_len = length};
-    struct {
+    union {
         struct cmsghdr align;
-        int fds[1];
+        unsigned char bytes[CMSG_SPACE(sizeof(int))];
     } ctrlmsg;
 
     struct msghdr msg = {
@@ -188,17 +189,22 @@ Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, job
         .msg_iov = &iovmsg,
         .msg_iovlen = 1,
         .msg_flags = 0,
-        .msg_control = &ctrlmsg,
-        .msg_controllen = sizeof(struct cmsghdr) + sizeof(int)
+        .msg_control = ctrlmsg.bytes,
+        .msg_controllen = sizeof(ctrlmsg.bytes)
     };
 
     struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
     cmsg->cmsg_level = SOL_SOCKET;
     cmsg->cmsg_type = SCM_RIGHTS;
-    cmsg->cmsg_len = msg.msg_controllen;
+    cmsg->cmsg_len = CMSG_LEN(sizeof(int));
     ((int*)CMSG_DATA(cmsg))[0] = ancillaryFd;
 
-    return sendmsg(clientFd, &msg, 0);
+    ssize_t result;
+    do {
+        result = sendmsg(clientFd, &msg, MSG_NOSIGNAL);
+    } while (result < 0 && errno == EINTR);
+
+    return (jint) result;
 }
 
 JNIEXPORT jboolean JNICALL

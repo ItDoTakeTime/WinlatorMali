@@ -187,17 +187,21 @@ static void RingBuffer_copyIn(RingBuffer* ring, uint32_t position, const void* s
     }
 }
 
-bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
-                       const void* second, uint32_t secondSize) {
+bool RingBuffer_writev3(RingBuffer* ring, const void* first, uint32_t firstSize,
+                        const void* second, uint32_t secondSize,
+                        const void* third, uint32_t thirdSize) {
     if (!RingBuffer_isValid(ring) ||
         (firstSize > 0 && !first) ||
         (secondSize > 0 && !second) ||
+        (thirdSize > 0 && !third) ||
         firstSize > UINT32_MAX - secondSize) return false;
 
-    uint32_t totalSize = firstSize + secondSize;
+    uint32_t partialSize = firstSize + secondSize;
+    if (partialSize > UINT32_MAX - thirdSize) return false;
+    uint32_t totalSize = partialSize + thirdSize;
     if (totalSize == 0) return true;
     if (totalSize > ring->bufferSize) {
-        debug_printf("ring: buffer overflow on writev (%u/%u)\n", totalSize, ring->bufferSize);
+        debug_printf("ring: buffer overflow on writev3 (%u/%u)\\n", totalSize, ring->bufferSize);
         return false;
     }
 
@@ -207,16 +211,22 @@ bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
         uint32_t tail = RingBuffer_getTail(ring);
         RingBuffer_copyIn(ring, tail, first, firstSize);
         RingBuffer_copyIn(ring, tail + firstSize, second, secondSize);
+        RingBuffer_copyIn(ring, tail + partialSize, third, thirdSize);
 
         /*
-         * Publish both segments with one release-store. A consumer can never
-         * observe a request header whose payload has not yet been committed.
+         * Publish all request segments with one release-store so consumers
+         * cannot observe a header before its trailing data is committed.
          */
         RingBuffer_setTail(ring, tail + totalSize);
         result = true;
     }
     pthread_mutex_unlock(&ring->writeMutex);
     return result;
+}
+
+bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
+                       const void* second, uint32_t secondSize) {
+    return RingBuffer_writev3(ring, first, firstSize, second, secondSize, NULL, 0);
 }
 
 uint32_t RingBuffer_getSHMemSize(uint32_t bufferSize) {

@@ -1,4 +1,4 @@
-#include <stdio.h>
+#include <stdio.h>\r\n#include <stdlib.h>\r\n#include <string.h>\r\n#include <errno.h>\r\n#include <limits.h>\r\n#include <stdint.h>\r\n#include <unistd.h>
 #include <stdbool.h> 
 #include <alsa/asoundlib.h>
 #include <alsa/pcm_external.h>
@@ -37,31 +37,39 @@ typedef struct snd_pcm_android_aserver {
 } snd_pcm_android_aserver_t;
 
 static int android_aserver_recv_fd(int fd) {
-    char zero = 0;
-    struct iovec iovmsg = {.iov_base = &zero, .iov_len = 1};
-    struct {
-        struct cmsghdr align;
-        int fds[1];
-    } ctrlmsg;
+    char status = 0;
+    struct iovec iov = {.iov_base = &status, .iov_len = sizeof(status)};
+    union {
+        struct cmsghdr alignment;
+        unsigned char bytes[CMSG_SPACE(sizeof(int))];
+    } control;
+    memset(&control, 0, sizeof(control));
+    struct msghdr message;
+    memset(&message, 0, sizeof(message));
+    message.msg_iov = &iov;
+    message.msg_iovlen = 1;
+    message.msg_control = control.bytes;
+    message.msg_controllen = sizeof(control.bytes);
 
-    struct msghdr msg = {
-        .msg_name = NULL,
-        .msg_namelen = 0,
-        .msg_iov = &iovmsg,
-        .msg_iovlen = 1,
-        .msg_flags = 0,
-        .msg_control = &ctrlmsg,
-        .msg_controllen = sizeof(struct cmsghdr) + sizeof(int)
-    };
+    ssize_t received;
+    do {
+        received = recvmsg(fd, &message, 0);
+    } while (received < 0 && errno == EINTR);
+    if (received != 1 || (message.msg_flags & MSG_CTRUNC)) return -1;
 
-    struct cmsghdr *cmsg = CMSG_FIRSTHDR(&msg);
-    cmsg->cmsg_level = SOL_SOCKET;
-    cmsg->cmsg_type = SCM_RIGHTS;
-    cmsg->cmsg_len = msg.msg_controllen;
-    ((int*)CMSG_DATA(cmsg))[0] = -1;
-
-    recvmsg(fd, &msg, 0);
-    return ((int*)CMSG_DATA(cmsg))[0];
+    int received_fd = -1;
+    for (struct cmsghdr* cmsg = CMSG_FIRSTHDR(&message); cmsg;
+         cmsg = CMSG_NXTHDR(&message, cmsg)) {
+        if (cmsg->cmsg_level != SOL_SOCKET || cmsg->cmsg_type != SCM_RIGHTS ||
+            cmsg->cmsg_len < CMSG_LEN(sizeof(int))) continue;
+        size_t count = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
+        int* descriptors = (int*)CMSG_DATA(cmsg);
+        for (size_t i = 0; i < count; ++i) {
+            if (received_fd < 0) received_fd = descriptors[i];
+            else close(descriptors[i]);
+        }
+    }
+    return received_fd;
 }
 
 static int android_aserver_close(snd_pcm_ioplug_t* io) {
@@ -130,63 +138,53 @@ static int android_aserver_pause(snd_pcm_ioplug_t* io, int enable) {
 }
 
 static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
-    snd_pcm_android_aserver_t* android_aserver = io->private_data;
-    android_aserver->frame_bytes = (snd_pcm_format_physical_width(io->format) * io->channels) / 8;
-    android_aserver->position = 0;
-    
-    char channels = (char)io->channels;
+    snd_pcm_android_aserver_t* server = io->private_data;
+    int physical_width = snd_pcm_format_physical_width(io->format);
+    if (physical_width <= 0 || io->channels <= 0 ||
+        physical_width > INT_MAX / io->channels) return -EINVAL;
+    int frame_bytes = (physical_width * io->channels) / 8;
+    if (frame_bytes <= 0 || io->buffer_size == 0 ||
+        io->buffer_size > (snd_pcm_uframes_t)(INT_MAX / frame_bytes)) return -EINVAL;
+
+    server->frame_bytes = frame_bytes;
+    server->position = 0;
     char data_type;
     switch (io->format) {
-        case SND_PCM_FORMAT_U8:
-            data_type = DATA_TYPE_U8;
-            break;
-        case SND_PCM_FORMAT_S16_LE:
-            data_type = DATA_TYPE_S16LE;
-            break;
-        case SND_PCM_FORMAT_S16_BE:
-            data_type = DATA_TYPE_S16BE;
-            break;
-        case SND_PCM_FORMAT_FLOAT_LE:
-            data_type = DATA_TYPE_FLOATLE;
-            break;
-        case SND_PCM_FORMAT_FLOAT_BE:
-            data_type = DATA_TYPE_FLOATBE;
-            break;            
-        default:
-            return -EINVAL;            
+        case SND_PCM_FORMAT_U8: data_type = DATA_TYPE_U8; break;
+        case SND_PCM_FORMAT_S16_LE: data_type = DATA_TYPE_S16LE; break;
+        case SND_PCM_FORMAT_S16_BE: data_type = DATA_TYPE_S16BE; break;
+        case SND_PCM_FORMAT_FLOAT_LE: data_type = DATA_TYPE_FLOATLE; break;
+        case SND_PCM_FORMAT_FLOAT_BE: data_type = DATA_TYPE_FLOATBE; break;
+        default: return -EINVAL;
     }
-    
+
+    android_aserver_release_shm(server);
+    char channels = (char)io->channels;
     int request_length = 10;
-    char request_data[request_length + MIN_REQUEST_LENGTH];
+    char request_data[MIN_REQUEST_LENGTH + 10];
     request_data[0] = REQUEST_CODE_PREPARE;
     memcpy(request_data + 1, &request_length, 4);
     memcpy(request_data + 5, &channels, 1);
     memcpy(request_data + 6, &data_type, 1);
     memcpy(request_data + 7, &io->rate, 4);
     memcpy(request_data + 11, &io->buffer_size, 4);
-    
-    int res = write(android_aserver->fd, &request_data, request_length + MIN_REQUEST_LENGTH);
-    if (res < 0) return -EINVAL;
-    
-    if (android_aserver->use_shm) {
-        if (android_aserver->buffer_size > 0) {
-            munmap(android_aserver->buffer, android_aserver->buffer_size);
-            android_aserver->buffer_size = 0;            
-        } 
-        
-        int fd = android_aserver_recv_fd(android_aserver->fd);
-        if (fd >= 0) {
-            android_aserver->buffer_size = io->buffer_size * android_aserver->frame_bytes;
-            android_aserver->buffer = mmap(NULL, android_aserver->buffer_size, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
-            
-            if (android_aserver->buffer == MAP_FAILED) {
-                android_aserver->buffer_size = 0;
-                android_aserver->use_shm = false;
+
+    int result = android_aserver_write_full(server->fd, request_data, sizeof(request_data));
+    if (result < 0) return result;
+
+    if (server->use_shm) {
+        int descriptor = android_aserver_recv_fd(server->fd);
+        if (descriptor >= 0) {
+            size_t bytes = (size_t)io->buffer_size * (size_t)frame_bytes;
+            void* mapping = mmap(NULL, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, descriptor, 0);
+            close(descriptor);
+            if (mapping != MAP_FAILED) {
+                server->buffer = mapping;
+                server->buffer_size = (int)bytes;
+                server->use_shm = true;
             }
-            close(fd);
         }
-    }    
-    
+    }
     return 0;
 }
 
@@ -207,6 +205,22 @@ static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {
     
     android_aserver->position = position;
     return android_aserver->position;
+}
+
+static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {
+    snd_pcm_android_aserver_t* server = io->private_data;
+    int request_length = 0;
+    char request_data[MIN_REQUEST_LENGTH];
+    request_data[0] = REQUEST_CODE_POINTER;
+    memcpy(request_data + 1, &request_length, 4);
+    if (android_aserver_write_full(server->fd, request_data, sizeof(request_data)) < 0)
+        return server->position;
+
+    int position;
+    if (android_aserver_read_full(server->fd, &position, sizeof(position)) < 0)
+        return server->position;
+    server->position = (unsigned int)position;
+    return server->position;
 }
 
 static snd_pcm_sframes_t android_aserver_transfer(snd_pcm_ioplug_t* io, const snd_pcm_channel_area_t* areas, snd_pcm_uframes_t offset, snd_pcm_uframes_t size) {
@@ -230,6 +244,44 @@ static snd_pcm_sframes_t android_aserver_transfer(snd_pcm_ioplug_t* io, const sn
     }
     
     return size;
+}
+
+static snd_pcm_sframes_t android_aserver_transfer(snd_pcm_ioplug_t* io,
+        const snd_pcm_channel_area_t* areas, snd_pcm_uframes_t offset,
+        snd_pcm_uframes_t size) {
+    snd_pcm_android_aserver_t* server = io->private_data;
+    if (!areas || !areas->addr || server->frame_bytes <= 0 ||
+        size > (snd_pcm_uframes_t)(INT_MAX / server->frame_bytes)) return -EINVAL;
+    if (areas->step != (unsigned int)(server->frame_bytes * 8) ||
+        areas->first % 8 != 0) return -EINVAL;
+
+    size_t byte_count = (size_t)size * (size_t)server->frame_bytes;
+    if (byte_count > INT_MAX) return -EINVAL;
+    size_t byte_offset = (size_t)areas->first / 8;
+    if (offset > (SIZE_MAX - byte_offset) / (size_t)server->frame_bytes) return -EINVAL;
+    byte_offset += (size_t)offset * (size_t)server->frame_bytes;
+    const char* data = (const char*)areas->addr + byte_offset;
+
+    if (server->use_shm) {
+        if (!server->buffer || server->buffer == MAP_FAILED ||
+            byte_count > (size_t)server->buffer_size) {
+            android_aserver_release_shm(server);
+        } else if (byte_count > 0) {
+            memcpy(server->buffer, data, byte_count);
+        }
+    }
+
+    int request_length = (int)byte_count;
+    char request_data[MIN_REQUEST_LENGTH];
+    request_data[0] = REQUEST_CODE_WRITE;
+    memcpy(request_data + 1, &request_length, 4);
+    int result = android_aserver_write_full(server->fd, request_data, sizeof(request_data));
+    if (result < 0) return result;
+    if (!server->use_shm && byte_count > 0) {
+        result = android_aserver_write_full(server->fd, data, byte_count);
+        if (result < 0) return result;
+    }
+    return (snd_pcm_sframes_t)size;
 }
 
 static int android_aserver_drain(snd_pcm_ioplug_t* io) {
@@ -283,31 +335,30 @@ static snd_pcm_ioplug_callback_t android_aserver_callback = {
     .pointer = android_aserver_pointer,
 };
 
-static int android_aserver_connect() {
-    char* path = getenv("ANDROID_ALSA_SERVER");
-    
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-    if (fd < 0) return -1;
-    
-    struct sockaddr_un server_addr;
-    memset(&server_addr, 0, sizeof(server_addr));
-    server_addr.sun_family = AF_LOCAL;
-    
-    strncpy(server_addr.sun_path, path, sizeof(server_addr.sun_path) - 1);
-    
-    int res;
-    do {
-        res = 0;
-        if (connect(fd, (struct sockaddr*)&server_addr, sizeof(struct sockaddr_un)) < 0) res = -errno;
-    } 
-    while (res == -EINTR);    
-    
-    if (res < 0) {
-        close(fd);
-        return -1;
-    }
+static int android_aserver_connect(void) {
+    const char* path = getenv("ANDROID_ALSA_SERVER");
+    if (!path || path[0] == '\0') return -EINVAL;
+    size_t path_length = strlen(path);
+    if (path_length >= sizeof(((struct sockaddr_un*)0)->sun_path)) return -ENAMETOOLONG;
 
-    return fd;        
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return -errno;
+
+    struct sockaddr_un address;
+    memset(&address, 0, sizeof(address));
+    address.sun_family = AF_UNIX;
+    memcpy(address.sun_path, path, path_length + 1);
+
+    int result;
+    do {
+        result = connect(fd, (struct sockaddr*)&address, sizeof(address));
+    } while (result < 0 && errno == EINTR);
+    if (result < 0) {
+        int error = -errno;
+        close(fd);
+        return error;
+    }
+    return fd;
 }
 
 static int android_aserver_create(snd_pcm_t** pcmp, const char* name, snd_pcm_stream_t stream, int mode) {

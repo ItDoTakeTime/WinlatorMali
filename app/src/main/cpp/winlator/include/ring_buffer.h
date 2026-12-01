@@ -37,6 +37,7 @@ extern uint32_t RingBuffer_freeSpace(RingBuffer* ring);
 extern bool RingBuffer_read(RingBuffer* ring, void* data, uint32_t size);
 extern bool RingBuffer_write(RingBuffer* ring, const void *data, uint32_t size);
 extern bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize, const void* second, uint32_t secondSize);
+extern bool RingBuffer_writev3(RingBuffer* ring, const void* first, uint32_t firstSize, const void* second, uint32_t secondSize, const void* third, uint32_t thirdSize);
 extern uint32_t RingBuffer_getSHMemSize(uint32_t bufferSize);
 extern void RingBuffer_free(RingBuffer* ring);
 extern bool RingBuffer_waitForRead(RingBuffer* ring, uint32_t size);

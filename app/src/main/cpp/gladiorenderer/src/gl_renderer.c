@@ -1432,6 +1432,13 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
 
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
     GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
+    if (!pixelPackBuffer && !gd_pixel_readback_supported(format, type)) {
+        int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,
+                                                 (uint32_t)height, 1);
+        if (pixels && outputSize > 0) memset(pixels, 0, (size_t)outputSize);
+        println("gladio:readPixels: unsupported format/type pair %x/%x", format, type);
+        return;
+    }
     PixelReadCache* pixelReadCache = renderer->pixelReadCache;
     GLint packAlignment = 0;
     GLint packRowLength = 0;

@@ -41,6 +41,13 @@ public class Drawable extends XResource {
 
     public Drawable(int id, int width, int height, Visual visual, int format) {
         super(id);
+        if (width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE) {
+            throw new IllegalArgumentException("Drawable dimensions are outside the supported range");
+        }
+        long allocationSize = (long)width * height * 4L;
+        if (allocationSize > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Drawable backing store exceeds ByteBuffer capacity");
+        }
         this.width = (short)width;
         this.height = (short)height;
         this.visual = visual;
@@ -51,7 +58,7 @@ public class Drawable extends XResource {
         }
         if (this.data == null) {
             this.stride = (short)width;
-            this.data = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN);
+            this.data = ByteBuffer.allocateDirect((int)allocationSize).order(ByteOrder.LITTLE_ENDIAN);
         }
     }
 
@@ -125,7 +132,10 @@ public class Drawable extends XResource {
     }
 
     public ByteBuffer getImage(short x, short y, short width, short height) {
-        ByteBuffer dstData = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.LITTLE_ENDIAN);
+        if (width <= 0 || height <= 0) return ByteBuffer.allocateDirect(0).order(ByteOrder.LITTLE_ENDIAN);
+        long allocationSize = (long)width * height * 4L;
+        if (allocationSize > Integer.MAX_VALUE) throw new IllegalArgumentException("Image backing store exceeds ByteBuffer capacity");
+        ByteBuffer dstData = ByteBuffer.allocateDirect((int)allocationSize).order(ByteOrder.LITTLE_ENDIAN);
 
         x = (short)Mathf.clamp(x, 0, this.width-1);
         y = (short)Mathf.clamp(y, 0, this.height-1);

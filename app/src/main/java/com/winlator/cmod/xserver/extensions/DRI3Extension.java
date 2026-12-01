@@ -22,6 +22,7 @@ import com.winlator.cmod.xserver.errors.BadDrawable;
 import com.winlator.cmod.xserver.errors.BadIdChoice;
 import com.winlator.cmod.xserver.errors.BadImplementation;
 import com.winlator.cmod.xserver.errors.BadWindow;
+import com.winlator.cmod.xserver.errors.BadValue;
 import com.winlator.cmod.xserver.errors.XRequestError;
 
 import java.io.IOException;
@@ -111,9 +112,9 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         int pixmapId = inputStream.readInt();
         int windowId = inputStream.readInt();
         int size = inputStream.readInt();
-        short width = inputStream.readShort();
-        short height = inputStream.readShort();
-        short stride = inputStream.readShort();
+        int width = inputStream.readUnsignedShort();
+        int height = inputStream.readUnsignedShort();
+        int stride = inputStream.readUnsignedShort();
         byte depth = inputStream.readByte();
         inputStream.skip(1);
 
@@ -124,6 +125,10 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         if (pixmap != null) throw new BadIdChoice(pixmapId);
 
         int fd = inputStream.getAncillaryFd();
+        if (width == 0 || height == 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE || stride < width * 4L || size <= 0 || (long)size < (long)stride * height) {
+            XConnectorEpoll.closeFd(fd);
+            throw new BadValue(pixmapId);
+        }
         pixmapFromHardwareBuffer(client, pixmapId, width, height, depth, fd, window);
     }
 
@@ -159,10 +164,22 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         pixmapFromHardwareBuffer(client, pixmapId, width, height, depth, fd, window);
     }
     
-    private void pixmapFromHardwareBuffer(XClient client, int pixmapId, short width, short height, byte depth, int fd, Window window) throws IOException, XRequestError {
+    private void pixmapFromHardwareBuffer(XClient client, int pixmapId, int width, int height, byte depth, int fd, Window window) throws IOException, XRequestError {
+        GPUImage gpuImage = null;
         try {
-            GPUImage gpuImage = new GPUImage(fd);
-            Drawable drawable = client.xServer.drawableManager.createDrawable(pixmapId, width, height, depth);
+            if (fd < 0 || width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE || client.xServer.pixmapManager.getVisualForDepth(depth) == null) {
+                throw new BadValue(pixmapId);
+            }
+            gpuImage = new GPUImage(fd);
+            if (gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null) {
+                gpuImage.destroy();
+                throw new BadImplementation();
+            }
+            Drawable drawable = client.xServer.drawableManager.createDrawable(pixmapId, (short)width, (short)height, depth);
+            if (drawable == null) {
+                gpuImage.destroy();
+                throw new BadIdChoice(pixmapId);
+            }
             drawable.setGPUImage(gpuImage);
             drawable.setOnDrawListener(() -> client.xServer.windowManager.triggerOnUpdateWindowContentDirect(window, drawable));
             if (client.xServer.getRenderer() != null) {

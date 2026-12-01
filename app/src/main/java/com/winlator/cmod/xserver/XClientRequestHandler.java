@@ -36,14 +36,20 @@ public class XClientRequestHandler implements RequestHandler {
         XInputStream inputStream = client.getInputStream();
         XOutputStream outputStream = client.getOutputStream();
 
+        xClient.xServer.lockRequestProcessing();
         try {
-            if (xClient.isAuthenticated()) {
-                return handleNormalRequest(xClient, inputStream, outputStream);
+            try {
+                if (xClient.isAuthenticated()) {
+                    return handleNormalRequest(xClient, inputStream, outputStream);
+                }
+                else return handleAuthRequest(xClient, inputStream, outputStream);
             }
-            else return handleAuthRequest(xClient, inputStream, outputStream);
+            catch (java.nio.BufferUnderflowException | IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException e) {
+                throw new IOException("Malformed X11 request from client.", e);
+            }
         }
-        catch (java.nio.BufferUnderflowException | IndexOutOfBoundsException | IllegalArgumentException | ArithmeticException e) {
-            throw new IOException("Malformed X11 request from client.", e);
+        finally {
+            xClient.xServer.unlockRequestProcessing();
         }
     }
 

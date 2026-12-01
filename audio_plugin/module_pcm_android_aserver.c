@@ -1,4 +1,10 @@
-#include <stdio.h>\r\n#include <stdlib.h>\r\n#include <string.h>\r\n#include <errno.h>\r\n#include <limits.h>\r\n#include <stdint.h>\r\n#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdint.h>
+#include <unistd.h>
 #include <stdbool.h> 
 #include <alsa/asoundlib.h>
 #include <alsa/pcm_external.h>
@@ -35,6 +41,45 @@ typedef struct snd_pcm_android_aserver {
     int buffer_size;
     bool use_shm;
 } snd_pcm_android_aserver_t;
+
+static int android_aserver_write_full(int fd, const void* data, size_t length) {
+    const unsigned char* cursor = (const unsigned char*)data;
+    size_t written = 0;
+    while (written < length) {
+        ssize_t result = write(fd, cursor + written, length - written);
+        if (result < 0) {
+            if (errno == EINTR) continue;
+            return -errno;
+        }
+        if (result == 0) return -EIO;
+        written += (size_t)result;
+    }
+    return 0;
+}
+
+static int android_aserver_read_full(int fd, void* data, size_t length) {
+    unsigned char* cursor = (unsigned char*)data;
+    size_t received = 0;
+    while (received < length) {
+        ssize_t result = read(fd, cursor + received, length - received);
+        if (result < 0) {
+            if (errno == EINTR) continue;
+            return -errno;
+        }
+        if (result == 0) return -EPIPE;
+        received += (size_t)result;
+    }
+    return 0;
+}
+
+static void android_aserver_release_shm(snd_pcm_android_aserver_t* server) {
+    if (server->buffer && server->buffer != MAP_FAILED && server->buffer_size > 0)
+        munmap(server->buffer, (size_t)server->buffer_size);
+    server->buffer = NULL;
+    server->buffer_size = 0;
+    server->use_shm = false;
+}
+
 
 static int android_aserver_recv_fd(int fd) {
     char status = 0;
@@ -188,25 +233,6 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
         }
     }
     return 0;
-}
-
-static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {
-    snd_pcm_android_aserver_t* android_aserver = io->private_data;
-
-    int request_length = 0;
-    char request_data[MIN_REQUEST_LENGTH];
-    request_data[0] = REQUEST_CODE_POINTER;
-    memcpy(request_data + 1, &request_length, 4);
-    
-    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return android_aserver->position;
-    
-    int position;
-    res = read(android_aserver->fd, &position, 4);
-    if (res != 4) return android_aserver->position;
-    
-    android_aserver->position = position;
-    return android_aserver->position;
 }
 
 static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {

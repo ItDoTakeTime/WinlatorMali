@@ -117,6 +117,10 @@ public class XConnectorEpoll implements Runnable {
         }
         if (multithreadedClients) {
             client.shutdownFd = createEventFd();
+            if (client.shutdownFd < 0) {
+                killConnection(client);
+                return;
+            }
             client.pollThread = new Thread(() -> {
                 connectionHandler.handleNewConnection(client);
                 while (client.connected && waitForSocketRead(client.clientSocket.fd, client.shutdownFd));
@@ -183,11 +187,15 @@ public class XConnectorEpoll implements Runnable {
         }
         else removeFdFromEpoll(epollFd, client.clientSocket.fd);
 
-        connectionHandler.handleConnectionShutdown(client);
-        client.clientSocket.closeAncillaryFds();
-        closeFd(client.clientSocket.fd);
-        synchronized (connectedClients) {
-            connectedClients.remove(client.clientSocket.fd);
+        try {
+            connectionHandler.handleConnectionShutdown(client);
+        }
+        finally {
+            client.clientSocket.closeAncillaryFds();
+            closeFd(client.clientSocket.fd);
+            synchronized (connectedClients) {
+                connectedClients.remove(client.clientSocket.fd);
+            }
         }
     }
 

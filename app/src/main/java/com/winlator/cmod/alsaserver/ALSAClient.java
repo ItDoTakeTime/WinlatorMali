@@ -22,6 +22,7 @@ public class ALSAClient {
     private int frameBytes;
     private ByteBuffer sharedBuffer;
     private boolean playing = false;
+    private boolean configurationValid = false;
     private long streamPtr = 0;
 
     static {
@@ -42,6 +43,7 @@ public class ALSAClient {
 
     public boolean prepare() {
         position = 0;
+        configurationValid = false;
         release();
 
         if (dataType == null || channelCount < 1 || channelCount > 2 ||
@@ -56,6 +58,7 @@ public class ALSAClient {
             return false;
         }
 
+        configurationValid = true;
         streamPtr = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
         if (streamPtr <= 0) return false;
 
@@ -107,6 +110,13 @@ public class ALSAClient {
     }
 
     private boolean recreateStream() {
+        if (!configurationValid || dataType == null || channelCount < 1 || channelCount > 2 ||
+                sampleRate < 8000 || sampleRate > 48000 || bufferSize <= 0 ||
+                frameBytes != channelCount * dataType.byteCount ||
+                (long)bufferSize * frameBytes > Integer.MAX_VALUE) {
+            return false;
+        }
+
         long oldStream = streamPtr;
         streamPtr = 0;
         playing = false;

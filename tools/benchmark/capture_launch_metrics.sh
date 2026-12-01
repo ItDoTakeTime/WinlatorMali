@@ -41,6 +41,8 @@ done
 ' 2>/dev/null | tr -d "\r" || true
     printf "[surfaceflinger_gles]\n"
     "${ADB[@]}" shell dumpsys SurfaceFlinger 2>/dev/null | grep -Ei "GLES:|GL_VENDOR|GL_RENDERER|GL_VERSION" | head -n 20 | tr -d "\r" || true
+    printf "[thermalservice_at_capture_start]\n"
+    "${ADB[@]}" shell dumpsys thermalservice 2>/dev/null | grep -Ei "Thermal Status|Temperature|mValue|mType|mName" | head -n 40 | tr -d "\r" || true
 } > "$METADATA_FILE"
 printf "logcat_capture_started_utc=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$METADATA_FILE"
 echo "Device metadata saved to: $METADATA_FILE"

@@ -40,24 +40,33 @@ public class ALSAClient {
         streamPtr = 0;
     }
 
-    public void prepare() {
+    public boolean prepare() {
         position = 0;
         release();
 
         if (dataType == null || channelCount < 1 || channelCount > 2 ||
                 sampleRate < 8000 || sampleRate > 48000 || bufferSize <= 0) {
             frameBytes = 0;
-            return;
+            return false;
         }
 
         frameBytes = channelCount * dataType.byteCount;
         if (frameBytes <= 0 || (long)bufferSize * frameBytes > Integer.MAX_VALUE) {
             frameBytes = 0;
-            return;
+            return false;
         }
 
         streamPtr = create(dataType.ordinal(), channelCount, sampleRate, bufferSize);
-        if (streamPtr > 0) start();
+        if (streamPtr <= 0) return false;
+
+        if (start(streamPtr) != 0) {
+            close(streamPtr);
+            streamPtr = 0;
+            return false;
+        }
+
+        playing = true;
+        return true;
     }
 
     public void start() {

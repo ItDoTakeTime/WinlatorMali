@@ -100,10 +100,9 @@ static int android_aserver_recv_fd(int fd) {
     do {
         received = recvmsg(fd, &message, 0);
     } while (received < 0 && errno == EINTR);
-    if (received < 0) return -1;
 
-    bool invalid_response = received != 1 || status != 0 ||
-            (message.msg_flags & MSG_CTRUNC) != 0;
+    bool invalid_response = received != 1 || (message.msg_flags & MSG_CTRUNC) != 0;
+    bool prepare_failed = received == 1 && status != 0;
     int received_fd = -1;
     for (struct cmsghdr* cmsg = CMSG_FIRSTHDR(&message); cmsg;
          cmsg = CMSG_NXTHDR(&message, cmsg)) {
@@ -112,12 +111,13 @@ static int android_aserver_recv_fd(int fd) {
         size_t count = (cmsg->cmsg_len - CMSG_LEN(0)) / sizeof(int);
         int* descriptors = (int*)CMSG_DATA(cmsg);
         for (size_t i = 0; i < count; ++i) {
-            if (invalid_response || received_fd >= 0) close(descriptors[i]);
+            if (invalid_response || prepare_failed || received_fd >= 0) close(descriptors[i]);
             else received_fd = descriptors[i];
         }
     }
 
-    return invalid_response ? -1 : received_fd;
+    if (invalid_response || prepare_failed) return -2;
+    return received_fd;
 }
 
 static int android_aserver_close(snd_pcm_ioplug_t* io) {
@@ -227,6 +227,7 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
     if (result < 0) return result;
 
     int descriptor = android_aserver_recv_fd(server->fd);
+    if (descriptor == -2) return -EIO;
     if (descriptor >= 0) {
         if (requested_shm) {
             size_t bytes = (size_t)io->buffer_size * (size_t)frame_bytes;

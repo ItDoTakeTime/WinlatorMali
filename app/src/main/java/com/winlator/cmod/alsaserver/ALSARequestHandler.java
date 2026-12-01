@@ -64,9 +64,9 @@ public class ALSARequestHandler implements RequestHandler {
                 alsaClient.setSampleRate(inputStream.readInt());
                 alsaClient.setBufferSize(inputStream.readInt());
                 boolean requestSharedMemory = inputStream.readUnsignedByte() != 0;
-                alsaClient.prepare();
+                boolean prepared = alsaClient.prepare();
 
-                createSharedMemory(alsaClient, outputStream, requestSharedMemory);
+                createSharedMemory(alsaClient, outputStream, requestSharedMemory && prepared, prepared);
                 break;
             case RequestCodes.WRITE:
                 if (requestLength == 0) break;
@@ -102,7 +102,8 @@ public class ALSARequestHandler implements RequestHandler {
         return true;
     }
 
-    private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream, boolean requested) throws IOException {
+    private void createSharedMemory(ALSAClient alsaClient, XOutputStream outputStream,
+                                    boolean requested, boolean prepared) throws IOException {
         int size = requested ? alsaClient.getBufferSizeInBytes() : 0;
         int fd = -1;
         boolean sharedMemoryReady = false;
@@ -123,8 +124,8 @@ public class ALSARequestHandler implements RequestHandler {
         }
 
         try (XStreamLock lock = outputStream.lock()) {
-            outputStream.writeByte((byte)0);
-            if (sharedMemoryReady) outputStream.setAncillaryFd(fd);
+            outputStream.writeByte((byte)(prepared ? 0 : 1));
+            if (prepared && sharedMemoryReady) outputStream.setAncillaryFd(fd);
         }
         finally {
             if (fd >= 0) XConnectorEpoll.closeFd(fd);

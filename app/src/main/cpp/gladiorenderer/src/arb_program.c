@@ -755,13 +755,13 @@ void ARBProgram_bind(GLenum target, GLuint programId) {
 }
 
 void ARBProgram_setSource(ARBProgram* program, GLenum format, char* string, GLuint length) {
-    if (!program || format != GL_PROGRAM_FORMAT_ASCII_ARB) return;
+    if (!program || format != GL_PROGRAM_FORMAT_ASCII_ARB || (!string && length != 0)) return;
 
     ASMSource asmSource = {0};
     if (length == UINT32_MAX) return;
     asmSource.string = malloc((size_t)length + 1);
     if (!asmSource.string) return;
-    memcpy(asmSource.string, string, length);
+    if (length != 0) memcpy(asmSource.string, string, length);
     asmSource.string[length] = '\0';
 
     ArrayBuffer shaderCode = {0};

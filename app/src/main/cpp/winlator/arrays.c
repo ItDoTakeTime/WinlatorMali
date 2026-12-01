@@ -201,9 +201,12 @@ static int intCompare(const void * a, const void * b) {
 }
 
 static int hashCode(const char* key) {
-    int hash = 0;
-    for (const char* p = key; *p; p++) hash = 31 * hash + *p;
-    return hash;
+    uint32_t hash = 0;
+    for (const unsigned char* p = (const unsigned char*)key; *p; p++)
+        hash = hash * UINT32_C(31) + (uint32_t)*p;
+    int result;
+    memcpy(&result, &hash, sizeof(result));
+    return result;
 }
 
 bool IntArray_tryAdd(IntArray* intArray, int value) {

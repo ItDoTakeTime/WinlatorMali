@@ -1429,6 +1429,13 @@ void GLRenderer_resetFrameCount(GLRenderer* renderer) {
 }
 
 void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width, GLsizei height, GLenum format, GLenum type, void* pixels) {
+    GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
+    if (!pixelPackBuffer && pixels && width > 0 && height > 0) {
+        int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,
+                                                 (uint32_t)height, 1);
+        if (outputSize > 0) memset(pixels, 0, (size_t)outputSize);
+    }
+
     int srcDataSize = 0;
     if (!gd_checked_image_size_int((uint64_t)(width > 0 ? width : 0),
                                    (uint64_t)(height > 0 ? height : 0),
@@ -1436,7 +1443,6 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         return;
 
     GLuint framebuffer = renderer->clientState.framebuffer[indexOfGLTarget(GL_READ_FRAMEBUFFER)];
-    GLBuffer* pixelPackBuffer = GLBuffer_getBound(GL_PIXEL_PACK_BUFFER);
     if (!pixelPackBuffer && !gd_pixel_readback_supported(format, type)) {
         int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,
                                                  (uint32_t)height, 1);
@@ -1478,11 +1484,6 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
         }
         if (pixelPackBuffer) glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
         return;
-    }
-    if (!pixelPackBuffer && pixels) {
-        int outputSize = computeTexImageDataSize(format, type, (uint32_t)width,
-                                                 (uint32_t)height, 1);
-        if (outputSize > 0) memset(pixels, 0, (size_t)outputSize);
     }
     if (!pixelPackBuffer) {
         /* The client-ring response is tightly packed; application pack state must not

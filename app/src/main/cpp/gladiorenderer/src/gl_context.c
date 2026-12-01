@@ -9,6 +9,24 @@ extern EGLContext globalEGLContext;
 
 pthread_mutex_t glx_context_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+static bool hasEGLExtension(EGLDisplay display, const char* name) {
+    const char* extensions = eglQueryString(display, EGL_EXTENSIONS);
+    if (!extensions || !name || !*name) return false;
+    size_t length = strlen(name);
+    const char* current = extensions;
+    while ((current = strstr(current, name)) != NULL) {
+        bool leftBoundary = current == extensions || current[-1] == ' ';
+        char right = current[length];
+        if (leftBoundary && (right == '\\0' || right == ' ')) return true;
+        current += length;
+    }
+    return false;
+}
+
+static EGLSurface getGLXSurface(const GLXContext* context) {
+    return context ? context->eglSurface : EGL_NO_SURFACE;
+}
+
 static void loadJMethods(JMethods* jmethods) {
     JNIEnv* env;
     (*jmethods->jvm)->AttachCurrentThread(jmethods->jvm, &env, NULL);
@@ -213,7 +231,7 @@ static void* requestHandlerThread(void* param) {
                 if (glxContext && context->glxContext != glxContext) {
                     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
                     destroyDisplayBuffer();
-                    if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, glxContext->eglContext) == EGL_TRUE) {
+                    if (eglMakeCurrent(eglDisplay, getGLXSurface(glxContext), getGLXSurface(glxContext), glxContext->eglContext) == EGL_TRUE) {
                         GLXContext* previousContext = context->glxContext;
                         context->glxContext = glxContext;
                         currentRenderer = &glxContext->renderer;
@@ -383,7 +401,7 @@ void destroyGLContext(JNIEnv* env, GLContext* context) {
 static void destroyGLXContextLocked(GLXContext* context) {
     EGLDisplay eglDisplay = eglGetDisplay(EGL_DEFAULT_DISPLAY);
     GLRenderer* previousRenderer = currentRenderer;
-    EGLBoolean current = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext);
+    EGLBoolean current = eglMakeCurrent(eglDisplay, getGLXSurface(context), getGLXSurface(context), context->eglContext);
     if (current == EGL_TRUE) {
         currentRenderer = &context->renderer;
         GLClientState_destroy(&context->renderer.clientState);
@@ -392,6 +410,7 @@ static void destroyGLXContextLocked(GLXContext* context) {
         eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
     }
 
+    if (context->eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, context->eglSurface);
     eglDestroyContext(eglDisplay, context->eglContext);
     GLXContext* sharedContext = context->sharedContext;
     free(context);
@@ -400,7 +419,7 @@ static void destroyGLXContextLocked(GLXContext* context) {
         if (sharedContext->references > 0) sharedContext->references--;
         if (sharedContext->references != 0 || !sharedContext->destroyRequested) break;
 
-        EGLBoolean sharedCurrent = eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, sharedContext->eglContext);
+        EGLBoolean sharedCurrent = eglMakeCurrent(eglDisplay, getGLXSurface(sharedContext), getGLXSurface(sharedContext), sharedContext->eglContext);
         if (sharedCurrent == EGL_TRUE) {
             GLRenderer* savedRenderer = currentRenderer;
             currentRenderer = &sharedContext->renderer;
@@ -409,6 +428,7 @@ static void destroyGLXContextLocked(GLXContext* context) {
             currentRenderer = savedRenderer == &sharedContext->renderer ? NULL : savedRenderer;
             eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         }
+        if (sharedContext->eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, sharedContext->eglSurface);
         eglDestroyContext(eglDisplay, sharedContext->eglContext);
         GLXContext* parent = sharedContext->sharedContext;
         free(sharedContext);
@@ -436,14 +456,6 @@ void releaseGLXContext(GLXContext* context) {
 }
 
 GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
-    static const EGLint confAttribList[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_RED_SIZE, 8,
-        EGL_GREEN_SIZE, 8,
-        EGL_BLUE_SIZE, 8,
-        EGL_ALPHA_SIZE, 8,
-        EGL_NONE,
-    };
     static const EGLint ctxAttribList[] = {
         EGL_CONTEXT_CLIENT_VERSION, 3,
         EGL_NONE
@@ -463,6 +475,17 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
         return NULL;
     }
 
+    const bool surfacelessSupported = hasEGLExtension(eglDisplay, "EGL_KHR_surfaceless_context");
+    const EGLint confAttribList[] = {
+        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+        EGL_SURFACE_TYPE, surfacelessSupported ? EGL_DONT_CARE : EGL_PBUFFER_BIT,
+        EGL_RED_SIZE, 8,
+        EGL_GREEN_SIZE, 8,
+        EGL_BLUE_SIZE, 8,
+        EGL_ALPHA_SIZE, 8,
+        EGL_NONE,
+    };
+
     int numConfigs = 0;
     EGLConfig eglConfig;
     if (eglChooseConfig(eglDisplay, confAttribList, &eglConfig, 1, &numConfigs) != EGL_TRUE || numConfigs != 1) {
@@ -470,8 +493,19 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
         return NULL;
     }
 
+    EGLSurface eglSurface = EGL_NO_SURFACE;
+    if (!surfacelessSupported) {
+        const EGLint pbufferAttribs[] = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        eglSurface = eglCreatePbufferSurface(eglDisplay, eglConfig, pbufferAttribs);
+        if (eglSurface == EGL_NO_SURFACE) {
+            if (sharedContext) releaseGLXContext(sharedContext);
+            return NULL;
+        }
+    }
+
     EGLContext eglContext = eglCreateContext(eglDisplay, eglConfig, sharedContext ? sharedContext->eglContext : globalEGLContext, ctxAttribList);
     if (eglContext == EGL_NO_CONTEXT) {
+        if (eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, eglSurface);
         if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;
     }
@@ -479,18 +513,21 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
     GLXContext* context = calloc(1, sizeof(GLXContext));
     if (!context) {
         eglDestroyContext(eglDisplay, eglContext);
+        if (eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, eglSurface);
         if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;
     }
     context->eglContext = eglContext;
+    context->eglSurface = eglSurface;
     context->renderer.contextId = contextId;
     context->sharedContext = sharedContext;
     context->references = 1;
 
     GLX_CONTEXT_LOCK();
-    if (eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, context->eglContext) != EGL_TRUE) {
+    if (eglMakeCurrent(eglDisplay, getGLXSurface(context), getGLXSurface(context), context->eglContext) != EGL_TRUE) {
         GLX_CONTEXT_UNLOCK();
         eglDestroyContext(eglDisplay, context->eglContext);
+        if (context->eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, context->eglSurface);
         free(context);
         if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;

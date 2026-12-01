@@ -34,8 +34,8 @@ public class ALSAClient {
             sharedBuffer = null;
         }
 
-        stop(streamPtr);
-        close(streamPtr);
+        if (playing && streamPtr > 0) stop(streamPtr);
+        if (streamPtr > 0) close(streamPtr);
         playing = false;
         streamPtr = 0;
     }

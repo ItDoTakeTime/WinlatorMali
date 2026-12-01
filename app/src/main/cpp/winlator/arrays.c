@@ -163,12 +163,14 @@ int ArrayBuffer_available(ArrayBuffer* arrayBuffer) {
 }
 
 void ArrayBuffer_rewind(ArrayBuffer* arrayBuffer) {
+    if (!arrayBuffer) return;
     arrayBuffer->position = 0;
     arrayBuffer->size = 0;
 }
 
 void ArrayBuffer_free(ArrayBuffer* arrayBuffer) {
-    if (arrayBuffer && arrayBuffer->buffer) {
+    if (!arrayBuffer) return;
+    if (arrayBuffer->buffer) {
         free(arrayBuffer->buffer);
         arrayBuffer->buffer = NULL;
     }
@@ -476,6 +478,7 @@ void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value) {
 }
 
 void* ArrayMap_get(ArrayMap* arrayMap, const char* key) {
+    if (!arrayMap || !key) return NULL;
     int index = ArrayMap_indexOfKey(arrayMap, key);
     return index >= 0 ? arrayMap->entries[index].value : NULL;
 }
@@ -628,6 +631,7 @@ void SparseArray_put(SparseArray* sparseArray, int key, void* value) {
 }
 
 void* SparseArray_get(SparseArray* sparseArray, int key) {
+    if (!sparseArray) return NULL;
     int index = SparseArray_indexOfKey(sparseArray, key);
     return index >= 0 ? sparseArray->entries[index].value : NULL;
 }
@@ -648,7 +652,7 @@ void SparseArray_free(SparseArray* sparseArray, bool freeValues) {
 }
 
 int SparseIntArray_indexOfKey(SparseIntArray* sparseArray, int key) {
-    if (!sparseArray || sparseArray->size <= 0 || !sparseArray->entries) return -1;
+    if (!sparseArray || sparseArray->size <= 0 || !sparseArray->entries || sparseArray->size > sparseArray->capacity) return -1;
     SPARSEARRAY_BINARY_SEARCH(sparseArray, key, int);
 }
 
@@ -723,6 +727,7 @@ void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value) {
 }
 
 void* SparseArray64_get(SparseArray64* sparseArray, int64_t key) {
+    if (!sparseArray) return NULL;
     int index = SparseArray64_indexOfKey(sparseArray, key);
     return index >= 0 ? sparseArray->entries[index].value : NULL;
 }
@@ -733,6 +738,7 @@ void* SparseArray64_removeAt(SparseArray64* sparseArray, int index) {
 }
 
 void* SparseArray64_remove(SparseArray64* sparseArray, int64_t key) {
+    if (!sparseArray) return NULL;
     int index = SparseArray64_indexOfKey(sparseArray, key);
     return index >= 0 ? SparseArray64_removeAt(sparseArray, index) : NULL;
 }
@@ -786,6 +792,7 @@ void* ArrayDeque_getLast(ArrayDeque* arrayDeque) {
 }
 
 void ArrayDeque_free(ArrayDeque* arrayDeque, bool freeValues) {
+    if (!arrayDeque) return;
     if (arrayDeque->elements) {
         if (freeValues) {
             for (int i = 0; i < arrayDeque->size; i++) {

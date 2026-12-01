@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <string.h>
+#include <stdint.h>
 #include <malloc.h>
 #include <stdbool.h>
 #include <stdlib.h>
@@ -33,6 +34,13 @@ static int8_t getBit(uint8_t *line, int x) {
 
 static int getBitmapBytePad(int width) {
     return ((width + 32 - 1) >> 5) << 2;
+}
+
+static bool validRgbaRegion(jlong capacity, int x, int y, int width, int height, int stride) {
+    if (capacity < 0 || x < 0 || y < 0 || width <= 0 || height <= 0 || stride <= 0) return false;
+    if ((int64_t)x + width > stride) return false;
+    int64_t lastPixel = (int64_t)(y + (int64_t)height - 1) * stride + x + width;
+    return lastPixel >= 0 && lastPixel <= capacity / 4;
 }
 
 static int setPixelOp(int srcColor, int dstColor, enum GCFunction gcFunction) {
@@ -376,4 +384,91 @@ Java_com_winlator_cmod_xserver_Drawable_unlockBuffer(JNIEnv *env, jclass obj, jl
     if (ahb) {
         AHardwareBuffer_unlock((AHardwareBuffer *)ahb, NULL);
     }
+}JNIEXPORT void JNICALL
+Java_com_winlator_cmod_xserver_Drawable_drawBitmap(JNIEnv *env, jclass obj,
+                                              jshort width, jshort height, jobject srcData,
+                                              jshort dstStride, jobject dstData) {
+    uint8_t *srcDataAddr = (*env)->GetDirectBufferAddress(env, srcData);
+    uint8_t *dstDataAddr = (*env)->GetDirectBufferAddress(env, dstData);
+    jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
+    jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
+    int sourceStride = getBitmapBytePad(width);
+    if (!srcDataAddr || !dstDataAddr || width <= 0 || height <= 0 || dstStride < width ||
+        srcLength < 0 || dstLength < 0 ||
+        (int64_t)sourceStride * height > srcLength ||
+        !validRgbaRegion(dstLength, 0, 0, width, height, dstStride)) {
+        printf("Rejected invalid drawBitmap buffer region\\n");
+        return;
+    }
+
+    for (int y = 0; y < height; y++) {
+        int *dst = (int *)dstDataAddr + ((int64_t)y * dstStride);
+        const uint8_t *src = srcDataAddr + ((int64_t)y * sourceStride);
+        for (int x = 0; x < width; x++) {
+            dst[x] = getBit((uint8_t *)src, x) ? WHITE : BLACK;
+        }
+    }
 }
+
+JNIEXPORT void JNICALL
+Java_com_winlator_cmod_xserver_Drawable_copyArea(JNIEnv *env, jclass obj, jshort srcX,
+                                            jshort srcY, jshort dstX, jshort dstY,
+                                            jshort width, jshort height, jshort srcStride,
+                                            jshort dstStride, jobject srcData,
+                                            jobject dstData) {
+    uint8_t *srcDataAddr = (*env)->GetDirectBufferAddress(env, srcData);
+    uint8_t *dstDataAddr = (*env)->GetDirectBufferAddress(env, dstData);
+    jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
+    jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
+    if (!srcDataAddr || !dstDataAddr ||
+        !validRgbaRegion(srcLength, srcX, srcY, width, height, srcStride) ||
+        !validRgbaRegion(dstLength, dstX, dstY, width, height, dstStride)) {
+        printf("Rejected invalid copyArea buffer region\\n");
+        return;
+    }
+
+    bool sameBuffer = srcDataAddr == dstDataAddr;
+    int startY = sameBuffer && dstY > srcY ? height - 1 : 0;
+    int endY = sameBuffer && dstY > srcY ? -1 : height;
+    int stepY = sameBuffer && dstY > srcY ? -1 : 1;
+    size_t copyAmount = (size_t)width * 4;
+    for (int y = startY; y != endY; y += stepY) {
+        memmove(dstDataAddr + ((int64_t)(dstY + y) * dstStride + dstX) * 4,
+                srcDataAddr + ((int64_t)(srcY + y) * srcStride + srcX) * 4,
+                copyAmount);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_winlator_cmod_xserver_Drawable_copyAreaOp(JNIEnv *env, jclass obj, jshort srcX,
+                                              jshort srcY, jshort dstX, jshort dstY,
+                                              jshort width, jshort height, jshort srcStride,
+                                              jshort dstStride, jobject srcData,
+                                              jobject dstData, int gcFunction) {
+    uint8_t *srcDataAddr = (*env)->GetDirectBufferAddress(env, srcData);
+    uint8_t *dstDataAddr = (*env)->GetDirectBufferAddress(env, dstData);
+    jlong srcLength = (*env)->GetDirectBufferCapacity(env, srcData);
+    jlong dstLength = (*env)->GetDirectBufferCapacity(env, dstData);
+    if (!srcDataAddr || !dstDataAddr ||
+        !validRgbaRegion(srcLength, srcX, srcY, width, height, srcStride) ||
+        !validRgbaRegion(dstLength, dstX, dstY, width, height, dstStride) ||
+        gcFunction < GCF_CLEAR || gcFunction > GCF_SET) {
+        printf("Rejected invalid copyAreaOp buffer region\\n");
+        return;
+    }
+
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            int64_t i = ((int64_t)(srcY + y) * srcStride + srcX + x) * 4;
+            int64_t j = ((int64_t)(dstY + y) * dstStride + dstX + x) * 4;
+            int srcColor = (srcDataAddr[i] << 16) | (srcDataAddr[i+1] << 8) | srcDataAddr[i+2];
+            int dstColor = (dstDataAddr[j] << 16) | (dstDataAddr[j+1] << 8) | dstDataAddr[j+2];
+            dstColor = setPixelOp(srcColor, dstColor, gcFunction);
+            dstDataAddr[j] = (dstColor >> 16) & 0xff;
+            dstDataAddr[j+1] = (dstColor >> 8) & 0xff;
+            dstDataAddr[j+2] = dstColor & 0xff;
+        }
+    }
+}
+
+

@@ -166,30 +166,53 @@ static int hashCode(const char* key) {
     return hash;
 }
 
-void IntArray_add(IntArray* intArray, int value) {
-    ENSURE_ARRAY_CAPACITY((intArray->size + 1) * sizeof(int), intArray->capacity, intArray->values, 1);
+bool IntArray_tryAdd(IntArray* intArray, int value) {
+    if (!intArray || intArray->size < 0 || intArray->capacity < 0 ||
+        intArray->size > intArray->capacity || intArray->size == INT_MAX) return false;
+    if (intArray->size + 1 > intArray->capacity) {
+        int required = intArray->size + 1;
+        int newCapacity = DEFAULT_ARRAY_CAPACITY;
+        if (intArray->capacity >= DEFAULT_ARRAY_CAPACITY) {
+            int growth = intArray->capacity >> 1;
+            newCapacity = intArray->capacity > INT_MAX - growth ? INT_MAX : intArray->capacity + growth;
+        }
+        if (newCapacity < required) newCapacity = required;
+        if ((size_t)newCapacity > SIZE_MAX / sizeof(int)) return false;
+        int* newValues = realloc(intArray->values, (size_t)newCapacity * sizeof(int));
+        if (!newValues) return false;
+        memset(newValues + intArray->capacity, 0, (size_t)(newCapacity - intArray->capacity) * sizeof(int));
+        intArray->values = newValues;
+        intArray->capacity = newCapacity;
+    }
     intArray->values[intArray->size++] = value;
+    return true;
+}
+
+void IntArray_add(IntArray* intArray, int value) {
+    (void)IntArray_tryAdd(intArray, value);
 }
 
 void IntArray_addAt(IntArray* intArray, int index, int value) {
+    if (!intArray) return;
     if (index < 0 || index >= intArray->size) {
         IntArray_add(intArray, value);
         return;
     }
-
-    ENSURE_ARRAY_CAPACITY((intArray->size + 1) * sizeof(int), intArray->capacity, intArray->values, 1);
-    memmove(intArray->values + index + 1, intArray->values + index, (intArray->size - index) * sizeof(int));
+    int oldSize = intArray->size;
+    if (!IntArray_tryAdd(intArray, value)) return;
+    memmove(intArray->values + index + 1, intArray->values + index,
+            (size_t)(oldSize - index) * sizeof(int));
     intArray->values[index] = value;
-    intArray->size++;
 }
 
 void IntArray_addAll(IntArray* intArray, int valueCount, ...) {
+    if (!intArray || valueCount <= 0) return;
     va_list valist;
     va_start(valist, valueCount);
-
-    ENSURE_ARRAY_CAPACITY((intArray->size + valueCount) * sizeof(int), intArray->capacity, intArray->values, 1);
-    for (int i = 0; i < valueCount; i++) intArray->values[intArray->size++] = va_arg(valist, int);
-
+    for (int i = 0; i < valueCount; i++) {
+        int value = va_arg(valist, int);
+        if (!IntArray_tryAdd(intArray, value)) break;
+    }
     va_end(valist);
 }
 

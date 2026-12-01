@@ -2477,6 +2477,19 @@ void gd_handle_glReadPixels(GLContext* context) {
         }
         return;
     }
+    if (pixelPackBuffer) {
+        if (format != GL_RGBA || type != GL_UNSIGNED_BYTE) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+            return;
+        }
+    }
+    else if (!gd_pixel_readback_supported(format, type)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+        int imageSize = 0;
+        gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
+        return;
+    }
+
     if (width == 0 || height == 0) {
         if (!pixelPackBuffer) {
             int imageSize = 0;
@@ -2486,10 +2499,6 @@ void gd_handle_glReadPixels(GLContext* context) {
     }
 
     if (pixelPackBuffer) {
-        if (format != GL_RGBA || type != GL_UNSIGNED_BYTE) {
-            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
-            return;
-        }
         GLint packRowLength = 0;
         GLint packSkipPixels = 0;
         GLint packSkipRows = 0;
@@ -2517,12 +2526,6 @@ void gd_handle_glReadPixels(GLContext* context) {
         GLRenderer_readPixels(currentRenderer, x, y, width, height, GL_RGBA, GL_UNSIGNED_BYTE, (void*)(uintptr_t)offset);
     }
     else {
-        if (!gd_pixel_readback_supported(format, type)) {
-            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
-            int imageSize = 0;
-            gl_send(context->clientRing, REQUEST_CODE_GL_READ_PIXELS, &imageSize, sizeof(imageSize));
-            return;
-        }
         int rgbaStagingSize = 0;
         if (!gd_checked_image_size_int((uint64_t)width, (uint64_t)height,
                                        1, 4, 1, &rgbaStagingSize)) {

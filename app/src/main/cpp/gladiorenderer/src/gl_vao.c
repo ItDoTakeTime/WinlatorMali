@@ -61,7 +61,7 @@ void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id) {
     else clientState->vao = &clientState->defaultVAO;
 }
 
-void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
+void GLVertexArrayObject_deleteLocked(GLClientState* clientState, GLuint id) {
     GLVertexArrayObject* vao;
     if (id > 0) {
         vao = SparseArray_get(&clientState->vertexArrays, id);
@@ -70,10 +70,7 @@ void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
     else vao = &clientState->defaultVAO;
     if (!vao) return;
 
-    GLX_CONTEXT_LOCK();
     GLVertexArrayObject_releaseBuffers(vao);
-    GLX_CONTEXT_UNLOCK();
-
     if (vao->bgraBuffer > 0) {
         glDeleteBuffers(1, &vao->bgraBuffer);
         vao->bgraBuffer = 0;
@@ -83,4 +80,10 @@ void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
         MEMFREE(vao);
         SparseArray_remove(&clientState->vertexArrays, id);
     }
+}
+
+void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id) {
+    GLX_CONTEXT_LOCK();
+    GLVertexArrayObject_deleteLocked(clientState, id);
+    GLX_CONTEXT_UNLOCK();
 }

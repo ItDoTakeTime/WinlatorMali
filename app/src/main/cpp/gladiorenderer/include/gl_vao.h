@@ -87,5 +87,6 @@ static inline void GLVertexArrayObject_releaseBuffers(GLVertexArrayObject* vao) 
 extern void GLVertexArrayObject_setAttribState(GLClientState* clientState, GLuint index, uint8_t state, bool clear);
 extern void GLVertexArrayObject_setBound(GLClientState* clientState, GLuint id);
 extern void GLVertexArrayObject_delete(GLClientState* clientState, GLuint id);
+extern void GLVertexArrayObject_deleteLocked(GLClientState* clientState, GLuint id);
 
 #endif

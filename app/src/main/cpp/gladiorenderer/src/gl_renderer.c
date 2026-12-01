@@ -733,7 +733,7 @@ void GLRenderer_destroy(GLRenderer* renderer) {
     if (!renderer) return;
     glDeleteBuffers(ARRAY_SIZE(renderer->bufferIds), renderer->bufferIds);
 
-    GLVertexArrayObject_delete(&renderer->clientState, 0);
+    GLVertexArrayObject_deleteLocked(&renderer->clientState, 0);
     GLRenderer_resetFrameCount(renderer);
 
     if (renderer->circleTexture > 0) {

@@ -5,6 +5,7 @@
 #include "gl_query.h"
 #include "arb_program.h"
 #include "pbo_range.h"
+#include "pbo_pack_layout.h"
 #include "readback_size.h"
 
 #define MSG_DEBUG_UNIMPLEMENTED_FUNC "%s not implemented yet"
@@ -2395,13 +2396,24 @@ void gd_handle_glReadPixels(GLContext* context) {
         }
         if (width == 0 || height == 0) return;
 
-        int imageSize = 0;
-        if (!gd_checked_image_size_int((uint64_t)width, (uint64_t)height, 1, 4, 1, &imageSize)) {
+        GLint packRowLength = 0;
+        GLint packSkipPixels = 0;
+        GLint packSkipRows = 0;
+        GLint packAlignment = 0;
+        glGetIntegerv(GL_PACK_ROW_LENGTH, &packRowLength);
+        glGetIntegerv(GL_PACK_SKIP_PIXELS, &packSkipPixels);
+        glGetIntegerv(GL_PACK_SKIP_ROWS, &packSkipRows);
+        glGetIntegerv(GL_PACK_ALIGNMENT, &packAlignment);
+
+        int64_t requiredBytes = 0;
+        if (!gd_pbo_required_bytes_rgba8(width, height, packRowLength,
+                                         packSkipPixels, packSkipRows,
+                                         packAlignment, &requiredBytes)) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
             return;
         }
         if (!gd_pbo_range_valid(pixelPackBuffer->mappedData != NULL,
-                                pixelPackBuffer->size, imageSize, (int64_t)offset)) {
+                                pixelPackBuffer->size, requiredBytes, (int64_t)offset)) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
             return;
         }

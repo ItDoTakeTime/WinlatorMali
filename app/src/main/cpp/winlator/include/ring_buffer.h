@@ -79,32 +79,47 @@ extern bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size);
     void* ringData = NULL; \
     uint32_t ringDataSize = 0; \
     uint32_t ringOffset = 0; \
+    bool ringWriteLocked = false; \
+    bool ringWriteCommit = false; \
     do { \
-        if (size == 0 || !RingBuffer_waitForWrite(ring, size)) break; \
+        if (size == 0 || pthread_mutex_lock(&(ring)->writeMutex) != 0) break; \
+        ringWriteLocked = true; \
+        if (!RingBuffer_waitForWrite(ring, size)) break; \
         ringTail = RingBuffer_getTail(ring); \
         ringOffset = ringTail & (ring->bufferSize - 1); \
-        if ((ringOffset + size) <= ring->bufferSize) { \
-            ringData = ring->buffer + ringOffset; \
+        if (size <= ring->bufferSize - ringOffset) { \
+            ringData = (char*)ring->buffer + ringOffset; \
         } \
         else { \
             ringData = malloc(size); \
-            if (!ringData) { ringTail = 0; break; } \
+            if (!ringData) break; \
             ringDataSize = size; \
         } \
         ringTail += size; \
+        ringWriteCommit = true; \
     } \
     while (0)
 
 #define RING_WRITE_END(ring) \
     do { \
-        if (ringDataSize > 0) {  \
-            uint32_t ringStart = ring->bufferSize - ringOffset; \
-            memcpy((char*)ring->buffer + ringOffset, ringData, ringStart); \
-            memcpy(ring->buffer, (char*)ringData + ringStart, ringDataSize - ringStart); \
+        if (ringWriteCommit) { \
+            if (ringDataSize > 0) { \
+                uint32_t ringStart = ring->bufferSize - ringOffset; \
+                memcpy((char*)ring->buffer + ringOffset, ringData, ringStart); \
+                memcpy(ring->buffer, (char*)ringData + ringStart, ringDataSize - ringStart); \
+                free(ringData); \
+                ringData = NULL; \
+            } \
+            RingBuffer_setTail(ring, ringTail); \
+        } \
+        else if (ringDataSize > 0) { \
             free(ringData); \
             ringData = NULL; \
         } \
-        if (ringTail > 0) RingBuffer_setTail(ring, ringTail); \
+        if (ringWriteLocked) { \
+            pthread_mutex_unlock(&(ring)->writeMutex); \
+            ringWriteLocked = false; \
+        } \
     } \
     while (0)
 

@@ -1,6 +1,9 @@
 package com.winlator.cmod.xserver.extensions;
 
 import android.util.SparseBooleanArray;
+import android.util.SparseArray;
+
+import com.winlator.cmod.core.Callback;
 
 import com.winlator.cmod.xconnector.XInputStream;
 import com.winlator.cmod.xconnector.XOutputStream;
@@ -17,6 +20,7 @@ import java.io.IOException;
 public class SyncExtension implements Extension {
     public static final byte MAJOR_OPCODE = -104;
     private final SparseBooleanArray fences = new SparseBooleanArray();
+    private final SparseArray<XClient> fenceOwners = new SparseArray<>();
 
     private static abstract class ClientOpcodes {
         private static final byte CREATE_FENCE = 14;
@@ -60,12 +64,24 @@ public class SyncExtension implements Extension {
             inputStream.skip(4);
             int id = inputStream.readInt();
 
-            if (fences.indexOfKey(id) >= 0) throw new BadIdChoice(id);
+            if (!client.isValidResourceId(id) || fences.indexOfKey(id) >= 0) throw new BadIdChoice(id);
 
             boolean initiallyTriggered = inputStream.readByte() == 1;
             inputStream.skip(3);
 
             fences.put(id, initiallyTriggered);
+            fenceOwners.put(id, client);
+            final int fenceId = id;
+            Callback<XClient> cleanup = destroyedClient -> {
+                synchronized (fences) {
+                    if (fenceOwners.get(fenceId) == destroyedClient) {
+                        fenceOwners.remove(fenceId);
+                        fences.delete(fenceId);
+                        fences.notifyAll();
+                    }
+                }
+            };
+            client.addOnDestroyListener(cleanup);
         }
     }
 
@@ -95,6 +111,7 @@ public class SyncExtension implements Extension {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
             fences.delete(id);
+            fenceOwners.remove(id);
             fences.notifyAll();
         }
     }

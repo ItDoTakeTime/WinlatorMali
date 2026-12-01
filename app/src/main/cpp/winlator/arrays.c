@@ -1,3 +1,11 @@
+static bool ArrayBuffer_reserve(ArrayBuffer* arrayBuffer, int targetSize) {
+    if (!arrayBuffer || targetSize < 0 || arrayBuffer->size < 0 || arrayBuffer->capacity < 0 || arrayBuffer->size > arrayBuffer->capacity || (!arrayBuffer->buffer && arrayBuffer->capacity != 0)) return false;
+    if (targetSize <= arrayBuffer->capacity) return true;
+    int newCapacity=arrayBuffer->capacity<DEFAULT_ARRAY_CAPACITY?DEFAULT_ARRAY_CAPACITY:arrayBuffer->capacity;
+    while(newCapacity<targetSize){int growth=newCapacity>>1;if(growth<1)growth=1;if(newCapacity>INT_MAX-growth){newCapacity=targetSize;break;}newCapacity+=growth;}
+    char* newBuffer=realloc(arrayBuffer->buffer,(size_t)newCapacity);if(!newBuffer)return false;
+    memset(newBuffer+arrayBuffer->capacity,0,(size_t)(newCapacity-arrayBuffer->capacity));arrayBuffer->buffer=newBuffer;arrayBuffer->capacity=newCapacity;return true;
+}
 #include <stdint.h>
 #include <limits.h>
 #include <string.h>
@@ -10,10 +18,11 @@
 #include "winlator.h"
 
 #define ARRAY_BUFFER_PUT_TYPE(arrayBuffer, type, value) \
-    int targetSize = arrayBuffer->size + sizeof(type); \
-    ENSURE_ARRAY_CAPACITY(targetSize, arrayBuffer->capacity, arrayBuffer->buffer, 1); \
-    *(type*)(arrayBuffer->buffer + arrayBuffer->size) = value; \
-    arrayBuffer->size = targetSize
+    do { \
+        if (!arrayBuffer || arrayBuffer->size > INT_MAX - (int)sizeof(type) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + (int)sizeof(type))) return; \
+        *(type*)(arrayBuffer->buffer + arrayBuffer->size) = value; \
+        arrayBuffer->size += (int)sizeof(type); \
+    } while (0)
 
 #define ARRAY_BUFFER_GET_TYPE(arrayBuffer, type) \
     type value = *(type*)(arrayBuffer->buffer + arrayBuffer->position); \
@@ -21,7 +30,7 @@
     return value
 
 void ArrayBuffer_put(ArrayBuffer* arrayBuffer, char value) {
-    ENSURE_ARRAY_CAPACITY(arrayBuffer->size + 1, arrayBuffer->capacity, arrayBuffer->buffer, 1);
+    if (!arrayBuffer || arrayBuffer->size == INT_MAX || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 1)) return;
     arrayBuffer->buffer[arrayBuffer->size++] = value;
 }
 
@@ -42,8 +51,8 @@ void ArrayBuffer_putFloat(ArrayBuffer* arrayBuffer, float value) {
 }
 
 float* ArrayBuffer_putFloat2(ArrayBuffer* arrayBuffer, float x, float y) {
-    int targetSize = arrayBuffer->size + 2 * sizeof(float);
-    ENSURE_ARRAY_CAPACITY(targetSize, arrayBuffer->capacity, arrayBuffer->buffer, 1);
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 2 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 2 * (int)sizeof(float))) return NULL;
+    int targetSize = arrayBuffer->size + 2 * (int)sizeof(float);
     float* vec2 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec2[0] = x;
     vec2[1] = y;
@@ -52,8 +61,8 @@ float* ArrayBuffer_putFloat2(ArrayBuffer* arrayBuffer, float x, float y) {
 }
 
 float* ArrayBuffer_putFloat3(ArrayBuffer* arrayBuffer, float x, float y, float z) {
-    int targetSize = arrayBuffer->size + 3 * sizeof(float);
-    ENSURE_ARRAY_CAPACITY(targetSize, arrayBuffer->capacity, arrayBuffer->buffer, 1);
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 3 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 3 * (int)sizeof(float))) return NULL;
+    int targetSize = arrayBuffer->size + 3 * (int)sizeof(float);
     float* vec3 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec3[0] = x;
     vec3[1] = y;
@@ -63,8 +72,8 @@ float* ArrayBuffer_putFloat3(ArrayBuffer* arrayBuffer, float x, float y, float z
 }
 
 float* ArrayBuffer_putFloat4(ArrayBuffer* arrayBuffer, float x, float y, float z, float w) {
-    int targetSize = arrayBuffer->size + 4 * sizeof(float);
-    ENSURE_ARRAY_CAPACITY(targetSize, arrayBuffer->capacity, arrayBuffer->buffer, 1);
+    if (!arrayBuffer || arrayBuffer->size > INT_MAX - 4 * (int)sizeof(float) || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + 4 * (int)sizeof(float))) return NULL;
+    int targetSize = arrayBuffer->size + 4 * (int)sizeof(float);
     float* vec4 = (float*)(arrayBuffer->buffer + arrayBuffer->size);
     vec4[0] = x;
     vec4[1] = y;
@@ -79,11 +88,10 @@ void ArrayBuffer_putDouble(ArrayBuffer* arrayBuffer, double value) {
 }
 
 void ArrayBuffer_putBytes(ArrayBuffer* arrayBuffer, const void* bytes, int size) {
-    ENSURE_ARRAY_CAPACITY(arrayBuffer->size + size, arrayBuffer->capacity, arrayBuffer->buffer, 1);
-    if (!bytes) {
-        memset(arrayBuffer->buffer + arrayBuffer->size, 0, size);
-    }
-    else memcpy(arrayBuffer->buffer + arrayBuffer->size, bytes, size);
+    if (!arrayBuffer || size < 0 || arrayBuffer->size > INT_MAX - size || !ArrayBuffer_reserve(arrayBuffer, arrayBuffer->size + size)) return;
+    if (size == 0) return;
+    if (!bytes) memset(arrayBuffer->buffer + arrayBuffer->size, 0, (size_t)size);
+    else memcpy(arrayBuffer->buffer + arrayBuffer->size, bytes, (size_t)size);
     arrayBuffer->size += size;
 }
 

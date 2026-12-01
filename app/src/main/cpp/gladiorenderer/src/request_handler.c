@@ -1439,10 +1439,20 @@ void gd_handle_glGetInternalformativ(GLContext* context) {
     GLenum pname = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
 
-    GLint params[count];
-    GLFormats_queryInternalformat(parseTexTarget(target), internalformat, pname, count, params);
+    if (count <= 0 || (size_t)count > SIZE_MAX / sizeof(GLint)) {
+        gl_send(context->clientRing, REQUEST_CODE_GL_GET_INTERNALFORMATIV, NULL, 0);
+        return;
+    }
 
+    GLint* params = calloc((size_t)count, sizeof(GLint));
+    if (!params) {
+        gl_send(context->clientRing, REQUEST_CODE_GL_GET_INTERNALFORMATIV, NULL, 0);
+        return;
+    }
+
+    GLFormats_queryInternalformat(parseTexTarget(target), internalformat, pname, count, params);
     gl_send(context->clientRing, REQUEST_CODE_GL_GET_INTERNALFORMATIV, params, count * sizeof(GLint));
+    free(params);
 }
 
 void gd_handle_glGetLightfv(GLContext* context) {

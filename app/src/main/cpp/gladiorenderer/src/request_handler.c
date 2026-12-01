@@ -2230,6 +2230,7 @@ void gd_handle_glPixelStorei(GLContext* context) {
         pname == GL_PACK_ROW_LENGTH ||
         pname == GL_PACK_SKIP_PIXELS ||
         pname == GL_PACK_SKIP_ROWS ||
+        pname == GL_UNPACK_ALIGNMENT ||
         pname == GL_UNPACK_ROW_LENGTH ||
         pname == GL_UNPACK_IMAGE_HEIGHT ||
         pname == GL_UNPACK_SKIP_PIXELS ||

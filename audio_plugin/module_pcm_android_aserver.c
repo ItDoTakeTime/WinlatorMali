@@ -158,7 +158,9 @@ static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
         default: return -EINVAL;
     }
 
+    bool requested_shm = server->use_shm;
     android_aserver_release_shm(server);
+    server->use_shm = requested_shm;
     char channels = (char)io->channels;
     int request_length = 10;
     char request_data[MIN_REQUEST_LENGTH + 10];
@@ -221,29 +223,6 @@ static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {
         return server->position;
     server->position = (unsigned int)position;
     return server->position;
-}
-
-static snd_pcm_sframes_t android_aserver_transfer(snd_pcm_ioplug_t* io, const snd_pcm_channel_area_t* areas, snd_pcm_uframes_t offset, snd_pcm_uframes_t size) {
-    snd_pcm_android_aserver_t* android_aserver = io->private_data;
-
-    char* data = (char*)areas->addr + (areas->first + areas->step * offset) / 8;
-
-    int request_length = size * android_aserver->frame_bytes;
-    char request_data[MIN_REQUEST_LENGTH];
-    request_data[0] = REQUEST_CODE_WRITE;
-    memcpy(request_data + 1, &request_length, 4);
-    
-    if (android_aserver->use_shm) memcpy(android_aserver->buffer, data, request_length);
-    
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return 0;
-    
-    if (!android_aserver->use_shm) {
-        res = write(android_aserver->fd, data, request_length);
-        if (res < 0) return 0;
-    }
-    
-    return size;
 }
 
 static snd_pcm_sframes_t android_aserver_transfer(snd_pcm_ioplug_t* io,

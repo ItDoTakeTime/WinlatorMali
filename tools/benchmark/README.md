@@ -23,7 +23,7 @@ Before combining captures from different builds, compare their stable device met
 
     python3 tools/benchmark/compare_capture_metadata.py build-a.metadata.txt build-b.metadata.txt
 
-The checker fails with exit code 1 when Android build/product, EGL/Vulkan driver properties, CPU topology/policy, or SurfaceFlinger GLES metadata differs. It reports initial thermal-service differences separately as context, since temperature is expected to vary between trials.
+The checker fails with exit code 1 when stable Android build/product, CPU, or SurfaceFlinger GLES metadata differs. It returns exit code 2 and labels the comparison `INCOMPLETE` if either sidecar lacks the required device identity (model, device, build fingerprint, SDK), online CPU list, at least one readable cpufreq policy CPU map, or SurfaceFlinger GLES renderer line; two captures with the same missing fields are not treated as a valid match. EGL/Vulkan driver properties are compared when exposed by the device, but are not mandatory because Android OEM builds do not consistently publish them through readable system properties. It reports initial thermal-service differences separately as context, since temperature is expected to vary between trials.
 
 To parse an existing capture:
 

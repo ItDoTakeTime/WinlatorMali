@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from compare_capture_metadata import compare_metadata
+from compare_capture_metadata import compare_metadata, load_metadata, missing_required_metadata
 
 
 class CompareCaptureMetadataTest(unittest.TestCase):
@@ -52,6 +52,30 @@ class CompareCaptureMetadataTest(unittest.TestCase):
             second.write_text("[device_properties_and_cpu_topology]\nro.product.model=FakeModel\n", encoding="utf-8")
             differences, _ = compare_metadata(first, second)
         self.assertTrue(any(key == "policy0.cpuinfo_max_freq" for key, _, _ in differences))
+
+    def test_missing_required_identity_and_cpu_metadata_is_incomplete(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "partial.txt"
+            path.write_text(
+                "[device_properties_and_cpu_topology]\\n"
+                "ro.product.model=FakeModel\\n"
+                "cpu_online=0-7\\n"
+                "[surfaceflinger_gles]\\n"
+                "GLES: ARM, Mali-G720 MC7\\n",
+                encoding="utf-8",
+            )
+            metadata, _ = load_metadata(path)
+        missing = missing_required_metadata(metadata)
+        self.assertIn("device_properties_and_cpu_topology.ro.product.device", missing)
+        self.assertIn("device_properties_and_cpu_topology.ro.build.fingerprint", missing)
+        self.assertIn("device_properties_and_cpu_topology.ro.build.version.sdk", missing)
+        self.assertIn("CPU cpufreq policy related_cpus", missing)
+
+    def test_complete_mali_capture_has_required_identity_and_topology(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = self.write_metadata(directory, "complete.txt")
+            metadata, _ = load_metadata(path)
+        self.assertEqual([], missing_required_metadata(metadata))
 
 
 if __name__ == "__main__":

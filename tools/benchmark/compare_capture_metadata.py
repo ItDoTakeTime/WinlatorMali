@@ -5,6 +5,22 @@ import sys
 from pathlib import Path
 
 THERMAL_SECTION = "thermalservice_at_capture_start"
+REQUIRED_STABLE_KEYS = {
+    "device_properties_and_cpu_topology.ro.product.model",
+    "device_properties_and_cpu_topology.ro.product.device",
+    "device_properties_and_cpu_topology.ro.build.fingerprint",
+    "device_properties_and_cpu_topology.ro.build.version.sdk",
+    "device_properties_and_cpu_topology.cpu_online",
+    "surfaceflinger_gles",
+}
+
+
+def missing_required_metadata(metadata):
+    missing = sorted(key for key in REQUIRED_STABLE_KEYS if not metadata.get(key))
+    if not any(key.startswith("policy") and key.endswith(".related_cpus") and value
+               for key, value in metadata.items()):
+        missing.append("CPU cpufreq policy related_cpus")
+    return missing
 
 
 def load_metadata(path):
@@ -58,6 +74,15 @@ def main(argv=None):
         print(error, file=sys.stderr)
         return 2
 
+    missing_first = missing_required_metadata(load_metadata(args.first)[0])
+    missing_second = missing_required_metadata(load_metadata(args.second)[0])
+    if missing_first or missing_second:
+        print("Metadata completeness: INCOMPLETE")
+        if missing_first:
+            print("  first capture missing: " + ", ".join(missing_first))
+        if missing_second:
+            print("  second capture missing: " + ", ".join(missing_second))
+
     if differences:
         print("Stable device/build/CPU/GLES metadata: MISMATCH")
         for key, first, second in differences:
@@ -71,6 +96,8 @@ def main(argv=None):
         print("Initial thermal snapshot: DIFFERENT (context only; not part of stable metadata match)")
     else:
         print("Initial thermal snapshot: MATCH")
+    if missing_first or missing_second:
+        return 2
     return 1 if differences else 0
 
 

@@ -825,9 +825,15 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
                 drawable->glTexture = allocateTextureDirect(drawable->ahb);
             if (drawable->glTexture == nullptr) drawable->directImportFailed = true;
         }
-        if (drawable->glTexture == nullptr && drawable->ahb != nullptr && lockDrawableForCpuRead(drawable)) {
-            drawable->glTexture = allocateTexture(drawable->width, drawable->height);
-            if (drawable->glTexture != nullptr) drawable->glTexture->isDirty = true;
+        if (drawable->glTexture == nullptr && drawable->ahb != nullptr && !drawable->cpuReadbackFailed) {
+            if (lockDrawableForCpuRead(drawable)) {
+                drawable->glTexture = allocateTexture(drawable->width, drawable->height);
+                if (drawable->glTexture != nullptr) drawable->glTexture->isDirty = true;
+            }
+            else {
+                drawable->cpuReadbackFailed = true;
+                printf("AHardwareBuffer has no usable CPU read mapping; direct EGLImage import also failed");
+            }
         }
         else if (drawable->glTexture == nullptr && drawable->ahb == nullptr && drawable->data != nullptr) {
             drawable->glTexture = allocateTexture(drawable->width, drawable->height);
@@ -842,7 +848,11 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
                 resized = reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb);
             if (!resized) {
                 drawable->directImportFailed = true;
-                if (!lockDrawableForCpuRead(drawable)) return;
+                if (!lockDrawableForCpuRead(drawable)) {
+                    drawable->cpuReadbackFailed = true;
+                    printf("Unable to map resized AHardwareBuffer for CPU upload fallback");
+                    return;
+                }
                 destroyTexture(drawable->glTexture.get());
                 drawable->glTexture = allocateTexture(drawable->width, drawable->height);
                 if (drawable->glTexture == nullptr) return;

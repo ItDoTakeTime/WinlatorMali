@@ -129,9 +129,6 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_addFdToEpoll(JNIEnv *env, jobj
     struct epoll_event event;
     event.data.fd = fd;
     event.events = EPOLLIN;
-#ifdef EPOLLRDHUP
-    event.events |= EPOLLRDHUP;
-#endif
     if (epoll_ctl(epollFd, EPOLL_CTL_ADD, fd, &event) < 0) return JNI_FALSE;
     return JNI_TRUE;
 }

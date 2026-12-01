@@ -36,6 +36,7 @@ struct Drawable {
     void *cpuData;
     bool cpuLocked;
     bool directImportFailed;
+    bool cpuReadbackFailed;
     int sync_fence;
 };
 
@@ -50,6 +51,7 @@ inline void applyPendingBuffer(Drawable *drawable) {
     drawable->cpuLocked = false;
     drawable->data = nullptr;
     drawable->directImportFailed = false;
+    drawable->cpuReadbackFailed = false;
 
     if (drawable->ahb != nullptr)
         AHardwareBuffer_release(drawable->ahb);

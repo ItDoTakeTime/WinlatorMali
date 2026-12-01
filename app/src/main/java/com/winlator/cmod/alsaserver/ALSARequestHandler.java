@@ -37,7 +37,13 @@ public class ALSARequestHandler implements RequestHandler {
                 alsaClient.stop();
                 break;
             case RequestCodes.PAUSE:
-                alsaClient.pause();
+                if (requestLength != 1) throw new IOException("Invalid ALSA PAUSE length");
+                if (inputStream.available() < 1) {
+                    inputStream.setActivePosition(requestStart);
+                    return false;
+                }
+                if (inputStream.readUnsignedByte() != 0) alsaClient.pause();
+                else alsaClient.start();
                 break;
             case RequestCodes.PREPARE:
                 if (requestLength != 10) throw new IOException("Invalid ALSA PREPARE length");

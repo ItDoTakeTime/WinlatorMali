@@ -46,6 +46,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
     private static abstract class ClientOpcodes {
         private static final byte QUERY_VERSION = 0;
         private static final byte OPEN = 1;
+        private static final byte FENCE_FROM_FD = 4;
         private static final byte PIXMAP_FROM_BUFFER = 2;
         private static final byte GET_SUPPORTED_MODIFIERS = 6;
         private static final byte PIXMAP_FROM_BUFFERS = 7;
@@ -114,6 +115,22 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         // This renderer uses Android EGL/AHardwareBuffer and has no DRM render-node FD.
         // DRI3Open requires exactly one device FD; never send a success reply with nfd=0.
         throw new BadMatch();
+    }
+
+    private void fenceFromFd(XClient client, XInputStream inputStream) throws IOException, XRequestError {
+        int drawableId = inputStream.readInt();
+        inputStream.readInt(); // fence XID
+        inputStream.readUnsignedByte(); // initially triggered
+        inputStream.skip(3);
+
+        int fd = inputStream.getAncillaryFd();
+        if (fd >= 0) XConnectorEpoll.closeFd(fd);
+
+        // The current SYNC implementation models software fences only; it cannot
+        // import a sync_file FD without a native fence bridge.
+        Drawable drawable = client.xServer.drawableManager.getDrawable(drawableId);
+        if (drawable == null) throw new BadDrawable(drawableId);
+        throw new BadImplementation();
     }
 
     private void getSupportedModifiers(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
@@ -290,6 +307,11 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             case ClientOpcodes.PIXMAP_FROM_BUFFER:
                 try (XLock lock = client.xServer.lock(XServer.Lockable.WINDOW_MANAGER, XServer.Lockable.PIXMAP_MANAGER, XServer.Lockable.DRAWABLE_MANAGER)) {
                     pixmapFromBuffer(client, inputStream, outputStream);
+                }
+                break;
+            case ClientOpcodes.FENCE_FROM_FD:
+                try (XLock lock = client.xServer.lock(XServer.Lockable.DRAWABLE_MANAGER)) {
+                    fenceFromFd(client, inputStream);
                 }
                 break;
             case ClientOpcodes.GET_SUPPORTED_MODIFIERS:

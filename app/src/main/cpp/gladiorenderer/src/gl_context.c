@@ -189,6 +189,13 @@ static void* requestHandlerThread(void* param) {
     while (atomic_load_explicit(&context->running, memory_order_acquire)) {
         if (!gl_recv(context->serverRing, &requestCode, &context->inputBuffer)) break;
 
+        if (requestCode >= REQUEST_CODE_GL_DSA_START && requestCode < REQUEST_CODE_GL_CALL_START &&
+            !isDSARequestPayloadValid(requestCode, context->inputBuffer.size)) {
+            println("gladio: malformed DSA request code=%d size=%d",
+                    requestCode, context->inputBuffer.size);
+            continue;
+        }
+
         if (isCanDrawImmediate(requestCode)) GLRenderer_drawImmediate(currentRenderer);
 
         switch (requestCode) {
@@ -238,11 +245,6 @@ static void* requestHandlerThread(void* param) {
             }
             default: {
                 if (requestCode >= REQUEST_CODE_GL_DSA_START && requestCode < REQUEST_CODE_GL_CALL_START) {
-                    if (!isDSARequestPayloadValid(requestCode, context->inputBuffer.size)) {
-                        println("gladio: malformed DSA request code=%d size=%d",
-                                requestCode, context->inputBuffer.size);
-                        break;
-                    }
                     handleDSARequest(context, requestCode);
                     break;
                 }

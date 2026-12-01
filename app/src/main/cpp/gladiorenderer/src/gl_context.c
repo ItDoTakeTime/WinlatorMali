@@ -17,7 +17,7 @@ static bool hasEGLExtension(EGLDisplay display, const char* name) {
     while ((current = strstr(current, name)) != NULL) {
         bool leftBoundary = current == extensions || current[-1] == ' ';
         char right = current[length];
-        if (leftBoundary && (right == '\\0' || right == ' ')) return true;
+        if (leftBoundary && (right == '\0' || right == ' ')) return true;
         current += length;
     }
     return false;
@@ -475,7 +475,8 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
         return NULL;
     }
 
-    const bool surfacelessSupported = hasEGLExtension(eglDisplay, "EGL_KHR_surfaceless_context");
+    const bool surfacelessSupported = major > 1 || (major == 1 && minor >= 5) ||
+                                      hasEGLExtension(eglDisplay, "EGL_KHR_surfaceless_context");
     const EGLint confAttribList[] = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
         EGL_SURFACE_TYPE, surfacelessSupported ? EGL_DONT_CARE : EGL_PBUFFER_BIT,

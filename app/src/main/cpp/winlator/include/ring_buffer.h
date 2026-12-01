@@ -16,6 +16,7 @@ typedef struct RingBuffer {
     void* buffer;
     void* sharedData;
     uint32_t bufferSize;
+    /* Process-local producer lock; it does not synchronize writers in other processes. */
     pthread_mutex_t writeMutex;
 } RingBuffer;
 

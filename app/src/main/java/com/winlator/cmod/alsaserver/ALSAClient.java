@@ -70,8 +70,18 @@ public class ALSAClient {
     }
 
     public void start() {
-        if (streamPtr > 0 && !playing) {
-            playing = start(streamPtr) == 0;
+        if (streamPtr <= 0 || playing) return;
+
+        if (isDisconnected(streamPtr)) {
+            recreateStream();
+            return;
+        }
+
+        if (start(streamPtr) == 0) {
+            playing = true;
+        }
+        else if (isDisconnected(streamPtr)) {
+            recreateStream();
         }
     }
 
@@ -137,7 +147,7 @@ public class ALSAClient {
                 break;
             }
             if (framesWritten <= 0 || framesWritten > remainingFrames) {
-                if (framesWritten < 0) playing = false;
+                if (framesWritten < 0 && isDisconnected(streamPtr)) playing = false;
                 break;
             }
 

@@ -304,7 +304,10 @@ void gd_handle_glBufferSubData(GLContext* context) {
 
     GLBuffer* buffer = GLBuffer_getBound(target);
     if (buffer && buffer->mappedData) {
-        if (!gd_pbo_range_valid(true, buffer->size, size, offset)) {
+        GLint gpuBufferSize = 0;
+        glGetBufferParameteriv(target, GL_BUFFER_SIZE, &gpuBufferSize);
+        if (!gd_pbo_range_valid(true, buffer->size, size, offset) ||
+            !gd_pbo_range_valid(true, gpuBufferSize, size, offset)) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         }
         else if (size > 0) {

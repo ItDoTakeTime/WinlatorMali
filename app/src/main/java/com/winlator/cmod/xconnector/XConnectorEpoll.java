@@ -13,7 +13,7 @@ public class XConnectorEpoll implements Runnable {
     private final int epollFd;
     private final int serverFd;
     private final int shutdownFd;
-    private Thread epollThread;
+    private volatile Thread epollThread;
     private volatile boolean running = false;
     private boolean multithreadedClients = false;
     private boolean canReceiveAncillaryMessages = false;
@@ -95,10 +95,8 @@ public class XConnectorEpoll implements Runnable {
                 shutdown();
             }
             finally {
-                synchronized (this) {
-                    running = false;
-                    if (epollThread == Thread.currentThread()) epollThread = null;
-                }
+                running = false;
+                if (epollThread == Thread.currentThread()) epollThread = null;
             }
         }
     }

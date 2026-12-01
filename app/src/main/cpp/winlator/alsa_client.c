@@ -7,15 +7,15 @@ enum Format {U8, S16LE, S16BE, FLOATLE, FLOATBE};
 
 static aaudio_format_t toAAudioFormat(int format) {
     switch (format) {
+        case S16LE:
+            return AAUDIO_FORMAT_PCM_I16;
         case FLOATLE:
-        case FLOATBE:
             return AAUDIO_FORMAT_PCM_FLOAT;
         case U8:
-            return AAUDIO_FORMAT_UNSPECIFIED;
-        case S16LE:
         case S16BE:
+        case FLOATBE:
         default:
-            return AAUDIO_FORMAT_PCM_I16;
+            return AAUDIO_FORMAT_INVALID;
     }
 }
 
@@ -24,16 +24,28 @@ static AAudioStream *aaudioCreate(int32_t format, int8_t channelCount, int32_t s
     AAudioStreamBuilder *builder;
     AAudioStream *stream;
 
+    aaudio_format_t aaudioFormat = toAAudioFormat(format);
+    if (aaudioFormat == AAUDIO_FORMAT_INVALID || channelCount < 1 || channelCount > 2 ||
+        sampleRate < 8000 || sampleRate > 48000 || bufferSize <= 0) return NULL;
+
     result = AAudio_createStreamBuilder(&builder);
     if (result != AAUDIO_OK) return NULL;
 
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
-    AAudioStreamBuilder_setFormat(builder, toAAudioFormat(format));
+    AAudioStreamBuilder_setFormat(builder, aaudioFormat);
     AAudioStreamBuilder_setChannelCount(builder, channelCount);
     AAudioStreamBuilder_setSampleRate(builder, sampleRate);
 
     result = AAudioStreamBuilder_openStream(builder, &stream);
     if (result != AAUDIO_OK) {
+        AAudioStreamBuilder_delete(builder);
+        return NULL;
+    }
+
+    if (AAudioStream_getFormat(stream) != aaudioFormat ||
+        AAudioStream_getChannelCount(stream) != channelCount ||
+        AAudioStream_getSampleRate(stream) != sampleRate) {
+        AAudioStream_close(stream);
         AAudioStreamBuilder_delete(builder);
         return NULL;
     }

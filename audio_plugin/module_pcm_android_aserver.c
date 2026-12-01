@@ -304,7 +304,7 @@ static int android_aserver_drain(snd_pcm_ioplug_t* io) {
 
 static int android_aserver_set_hw_constraint(snd_pcm_ioplug_t* io) {    
     static const unsigned int access_list[] = {SND_PCM_ACCESS_RW_INTERLEAVED};
-    static const unsigned int format_list[] = {SND_PCM_FORMAT_U8, SND_PCM_FORMAT_S16_LE, SND_PCM_FORMAT_S16_BE, SND_PCM_FORMAT_FLOAT_LE, SND_PCM_FORMAT_FLOAT_BE};
+    static const unsigned int format_list[] = {SND_PCM_FORMAT_S16_LE, SND_PCM_FORMAT_FLOAT_LE};
     int err;
 
     err = snd_pcm_ioplug_set_param_list(io, SND_PCM_IOPLUG_HW_ACCESS, ARRAY_SIZE(access_list), access_list);

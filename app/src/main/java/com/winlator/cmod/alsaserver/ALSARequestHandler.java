@@ -48,8 +48,10 @@ public class ALSARequestHandler implements RequestHandler {
 
                 byte channels = inputStream.readByte();
                 int dataType = inputStream.readUnsignedByte();
-                if (channels < 1 || channels > 2 || dataType >= ALSAClient.DataType.values().length) {
-                    throw new IOException("Invalid ALSA PCM format");
+                if (channels < 1 || channels > 2 ||
+                        (dataType != ALSAClient.DataType.S16LE.ordinal() &&
+                         dataType != ALSAClient.DataType.FLOATLE.ordinal())) {
+                    throw new IOException("Unsupported ALSA PCM format");
                 }
                 alsaClient.setChannelCount(channels);
                 alsaClient.setDataType(ALSAClient.DataType.values()[dataType]);

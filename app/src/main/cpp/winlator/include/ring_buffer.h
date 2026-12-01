@@ -46,22 +46,26 @@ extern bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size);
 #define RING_READ_BEGIN(ring, data, size) \
     uint32_t ringHead = 0; \
     void* ringData = NULL; \
+    bool ringReadValid = false; \
     do { \
-        if (size == 0 || !RingBuffer_waitForRead(ring, size)) break; \
+        if ((size) < 0 || !(ring) || !(ring)->buffer || (uint32_t)(size) > (ring)->bufferSize) break; \
+        if ((size) == 0) { ringReadValid = true; break; } \
+        if (!RingBuffer_waitForRead((ring), (uint32_t)(size))) break; \
         ringHead = RingBuffer_getHead(ring); \
         uint32_t ringOffset = ringHead & (ring->bufferSize - 1); \
-        if (size <= ring->bufferSize - ringOffset) { \
+        if ((uint32_t)(size) <= ring->bufferSize - ringOffset) { \
             data = (char*)ring->buffer + ringOffset; \
         } \
         else { \
-            data = malloc(size); \
+            data = malloc((size_t)(size)); \
             if (!data) { ringHead = 0; break; } \
             uint32_t start = ring->bufferSize - ringOffset; \
             memcpy(data, (char*)ring->buffer + ringOffset, start); \
-            memcpy((char*)data + start, ring->buffer, size - start);\
+            memcpy((char*)data + start, ring->buffer, (uint32_t)(size) - start); \
             ringData = data; \
         } \
-        ringHead += size; \
+        ringHead += (uint32_t)(size); \
+        ringReadValid = true; \
     } \
     while (0)
 

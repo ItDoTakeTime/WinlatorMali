@@ -45,8 +45,17 @@ typedef struct GLClientState {
     bool usingSharedState;
 } GLClientState;
 
-static inline void GLClientState_init(GLClientState* clientState, GLClientState* sharedState) {
+static inline bool GLClientState_init(GLClientState* clientState, GLClientState* sharedState) {
+    if (!clientState) return false;
+
     if (sharedState) {
+        if (!sharedState->buffers) return false;
+#ifdef GL_SERVER
+        if (!sharedState->textures || !sharedState->arbPrograms || !sharedState->programs ||
+            !sharedState->shaders || !sharedState->queries || !sharedState->framebuffers) {
+            return false;
+        }
+#endif
         clientState->usingSharedState = true;
         clientState->buffers = sharedState->buffers;
 #ifdef GL_SERVER
@@ -57,19 +66,46 @@ static inline void GLClientState_init(GLClientState* clientState, GLClientState*
         clientState->queries = sharedState->queries;
         clientState->framebuffers = sharedState->framebuffers;
 #endif
+        return true;
     }
-    else {
-        clientState->usingSharedState = false;
-        clientState->buffers = calloc(1, sizeof(SparseArray));
+
+    clientState->usingSharedState = false;
+    clientState->buffers = calloc(1, sizeof(SparseArray));
 #ifdef GL_SERVER
-        clientState->textures = calloc(1, sizeof(SparseArray));
-        clientState->arbPrograms = calloc(1, sizeof(SparseArray));
-        clientState->programs = calloc(1, sizeof(SparseArray));
-        clientState->shaders = calloc(1, sizeof(SparseArray));
-        clientState->queries = calloc(1, sizeof(SparseArray));
-        clientState->framebuffers = calloc(1, sizeof(SparseArray));
+    clientState->textures = calloc(1, sizeof(SparseArray));
+    clientState->arbPrograms = calloc(1, sizeof(SparseArray));
+    clientState->programs = calloc(1, sizeof(SparseArray));
+    clientState->shaders = calloc(1, sizeof(SparseArray));
+    clientState->queries = calloc(1, sizeof(SparseArray));
+    clientState->framebuffers = calloc(1, sizeof(SparseArray));
 #endif
-    }
+
+    bool initialized = clientState->buffers != NULL;
+#ifdef GL_SERVER
+    initialized = initialized && clientState->textures != NULL &&
+        clientState->arbPrograms != NULL && clientState->programs != NULL &&
+        clientState->shaders != NULL && clientState->queries != NULL &&
+        clientState->framebuffers != NULL;
+#endif
+    if (initialized) return true;
+
+    free(clientState->buffers);
+    clientState->buffers = NULL;
+#ifdef GL_SERVER
+    free(clientState->textures);
+    free(clientState->arbPrograms);
+    free(clientState->programs);
+    free(clientState->shaders);
+    free(clientState->queries);
+    free(clientState->framebuffers);
+    clientState->textures = NULL;
+    clientState->arbPrograms = NULL;
+    clientState->programs = NULL;
+    clientState->shaders = NULL;
+    clientState->queries = NULL;
+    clientState->framebuffers = NULL;
+#endif
+    return false;
 }
 
 static inline void GLClientState_destroy(GLClientState* clientState) {

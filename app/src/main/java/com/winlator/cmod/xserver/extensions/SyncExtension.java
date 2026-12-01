@@ -150,35 +150,50 @@ public class SyncExtension implements Extension {
         int[] ids = new int[length / 4];
         for (int i = 0; i < ids.length; i++) ids[i] = inputStream.readInt();
 
-        synchronized (fences) {
-            for (int id : ids) {
-                if (fences.indexOfKey(id) < 0) throw new BadFence(id);
-            }
-
-            while (true) {
-                boolean anyTriggered = false;
+        boolean requestLockReleased = false;
+        try {
+            synchronized (fences) {
                 for (int id : ids) {
-                    /*
-                     * A fence destroyed after AwaitFence began releases the
-                     * waiter. Invalid IDs are rejected by the validation pass
-                     * above, before the request starts waiting.
-                     */
-                    if (fences.indexOfKey(id) < 0) return;
-                    if (fences.get(id)) {
-                        anyTriggered = true;
-                        break;
-                    }
+                    if (fences.indexOfKey(id) < 0) throw new BadFence(id);
                 }
-                if (anyTriggered) return;
 
-                try {
+                for (int id : ids) {
+                    if (fences.get(id)) return;
+                }
+
+                /*
+                 * X requests are normally serialized. Release that dispatch
+                 * lock while waiting so another client can trigger or destroy
+                 * a fence; keep the fence monitor until wait() atomically
+                 * releases it to avoid losing a wakeup.
+                 */
+                client.xServer.unlockRequestProcessing();
+                requestLockReleased = true;
+
+                while (true) {
+                    boolean anyTriggered = false;
+                    boolean destroyed = false;
+                    for (int id : ids) {
+                        if (fences.indexOfKey(id) < 0) {
+                            destroyed = true;
+                            break;
+                        }
+                        if (fences.get(id)) {
+                            anyTriggered = true;
+                            break;
+                        }
+                    }
+                    if (anyTriggered || destroyed) return;
                     fences.wait();
                 }
-                catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    throw new IOException("Interrupted while awaiting X Sync fence.", e);
-                }
             }
+        }
+        catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while awaiting X Sync fence.", e);
+        }
+        finally {
+            if (requestLockReleased) client.xServer.lockRequestProcessing();
         }
     }
 

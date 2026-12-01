@@ -730,22 +730,27 @@ ARBProgram* ARBProgram_getBound(GLenum target) {
 }
 
 void ARBProgram_bind(GLenum target, GLuint programId) {
+    if (target != GL_VERTEX_PROGRAM_ARB && target != GL_FRAGMENT_PROGRAM_ARB) return;
+
     GLX_CONTEXT_LOCK();
     ARBProgram* program = SparseArray_get(currentRenderer->clientState.arbPrograms, programId);
     GLX_CONTEXT_UNLOCK();
     if (!program) program = ARBProgram_create();
 
-    if (program) {
-        if (target == GL_VERTEX_PROGRAM_ARB) {
-            if (program->shaderId == 0) program->shaderId = ShaderConverter_createShader(GL_VERTEX_SHADER);
-            program->type = GL_VERTEX_PROGRAM_ARB;
-        }
-        else if (target == GL_FRAGMENT_PROGRAM_ARB) {
-            if (program->shaderId == 0) program->shaderId = ShaderConverter_createShader(GL_FRAGMENT_SHADER);
-            program->type = GL_FRAGMENT_PROGRAM_ARB;
-        }
+    if (!program) {
+        currentRenderer->clientState.arbProgram[indexOfGLTarget(target)] = NULL;
+        return;
     }
 
+    GLenum shaderType = target == GL_VERTEX_PROGRAM_ARB ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER;
+    if (program->shaderId == 0) {
+        program->shaderId = ShaderConverter_createShader(shaderType);
+        if (program->shaderId == 0) {
+            currentRenderer->clientState.arbProgram[indexOfGLTarget(target)] = NULL;
+            return;
+        }
+    }
+    program->type = target;
     currentRenderer->clientState.arbProgram[indexOfGLTarget(target)] = program;
 }
 

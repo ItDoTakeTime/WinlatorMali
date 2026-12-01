@@ -14,7 +14,7 @@ public class XConnectorEpoll implements Runnable {
     private final int serverFd;
     private final int shutdownFd;
     private Thread epollThread;
-    private boolean running = false;
+    private volatile boolean running = false;
     private boolean multithreadedClients = false;
     private boolean canReceiveAncillaryMessages = false;
     private int initialInputBufferCapacity = 4096;
@@ -68,25 +68,48 @@ public class XConnectorEpoll implements Runnable {
         running = false;
         requestShutdown();
 
-        while (epollThread.isAlive()) {
+        Thread thread = epollThread;
+        if (Thread.currentThread() == thread) return;
+
+        boolean interrupted = false;
+        while (thread.isAlive()) {
             try {
-                epollThread.join();
+                thread.join();
             }
-            catch (InterruptedException e) {}
+            catch (InterruptedException e) {
+                interrupted = true;
+            }
         }
-        epollThread = null;
+
+        if (epollThread == thread) epollThread = null;
+        if (interrupted) Thread.currentThread().interrupt();
     }
 
     @Override
     public void run() {
-        while (running && doEpollIndefinitely(epollFd, serverFd, !multithreadedClients));
-        shutdown();
+        try {
+            while (running && doEpollIndefinitely(epollFd, serverFd, !multithreadedClients));
+        }
+        finally {
+            try {
+                shutdown();
+            }
+            finally {
+                synchronized (this) {
+                    running = false;
+                    if (epollThread == Thread.currentThread()) epollThread = null;
+                }
+            }
+        }
     }
 
     @Keep
     private void handleNewConnection(int fd) {
         final Client client = new Client(this, new ClientSocket(fd));
         client.connected = true;
+        synchronized (connectedClients) {
+            connectedClients.put(fd, client);
+        }
         if (multithreadedClients) {
             client.shutdownFd = createEventFd();
             client.pollThread = new Thread(() -> {
@@ -96,12 +119,14 @@ public class XConnectorEpoll implements Runnable {
             client.pollThread.start();
         }
         else connectionHandler.handleNewConnection(client);
-        connectedClients.put(fd, client);
     }
 
     @Keep
     private void handleExistingConnection(int fd) {
-        Client client = connectedClients.get(fd);
+        Client client;
+        synchronized (connectedClients) {
+            client = connectedClients.get(fd);
+        }
         if (client == null) return;
 
         XInputStream inputStream = client.getInputStream();
@@ -122,11 +147,16 @@ public class XConnectorEpoll implements Runnable {
     }
 
     public Client getClient(int fd) {
-        return connectedClients.get(fd);
+        synchronized (connectedClients) {
+            return connectedClients.get(fd);
+        }
     }
 
     public void killConnection(Client client) {
-        client.connected = false;
+        synchronized (client) {
+            if (!client.connected) return;
+            client.connected = false;
+        }
         if (multithreadedClients) {
             if (Thread.currentThread() != client.pollThread) {
                 client.requestShutdown();
@@ -151,12 +181,19 @@ public class XConnectorEpoll implements Runnable {
         connectionHandler.handleConnectionShutdown(client);
         client.clientSocket.closeAncillaryFds();
         closeFd(client.clientSocket.fd);
-        connectedClients.remove(client.clientSocket.fd);
+        synchronized (connectedClients) {
+            connectedClients.remove(client.clientSocket.fd);
+        }
     }
 
     private void shutdown() {
-        while (connectedClients.size() > 0) {
-            Client client = connectedClients.valueAt(connectedClients.size()-1);
+        while (true) {
+            Client client;
+            synchronized (connectedClients) {
+                int count = connectedClients.size();
+                if (count == 0) break;
+                client = connectedClients.valueAt(count - 1);
+            }
             killConnection(client);
         }
 

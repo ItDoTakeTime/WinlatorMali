@@ -123,7 +123,18 @@ JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_write(JNIEnv *env, jobject obj, jint fd, jobject data,
                                                 jint offset, jint length) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
-    return (jint) write(fd, dataAddr + offset, (size_t) length);
+    ssize_t result;
+    do {
+        result = send(fd, dataAddr + offset, (size_t) length, MSG_NOSIGNAL);
+        if (result < 0 && errno == ENOTSOCK) {
+            do {
+                result = write(fd, dataAddr + offset, (size_t) length);
+            } while (result < 0 && errno == EINTR);
+            break;
+        }
+    } while (result < 0 && errno == EINTR);
+
+    return (jint) result;
 }
 
 JNIEXPORT jint JNICALL

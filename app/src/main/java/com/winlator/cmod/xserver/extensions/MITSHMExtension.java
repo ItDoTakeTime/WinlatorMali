@@ -15,6 +15,7 @@ import com.winlator.cmod.xserver.errors.BadGraphicsContext;
 import com.winlator.cmod.xserver.errors.BadImplementation;
 import com.winlator.cmod.xserver.errors.BadSHMSegment;
 import com.winlator.cmod.xserver.errors.BadValue;
+import com.winlator.cmod.xserver.errors.BadValue;
 import com.winlator.cmod.xserver.errors.XRequestError;
 
 import java.io.IOException;
@@ -78,18 +79,20 @@ public class MITSHMExtension implements Extension {
     private static void putImage(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         int drawableId = inputStream.readInt();
         int gcId = inputStream.readInt();
-        short totalWidth = inputStream.readShort();
-        short totalHeight = inputStream.readShort();
-        short srcX = inputStream.readShort();
-        short srcY = inputStream.readShort();
-        short srcWidth = inputStream.readShort();
-        short srcHeight = inputStream.readShort();
-        short dstX = inputStream.readShort();
-        short dstY = inputStream.readShort();
-        byte depth = inputStream.readByte();
-        inputStream.skip(3);
+        int totalWidth = inputStream.readUnsignedShort();
+        int totalHeight = inputStream.readUnsignedShort();
+        int srcX = inputStream.readUnsignedShort();
+        int srcY = inputStream.readUnsignedShort();
+        int srcWidth = inputStream.readUnsignedShort();
+        int srcHeight = inputStream.readUnsignedShort();
+        int dstX = inputStream.readUnsignedShort();
+        int dstY = inputStream.readUnsignedShort();
+        int depth = inputStream.readUnsignedByte();
+        int format = inputStream.readUnsignedByte();
+        int sendEvent = inputStream.readUnsignedByte();
+        inputStream.skip(1);
         int shmseg = inputStream.readInt();
-        inputStream.skip(4);
+        long offset = inputStream.readUnsignedInt();
 
         Drawable drawable = client.xServer.drawableManager.getDrawable(drawableId);
         if (drawable == null) throw new BadDrawable(drawableId);
@@ -103,8 +106,27 @@ public class MITSHMExtension implements Extension {
         if (graphicsContext.getFunction() != GraphicsContext.Function.COPY) {
             throw new UnsupportedOperationException("GC Function other than COPY is not supported.");
         }
+        if (format != 2 || sendEvent > 1 || totalWidth <= 0 || totalHeight <= 0 ||
+            totalWidth > Short.MAX_VALUE || totalHeight > Short.MAX_VALUE ||
+            srcWidth <= 0 || srcHeight <= 0 || srcX + srcWidth > totalWidth ||
+            srcY + srcHeight > totalHeight || dstX >= drawable.width || dstY >= drawable.height ||
+            (depth != 1 && depth != 24 && depth != 32) || offset > data.capacity()) {
+            throw new BadValue(shmseg);
+        }
 
-        drawable.drawImage(srcX, srcY, dstX, dstY, srcWidth, srcHeight, depth, data, totalWidth, totalHeight);
+        long rowStride = depth == 1 ? (((long)totalWidth + 31L) / 32L) * 4L : (long)totalWidth * 4L;
+        long requiredBytes = rowStride * totalHeight;
+        if (requiredBytes > data.capacity() - offset || requiredBytes > Integer.MAX_VALUE) {
+            throw new BadValue(shmseg);
+        }
+
+        ByteBuffer imageData = data.duplicate();
+        imageData.position((int)offset);
+        imageData.limit((int)(offset + requiredBytes));
+        imageData = imageData.slice().order(data.order());
+        drawable.drawImage((short)srcX, (short)srcY, (short)dstX, (short)dstY,
+                (short)srcWidth, (short)srcHeight, (byte)depth, imageData,
+                (short)totalWidth, (short)totalHeight);
     }
 
     @Override

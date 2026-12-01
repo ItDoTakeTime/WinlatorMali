@@ -44,6 +44,15 @@
     } \
     while (0)
 
+#define GL_SEND_WITH_DATA_CHECKED(requestCode, outputBuffer, bufferSize, trailingData, trailingSize, ...) \
+    do { \
+        if (!gl_sendv(currentGLContext->serverRing, requestCode, outputBuffer, bufferSize, trailingData, trailingSize)) { \
+            GL_CALL_UNLOCK(); \
+            return __VA_OPT__(GL_FALSE); \
+        } \
+    } \
+    while (0)
+
 #define GL_RECV_CHECKED(...) \
     do { \
         if (!gl_recv(currentGLContext->clientRing, NULL, &inputBuffer)) { \
@@ -118,6 +127,17 @@ static inline bool gl_send(RingBuffer* ring, short requestCode, void* data, int 
 
     if (size < 0) return false;
     return RingBuffer_writev(ring, header, HEADER_SIZE, data, (uint32_t)size);
+}
+
+static inline bool gl_sendv(RingBuffer* ring, short requestCode, const void* data, int size,
+                            const void* trailingData, int trailingSize) {
+    char header[HEADER_SIZE];
+    *(short*)(header + 0) = requestCode;
+    *(int*)(header + 2) = size;
+
+    if (size < 0 || trailingSize < 0) return false;
+    return RingBuffer_writev3(ring, header, HEADER_SIZE, data, (uint32_t)size,
+                              trailingData, (uint32_t)trailingSize);
 }
 
 static inline bool gl_recv(RingBuffer* ring, short* outRequestCode, ArrayBuffer* data) {
@@ -226,11 +246,16 @@ static inline int getGLCallParamsCount(GLenum pname, bool* isColor) {
         } \
         else ArrayBuffer_putInt(&outputBuffer, compressedSize); \
         if (pixelUnpackBuffer) ArrayBuffer_putInt(&outputBuffer, (uint64_t)imageData); \
-        GL_SEND_CHECKED(requestCode, outputBuffer.buffer, outputBuffer.size); \
         if (pixelUnpackBuffer) { \
+            GL_SEND_CHECKED(requestCode, outputBuffer.buffer, outputBuffer.size); \
             GL_RECV_CHECKED(); \
         } \
-        else if (dataSize > 0) RingBuffer_write(currentGLContext->serverRing, imageData, dataSize); \
+        else if (dataSize > 0) { \
+            GL_SEND_WITH_DATA_CHECKED(requestCode, outputBuffer.buffer, outputBuffer.size, imageData, dataSize); \
+        } \
+        else { \
+            GL_SEND_CHECKED(requestCode, outputBuffer.buffer, outputBuffer.size); \
+        } \
     } \
     while (0)
 

@@ -70,7 +70,12 @@ public class ALSAClient {
     }
 
     public void start() {
-        if (streamPtr <= 0 || playing) return;
+        if (playing) return;
+
+        if (streamPtr <= 0) {
+            recreateStream();
+            return;
+        }
 
         if (isDisconnected(streamPtr)) {
             recreateStream();

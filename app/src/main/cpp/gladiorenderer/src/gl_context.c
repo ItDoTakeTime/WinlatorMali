@@ -550,6 +550,7 @@ GLXContext* createGLXContext(int contextId, GLXContext* sharedContext) {
         eglMakeCurrent(eglDisplay, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
         GLX_CONTEXT_UNLOCK();
         eglDestroyContext(eglDisplay, context->eglContext);
+        if (context->eglSurface != EGL_NO_SURFACE) eglDestroySurface(eglDisplay, context->eglSurface);
         free(context);
         if (sharedContext) releaseGLXContext(sharedContext);
         return NULL;

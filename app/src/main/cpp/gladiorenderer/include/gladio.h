@@ -116,14 +116,8 @@ static inline bool gl_send(RingBuffer* ring, short requestCode, void* data, int 
     *(short*)(header + 0) = requestCode;
     *(int*)(header + 2) = size;
 
-    bool result = RingBuffer_write(ring, header, HEADER_SIZE);
-    if (!result) return false;
-
-    if (size > 0) {
-        result = RingBuffer_write(ring, data, size);
-        if (!result) return false;
-    }
-    return true;
+    if (size < 0) return false;
+    return RingBuffer_writev(ring, header, HEADER_SIZE, data, (uint32_t)size);
 }
 
 static inline bool gl_recv(RingBuffer* ring, short* outRequestCode, ArrayBuffer* data) {

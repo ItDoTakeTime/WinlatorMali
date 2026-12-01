@@ -43,9 +43,9 @@ are relevant to a failure or visual regression.
 
 ## Known limitations
 
-- X Sync `TriggerFence` is not yet a cross-client GPU-completion barrier. It currently
-  marks the fence triggered immediately. Do not use it as proof that all prior rendering
-  from all clients has completed.
+- X Sync `TriggerFence` implements the protocol's explicit client-trigger operation;
+  it is not a GPU-completion primitive. A separate renderer/GPU completion barrier would
+  be required to prove that submitted GL work has completed across contexts.
 - No Dimensity 8400 device validation is implied by a successful GitHub Actions build.
 - Mali extension availability is device-driver-specific; do not infer support from the
   Android API level or from another Mali device.

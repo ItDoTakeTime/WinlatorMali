@@ -2730,9 +2730,30 @@ void gd_handle_glShaderBinary(GLContext* context) {
     println(MSG_DEBUG_UNIMPLEMENTED_FUNC, "glShaderBinary");
 }
 
+static bool gd_validateShaderSourcePayload(ArrayBuffer* inputBuffer, GLsizei count) {
+    if (!inputBuffer || count < 0) return false;
+
+    ArrayBuffer cursor = *inputBuffer;
+    if (count > ArrayBuffer_available(&cursor) / (int)sizeof(int)) return false;
+
+    for (GLsizei i = 0; i < count; i++) {
+        int sourceLength = 0;
+        if (!ArrayBuffer_tryGetInt(&cursor, &sourceLength) || sourceLength < 0 ||
+            sourceLength > ArrayBuffer_available(&cursor)) return false;
+        cursor.position += sourceLength;
+    }
+
+    return cursor.position == cursor.size;
+}
+
 void gd_handle_glShaderSource(GLContext* context) {
     GLuint shader = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizei count = ArrayBuffer_getInt(&context->inputBuffer);
+
+    if (!gd_validateShaderSourcePayload(&context->inputBuffer, count)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return;
+    }
 
     ShaderConverter_setShaderSource(shader, count, &context->inputBuffer);
 }

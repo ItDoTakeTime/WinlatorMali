@@ -45,6 +45,21 @@ static bool hasGLExtension(const char *name, int contextVersion) {
     return false;
 }
 
+static bool hasEGLExtension(EGLDisplay display, const char *name) {
+    if (display == EGL_NO_DISPLAY || name == nullptr || *name == 0) return false;
+    const char *extensions = eglQueryString(display, EGL_EXTENSIONS);
+    if (!extensions) return false;
+    const size_t length = std::strlen(name);
+    const char *current = extensions;
+    while ((current = std::strstr(current, name)) != nullptr) {
+        const bool leftBoundary = current == extensions || current[-1] == ' ';
+        const char right = current[length];
+        if (leftBoundary && (right == 0 || right == ' ')) return true;
+        current += length;
+    }
+    return false;
+}
+
 void EGLRenderer::start() {
     std::lock_guard<std::mutex> lifecycleLock(threadLifecycleLock);
     auto lock = renderLock.lock();
@@ -1048,6 +1063,14 @@ EGLint EGLRenderer::createEGLSurface(ANativeWindow *window) {
         return error;
     }
 
+    const bool hasNativeClientBuffer = hasEGLExtension(display, "EGL_ANDROID_get_native_client_buffer");
+    const bool hasEGLImageBase = hasEGLExtension(display, "EGL_KHR_image_base");
+    const bool hasGLImageTarget = hasGLExtension("GL_OES_EGL_image", contextVersion);
+    nativeBufferImportSupported = hasNativeClientBuffer && hasEGLImageBase && hasGLImageTarget;
+    printf("AHardwareBuffer EGLImage import: %s (native-client-buffer=%d, image-base=%d, GL_OES_EGL_image=%d)",
+           nativeBufferImportSupported ? "available" : "unavailable; CPU upload fallback enabled",
+           hasNativeClientBuffer, hasEGLImageBase, hasGLImageTarget);
+
     bgraTextureFormatSupported = hasGLExtension("GL_EXT_texture_format_BGRA8888", contextVersion);
     printf("GL_EXT_texture_format_BGRA8888: %s", bgraTextureFormatSupported ? "available" : "unavailable; using RGBA upload fallback");
 
@@ -1082,7 +1105,7 @@ void EGLRenderer::renderDrawable(GLTexture *texture, int length, float xform[], 
 }
 
 std::unique_ptr<GLTexture> EGLRenderer::allocateTextureDirect(AHardwareBuffer* hardwareBuffer) {
-    if (!hardwareBuffer || display == EGL_NO_DISPLAY)
+    if (!nativeBufferImportSupported || !hardwareBuffer || display == EGL_NO_DISPLAY)
         return nullptr;
 
     std::unique_ptr<GLTexture> texture = std::make_unique<GLTexture>();
@@ -1214,7 +1237,7 @@ bool EGLRenderer::reallocateTexture(GLTexture *texture, int width, int height) {
 }
 
 bool EGLRenderer::reallocateTextureDirect(GLTexture *texture, AHardwareBuffer* hardwareBuffer) {
-    if (texture == nullptr || texture->id == 0 || !hardwareBuffer || display == EGL_NO_DISPLAY)
+    if (!nativeBufferImportSupported || texture == nullptr || texture->id == 0 || !hardwareBuffer || display == EGL_NO_DISPLAY)
         return false;
 
     const EGLint attribList[] = {EGL_IMAGE_PRESERVED_KHR, EGL_TRUE, EGL_NONE};
@@ -1363,4 +1386,5 @@ void EGLRenderer::destroyEGLContext(bool contextLost) {
     context = EGL_NO_CONTEXT;
     contextVersion = 0;
     bgraTextureFormatSupported = false;
+    nativeBufferImportSupported = false;
 }

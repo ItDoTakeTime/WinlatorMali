@@ -23,7 +23,7 @@ Before combining captures from different builds, compare their stable device met
 
     python3 tools/benchmark/compare_capture_metadata.py build-a.metadata.txt build-b.metadata.txt
 
-The checker fails with exit code 1 when Android build/product, CPU topology/policy, or SurfaceFlinger GLES metadata differs. It reports initial thermal-service differences separately as context, since temperature is expected to vary between trials.
+The checker fails with exit code 1 when Android build/product, EGL/Vulkan driver properties, CPU topology/policy, or SurfaceFlinger GLES metadata differs. It reports initial thermal-service differences separately as context, since temperature is expected to vary between trials.
 
 To parse an existing capture:
 

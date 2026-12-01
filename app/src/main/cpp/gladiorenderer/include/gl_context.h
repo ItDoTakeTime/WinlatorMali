@@ -21,6 +21,7 @@ typedef struct GLContext {
     JMethods jmethods;
 
     pthread_t requestHandlerThread;
+    bool requestHandlerStarted;
     bool running;
     ArrayBuffer inputBuffer;
     ArrayBuffer outputBuffer;

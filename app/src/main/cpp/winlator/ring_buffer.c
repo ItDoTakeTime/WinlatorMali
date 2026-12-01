@@ -58,17 +58,24 @@ bool RingBuffer_hasStatus(RingBuffer* ring, uint32_t status) {
 RingBuffer* RingBuffer_create(int shmFd, uint32_t bufferSize) {
     STRUCT_OFFSETS();
 
-    int shmSize = RingBuffer_getSHMemSize(bufferSize);
-    void* sharedData = mmap(NULL, shmSize, PROT_READ | PROT_WRITE, MAP_SHARED, shmFd, 0);
+    uint32_t shmSize = RingBuffer_getSHMemSize(bufferSize);
+    if (shmFd < 0 || shmSize == 0) return NULL;
+
+    void* sharedData = mmap(NULL, (size_t)shmSize, PROT_READ | PROT_WRITE, MAP_SHARED, shmFd, 0);
     if (sharedData == MAP_FAILED) return NULL;
-    memset(sharedData, 0, shmSize);
 
     RingBuffer* ring = calloc(1, sizeof(RingBuffer));
+    if (!ring) {
+        munmap(sharedData, (size_t)shmSize);
+        return NULL;
+    }
+
+    memset(sharedData, 0, (size_t)shmSize);
     ring->sharedData = sharedData;
-    ring->head = sharedData + offsetof(struct Offsets, head);
-    ring->tail = sharedData + offsetof(struct Offsets, tail);
-    ring->status = sharedData + offsetof(struct Offsets, status);
-    ring->buffer = sharedData + offsetof(struct Offsets, buffer);
+    ring->head = (atomic_uint*)((char*)sharedData + offsetof(struct Offsets, head));
+    ring->tail = (atomic_uint*)((char*)sharedData + offsetof(struct Offsets, tail));
+    ring->status = (atomic_uint*)((char*)sharedData + offsetof(struct Offsets, status));
+    ring->buffer = (char*)sharedData + offsetof(struct Offsets, buffer);
     ring->bufferSize = bufferSize;
 
     RingBuffer_setStatus(ring, RING_STATUS_IDLE);
@@ -132,7 +139,10 @@ bool RingBuffer_write(RingBuffer* ring, const void* data, uint32_t size) {
 uint32_t RingBuffer_getSHMemSize(uint32_t bufferSize) {
     STRUCT_OFFSETS();
 
-    return bufferSize + offsetof(struct Offsets, buffer);
+    const size_t headerSize = offsetof(struct Offsets, buffer);
+    if (bufferSize == 0 || (bufferSize & (bufferSize - 1)) != 0 ||
+        (size_t)bufferSize > UINT32_MAX - headerSize) return 0;
+    return (uint32_t)(headerSize + (size_t)bufferSize);
 }
 
 void RingBuffer_free(RingBuffer* ring) {

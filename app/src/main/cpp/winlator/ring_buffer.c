@@ -78,7 +78,23 @@ RingBuffer* RingBuffer_create(int shmFd, uint32_t bufferSize) {
     ring->buffer = (char*)sharedData + offsetof(struct Offsets, buffer);
     ring->bufferSize = bufferSize;
 
-    RingBuffer_setStatus(ring, RING_STATUS_IDLE);
+    atomic_init(ring->head, 0u);
+    atomic_init(ring->tail, 0u);
+    atomic_init(ring->status, RING_STATUS_IDLE);
+
+    /*
+     * The indices and status live in MAP_SHARED memory and are accessed by
+     * multiple processes. Non-lock-free atomics may use process-local locks,
+     * which are not suitable for this shared-memory protocol.
+     */
+    if (!atomic_is_lock_free(ring->head) ||
+        !atomic_is_lock_free(ring->tail) ||
+        !atomic_is_lock_free(ring->status)) {
+        munmap(sharedData, (size_t)shmSize);
+        free(ring);
+        return NULL;
+    }
+
     return ring;
 }
 

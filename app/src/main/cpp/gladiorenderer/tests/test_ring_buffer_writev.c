@@ -28,12 +28,10 @@ static void* producerMain(void* opaque) {
     ProducerArgs* producer = opaque;
     for (uint32_t sequence = 0; sequence < RECORDS_PER_PRODUCER; sequence++) {
         uint32_t id = producer->producerId;
-        ProducerPayload payload = {
-            .sequence = sequence,
-            .checksum = id ^ sequence ^ 0xA5A55A5Au
-        };
-        if (!RingBuffer_writev(producer->ring, &id, sizeof(id),
-                               &payload, sizeof(payload))) return (void*)1;
+        uint32_t checksum = id ^ sequence ^ 0xA5A55A5Au;
+        if (!RingBuffer_writev3(producer->ring, &id, sizeof(id),
+                                &sequence, sizeof(sequence),
+                                &checksum, sizeof(checksum))) return (void*)1;
     }
     return NULL;
 }

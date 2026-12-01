@@ -3,6 +3,7 @@
 
 #include <malloc.h>
 #include <stdbool.h>
+#include <stdint.h>
 
 typedef struct ArrayBuffer {
     int size;
@@ -44,7 +45,8 @@ typedef struct IntArray {
     int* values;
 } IntArray;
 
-extern bool IntArray_tryAdd(IntArray* intArray, int value);\nextern void IntArray_add(IntArray* intArray, int value);
+extern bool IntArray_tryAdd(IntArray* intArray, int value);
+extern void IntArray_add(IntArray* intArray, int value);
 extern void IntArray_addAt(IntArray* intArray, int index, int value);
 extern void IntArray_addAll(IntArray* intArray, int valueCount, ...);
 extern void IntArray_remove(IntArray* intArray, int offset, int count);
@@ -82,7 +84,8 @@ typedef struct ArrayMap {
 } ArrayMap;
 
 extern int ArrayMap_indexOfKey(ArrayMap* arrayMap, const char* key);
-extern bool ArrayMap_tryPut(ArrayMap* arrayMap, const char* key, void* value);\nextern void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value);
+extern bool ArrayMap_tryPut(ArrayMap* arrayMap, const char* key, void* value);
+extern void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value);
 extern void* ArrayMap_get(ArrayMap* arrayMap, const char* key);
 extern void* ArrayMap_removeAt(ArrayMap* arrayMap, int index);
 extern void* ArrayMap_remove(ArrayMap* arrayMap, const char* key);
@@ -138,7 +141,8 @@ typedef struct SparseArray64 {
 } SparseArray64;
 
 extern int SparseArray64_indexOfKey(SparseArray64* sparseArray, int64_t key);
-extern bool SparseArray64_tryPut(SparseArray64* sparseArray, int64_t key, void* value);\nextern void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value);
+extern bool SparseArray64_tryPut(SparseArray64* sparseArray, int64_t key, void* value);
+extern void SparseArray64_put(SparseArray64* sparseArray, int64_t key, void* value);
 extern void* SparseArray64_get(SparseArray64* sparseArray, int64_t key);
 extern void* SparseArray64_removeAt(SparseArray64* sparseArray, int index);
 extern void* SparseArray64_remove(SparseArray64* sparseArray, int64_t key);

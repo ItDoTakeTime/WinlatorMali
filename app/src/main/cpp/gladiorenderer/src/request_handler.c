@@ -1168,6 +1168,9 @@ void gd_handle_glFlushMappedBufferRange(GLContext* context) {
             glBufferSubData(target, offset, length, buffer->mappedData + offset);
         }
     }
+    else if (context->pendingError == GL_NO_ERROR) {
+        context->pendingError = GL_INVALID_OPERATION;
+    }
 
     gl_send(context->clientRing, REQUEST_CODE_GL_FLUSH_MAPPED_BUFFER_RANGE, NULL, 0);
 }

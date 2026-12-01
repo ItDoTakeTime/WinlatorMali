@@ -1550,13 +1550,17 @@ void GLRenderer_readPixels(GLRenderer* renderer, GLint x, GLint y, GLsizei width
                 requiredBytes > 0 &&
                 (uint64_t)offset <= (uint64_t)pixelPackBuffer->size &&
                 (uint64_t)requiredBytes <= (uint64_t)pixelPackBuffer->size - (uint64_t)offset) {
-                uint64_t mapLength = (uint64_t)offset + (uint64_t)requiredBytes;
-                srcData = glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, (GLsizeiptr)mapLength, GL_MAP_READ_BIT);
+                srcData = glMapBufferRange(GL_PIXEL_PACK_BUFFER, offset,
+                                             (GLsizeiptr)requiredBytes, GL_MAP_READ_BIT);
                 if (srcData) {
-                    memcpy(pixelPackBuffer->mappedData, srcData, (size_t)mapLength);
-                    glUnmapBuffer(GL_PIXEL_PACK_BUFFER);
+                    memcpy(pixelPackBuffer->mappedData + offset, srcData, (size_t)requiredBytes);
+                    if (!glUnmapBuffer(GL_PIXEL_PACK_BUFFER)) {
+                        memset(pixelPackBuffer->mappedData + offset, 0, (size_t)requiredBytes);
+                        println("gladio:readPixels: pixel pack buffer contents became invalid");
+                    }
                 }
                 else {
+                    memset(pixelPackBuffer->mappedData + offset, 0, (size_t)requiredBytes);
                     println("gladio:readPixels: failed to map pixel pack buffer");
                 }
             }

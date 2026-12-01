@@ -15,9 +15,13 @@ public class SHMSegmentManager {
     }
 
     public void attach(int xid, int shmid) {
-        if (shmSegments.indexOfKey(xid) >= 0) detach(xid);
-        ByteBuffer data = sysVSharedMemory.attach(shmid);
-        if (data != null) shmSegments.put(xid, data);
+        ByteBuffer currentData = shmSegments.get(xid);
+        ByteBuffer newData = sysVSharedMemory.attach(shmid);
+        if (newData == null) return;
+        if (currentData == newData) return;
+
+        shmSegments.put(xid, newData);
+        if (currentData != null) sysVSharedMemory.detach(currentData);
     }
 
     public void detach(int xid) {

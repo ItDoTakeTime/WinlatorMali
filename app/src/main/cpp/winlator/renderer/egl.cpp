@@ -888,7 +888,7 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
     if (drawable->glTexture == nullptr || drawable->glTexture->id == 0) return;
     if (drawable->glTexture->isDirty) {
         const bool cpuFallback = drawable->ahb != nullptr && drawable->glTexture->eglImage == EGL_NO_IMAGE_KHR;
-        if (cpuFallback && !lockDrawableForCpuRead(drawable)) {
+        if (cpuFallback && (drawable->cpuReadbackFailed || !lockDrawableForCpuRead(drawable))) {
             drawable->cpuReadbackFailed = true;
             printf("Unable to lock AHardwareBuffer for CPU texture upload");
             return;
@@ -1431,6 +1431,7 @@ void EGLRenderer::invalidateDrawableTexture(Drawable *drawable) {
     if (drawable == nullptr)
         return;
     drawable->directImportFailed = false;
+    drawable->cpuReadbackFailed = false;
 
     if (drawable->glTexture == nullptr)
         return;

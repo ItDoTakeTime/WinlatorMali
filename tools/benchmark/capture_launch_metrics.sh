@@ -31,7 +31,7 @@ printf "cpu_online="
 cat /sys/devices/system/cpu/online 2>/dev/null || true
 for policy in /sys/devices/system/cpu/cpufreq/policy[0-9]*; do
     [ -d "$policy" ] || continue
-    printf "[%s]\\n" "$policy"
+    echo "[$policy]"
     for field in related_cpus affected_cpus cpuinfo_max_freq scaling_max_freq scaling_governor; do
         if [ -r "$policy/$field" ]; then
             printf "%s=" "$field"

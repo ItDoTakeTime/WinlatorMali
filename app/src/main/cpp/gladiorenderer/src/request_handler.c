@@ -282,7 +282,7 @@ void gd_handle_glBufferStorage(GLContext* context) {
     GLBuffer* buffer = GLBuffer_getBound(target);
     int fd = GLBuffer_allocateMemory(buffer, size);
 
-    bool success = fd > 0;
+    bool success = fd >= 0;
     if (success && target != GL_PIXEL_UNPACK_BUFFER) {
         GLenum usage = (flags & GL_DYNAMIC_STORAGE_BIT) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
         glBufferData(target, size, NULL, usage);

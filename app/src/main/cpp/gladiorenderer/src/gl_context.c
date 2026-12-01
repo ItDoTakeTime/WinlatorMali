@@ -558,37 +558,79 @@ static void internalReadVertexArrayElement(GLContext* context, int arrayIdx, int
 }
 
 void readCommandBuffer(GLContext* context) {
-    if (ArrayBuffer_available(&context->inputBuffer) == 0) {
+    if (!context || !context->serverRing || !currentRenderer) return;
+
+    ArrayBuffer* input = &context->inputBuffer;
+    int available = ArrayBuffer_available(input);
+    if (available == 0) {
         GLRenderer_endImmediate(currentRenderer);
         return;
     }
+    if (available < 4 * (int)sizeof(int)) return;
 
-    GLenum mode = ArrayBuffer_getInt(&context->inputBuffer);
-    int indexStart = ArrayBuffer_getInt(&context->inputBuffer);
-    int indexCount = ArrayBuffer_getInt(&context->inputBuffer);
-    int bufferSize = ArrayBuffer_getInt(&context->inputBuffer);
+    GLenum mode = (GLenum)ArrayBuffer_getInt(input);
+    int indexStart = ArrayBuffer_getInt(input);
+    int indexCount = ArrayBuffer_getInt(input);
+    int bufferSize = ArrayBuffer_getInt(input);
 
+    if (indexCount < 0 || bufferSize < 0 ||
+        (uint32_t)bufferSize > context->serverRing->bufferSize) return;
     if (bufferSize == 0) return;
 
     GLClientState* clientState = &currentRenderer->clientState;
-    clientState->indexStart = indexStart;
+    if (!clientState->vao) return;
+
+    size_t inlineBytes = 0;
     if (indexCount > 0) {
         for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
-            if (clientState->vao->attribs[i].state) {
-                clientState->vao->attribs[i].pointer = context->inputBuffer.buffer + context->inputBuffer.position;
-                context->inputBuffer.position += indexCount * clientState->vao->attribs[i].stride;
-            }
+            GLVertexAttrib* attrib = &clientState->vao->attribs[i];
+            if (!attrib->state) continue;
+            if (attrib->stride < 0) return;
+
+            size_t stride = (size_t)attrib->stride;
+            if (stride != 0 && (size_t)indexCount > SIZE_MAX / stride) return;
+            size_t attribBytes = (size_t)indexCount * stride;
+            if (attribBytes > SIZE_MAX - inlineBytes) return;
+            inlineBytes += attribBytes;
+        }
+        if (inlineBytes > (size_t)ArrayBuffer_available(input)) return;
+    }
+
+    int dataStart = input->position;
+    if (indexCount == 0) {
+        ArrayBuffer_rewind(input);
+        dataStart = 0;
+    }
+    else {
+        if (inlineBytes > (size_t)(INT_MAX - dataStart)) return;
+        dataStart += (int)inlineBytes;
+        if (dataStart != input->size) return;
+    }
+
+    if (bufferSize > INT_MAX - dataStart) return;
+    int targetSize = dataStart + bufferSize;
+    if (!ArrayBuffer_ensureCapacity(input, targetSize)) return;
+
+    if (!RingBuffer_read(context->serverRing, input->buffer + dataStart,
+                         (uint32_t)bufferSize)) return;
+
+    input->position = dataStart;
+    input->size = targetSize;
+    clientState->indexStart = indexStart;
+
+    if (indexCount > 0) {
+        int attribOffset = input->position - (int)inlineBytes;
+        for (int i = 0; i < clientState->vao->maxEnabledAttribs; i++) {
+            GLVertexAttrib* attrib = &clientState->vao->attribs[i];
+            if (!attrib->state) continue;
+            attrib->pointer = input->buffer + attribOffset;
+            attribOffset += indexCount * (int)attrib->stride;
         }
     }
-    else ArrayBuffer_rewind(&context->inputBuffer);
-
-    ENSURE_ARRAY_CAPACITY(context->inputBuffer.size + bufferSize, context->inputBuffer.capacity, context->inputBuffer.buffer, 1);
-    RingBuffer_read(context->serverRing, context->inputBuffer.buffer + context->inputBuffer.position, bufferSize);
-    context->inputBuffer.size += bufferSize;
 
     GLRenderer_beginImmediate(currentRenderer, mode);
-    while (ArrayBuffer_available(&context->inputBuffer) > 0) {
-        short requestCode = ArrayBuffer_getShort(&context->inputBuffer);
+    while (ArrayBuffer_available(input) > 0) {
+        short requestCode = ArrayBuffer_getShort(input);
         HandleRequestFunc handleRequestFunc = getHandleRequestFunc(requestCode);
         if (!handleRequestFunc) break;
         handleRequestFunc(context);

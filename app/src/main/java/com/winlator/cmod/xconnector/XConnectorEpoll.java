@@ -232,27 +232,35 @@ public class XConnectorEpoll implements Runnable {
 
     private void shutdown() {
         RuntimeException callbackFailure = null;
-        while (true) {
-            Client client;
-            synchronized (connectedClients) {
-                int count = connectedClients.size();
-                if (count == 0) break;
-                client = connectedClients.valueAt(count - 1);
-            }
-            try {
-                killConnection(client);
-            }
-            catch (RuntimeException e) {
-                if (callbackFailure == null) callbackFailure = e;
+        Error callbackError = null;
+        try {
+            while (true) {
+                Client client;
+                synchronized (connectedClients) {
+                    int count = connectedClients.size();
+                    if (count == 0) break;
+                    client = connectedClients.valueAt(count - 1);
+                }
+                try {
+                    killConnection(client);
+                }
+                catch (RuntimeException e) {
+                    if (callbackFailure == null) callbackFailure = e;
+                }
+                catch (Error e) {
+                    if (callbackError == null) callbackError = e;
+                }
             }
         }
+        finally {
+            removeFdFromEpoll(epollFd, serverFd);
+            removeFdFromEpoll(epollFd, shutdownFd);
+            closeFd(serverFd);
+            closeFd(shutdownFd);
+            closeFd(epollFd);
+        }
 
-        removeFdFromEpoll(epollFd, serverFd);
-        removeFdFromEpoll(epollFd, shutdownFd);
-        closeFd(serverFd);
-        closeFd(shutdownFd);
-        closeFd(epollFd);
-
+        if (callbackError != null) throw callbackError;
         if (callbackFailure != null) throw callbackFailure;
     }
 

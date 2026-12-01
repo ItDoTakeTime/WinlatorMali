@@ -22,7 +22,7 @@ typedef struct GLContext {
 
     pthread_t requestHandlerThread;
     bool requestHandlerStarted;
-    bool running;
+    atomic_bool running;
     ArrayBuffer inputBuffer;
     ArrayBuffer outputBuffer;
 

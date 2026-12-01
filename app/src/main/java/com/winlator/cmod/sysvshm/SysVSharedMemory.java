@@ -32,6 +32,8 @@ public class SysVSharedMemory {
     }
 
     public int get(long size) {
+        if (size <= 0 || size > Integer.MAX_VALUE) return -1;
+
         synchronized (shmemories) {
             int index = shmemories.size();
             int fd = ashmemCreateRegion(index, size);
@@ -48,8 +50,15 @@ public class SysVSharedMemory {
     }
 
     public void delete(int shmid) {
-        SHMemory shmemory = shmemories.get(shmid);
-        if (shmemory != null) {
+        synchronized (shmemories) {
+            SHMemory shmemory = shmemories.get(shmid);
+            if (shmemory == null) return;
+
+            if (shmemory.data != null) {
+                unmapSHMSegment(shmemory.data, shmemory.size);
+                shmemory.data = null;
+            }
+
             if (shmemory.fd != -1) {
                 XConnectorEpoll.closeFd(shmemory.fd);
                 shmemory.fd = -1;

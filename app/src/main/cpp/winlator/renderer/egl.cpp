@@ -60,6 +60,21 @@ static bool hasEGLExtension(EGLDisplay display, const char *name) {
     return false;
 }
 
+static bool drawableSupportsCpuRead(Drawable *drawable) {
+    if (!drawable || !drawable->ahb) return false;
+    AHardwareBuffer_Desc desc{};
+    AHardwareBuffer_describe(drawable->ahb, &desc);
+    return (desc.usage & AHARDWAREBUFFER_USAGE_CPU_READ_MASK) != AHARDWAREBUFFER_USAGE_CPU_READ_NEVER;
+}
+
+static void unlockDrawableCpuRead(Drawable *drawable) {
+    if (!drawable || !drawable->cpuLocked || !drawable->ahb) return;
+    AHardwareBuffer_unlock(drawable->ahb, nullptr);
+    drawable->cpuLocked = false;
+    drawable->cpuData = nullptr;
+    drawable->data = nullptr;
+}
+
 static bool lockDrawableForCpuRead(Drawable *drawable) {
     if (!drawable || !drawable->ahb) return false;
     if (drawable->cpuLocked && drawable->cpuData) {
@@ -826,13 +841,13 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
             if (drawable->glTexture == nullptr) drawable->directImportFailed = true;
         }
         if (drawable->glTexture == nullptr && drawable->ahb != nullptr && !drawable->cpuReadbackFailed) {
-            if (lockDrawableForCpuRead(drawable)) {
+            if (drawableSupportsCpuRead(drawable)) {
                 drawable->glTexture = allocateTexture(drawable->width, drawable->height);
                 if (drawable->glTexture != nullptr) drawable->glTexture->isDirty = true;
             }
             else {
                 drawable->cpuReadbackFailed = true;
-                printf("AHardwareBuffer has no usable CPU read mapping; direct EGLImage import also failed");
+                printf("AHardwareBuffer has no CPU-read usage; direct EGLImage import also failed");
             }
         }
         else if (drawable->glTexture == nullptr && drawable->ahb == nullptr && drawable->data != nullptr) {
@@ -848,9 +863,9 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
                 resized = reallocateTextureDirect(drawable->glTexture.get(), drawable->ahb);
             if (!resized) {
                 drawable->directImportFailed = true;
-                if (!lockDrawableForCpuRead(drawable)) {
+                if (!drawableSupportsCpuRead(drawable)) {
                     drawable->cpuReadbackFailed = true;
-                    printf("Unable to map resized AHardwareBuffer for CPU upload fallback");
+                    printf("Resized AHardwareBuffer has no CPU-read usage for upload fallback");
                     return;
                 }
                 destroyTexture(drawable->glTexture.get());
@@ -870,7 +885,15 @@ void EGLRenderer::renderDrawable(Drawable *drawable, int x, int y, bool isWindow
 
     if (drawable->glTexture == nullptr || drawable->glTexture->id == 0) return;
     if (drawable->glTexture->isDirty) {
-        if (!updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data)) return;
+        const bool cpuFallback = drawable->ahb != nullptr && drawable->glTexture->eglImage == EGL_NO_IMAGE_KHR;
+        if (cpuFallback && !lockDrawableForCpuRead(drawable)) {
+            drawable->cpuReadbackFailed = true;
+            printf("Unable to lock AHardwareBuffer for CPU texture upload");
+            return;
+        }
+        const bool uploaded = updateTextureDrawable(drawable->glTexture.get(), drawable->width, drawable->height, drawable->stride, drawable->data);
+        if (cpuFallback) unlockDrawableCpuRead(drawable);
+        if (!uploaded) return;
         drawable->glTexture->isDirty = false;
     }
 
@@ -1376,7 +1399,11 @@ void EGLRenderer::destroyEGLSurface() {
 }
 
 void EGLRenderer::invalidateDrawableTexture(Drawable *drawable) {
-    if (drawable == nullptr || drawable->glTexture == nullptr)
+    if (drawable == nullptr)
+        return;
+    drawable->directImportFailed = false;
+
+    if (drawable->glTexture == nullptr)
         return;
 
     EGLImageKHR image = drawable->glTexture->eglImage;

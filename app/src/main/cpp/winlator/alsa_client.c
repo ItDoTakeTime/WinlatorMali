@@ -56,24 +56,48 @@ static int aaudioWrite(AAudioStream *aaudioStream, void *buffer, int numFrames) 
     return framesWritten;
 }
 
-static void aaudioStart(AAudioStream *aaudioStream) {
-    AAudioStream_requestStart(aaudioStream);
-    AAudioStream_waitForStateChange(aaudioStream, AAUDIO_STREAM_STATE_STARTING, NULL, WAIT_COMPLETION_TIMEOUT);
+static aaudio_result_t aaudioWaitForState(AAudioStream* stream,
+        aaudio_stream_state_t transientState, aaudio_stream_state_t targetState) {
+    aaudio_stream_state_t currentState = AAudioStream_getState(stream);
+    if (currentState == targetState) return AAUDIO_OK;
+    if (currentState != transientState) return AAUDIO_ERROR_INVALID_STATE;
+
+    while (currentState == transientState) {
+        aaudio_stream_state_t nextState = currentState;
+        aaudio_result_t result = AAudioStream_waitForStateChange(
+                stream, currentState, &nextState, WAIT_COMPLETION_TIMEOUT);
+        if (result != AAUDIO_OK) return result;
+        currentState = nextState;
+    }
+    return currentState == targetState ? AAUDIO_OK : AAUDIO_ERROR_INVALID_STATE;
 }
 
-static void aaudioStop(AAudioStream *aaudioStream) {
-    AAudioStream_requestStop(aaudioStream);
-    AAudioStream_waitForStateChange(aaudioStream, AAUDIO_STREAM_STATE_STOPPING, NULL, WAIT_COMPLETION_TIMEOUT);
+static aaudio_result_t aaudioStart(AAudioStream* stream) {
+    aaudio_result_t result = AAudioStream_requestStart(stream);
+    if (result != AAUDIO_OK) return result;
+    return aaudioWaitForState(stream, AAUDIO_STREAM_STATE_STARTING,
+                              AAUDIO_STREAM_STATE_STARTED);
 }
 
-static void aaudioPause(AAudioStream *aaudioStream) {
-    AAudioStream_requestPause(aaudioStream);
-    AAudioStream_waitForStateChange(aaudioStream, AAUDIO_STREAM_STATE_PAUSING, NULL, WAIT_COMPLETION_TIMEOUT);
+static aaudio_result_t aaudioStop(AAudioStream* stream) {
+    aaudio_result_t result = AAudioStream_requestStop(stream);
+    if (result != AAUDIO_OK) return result;
+    return aaudioWaitForState(stream, AAUDIO_STREAM_STATE_STOPPING,
+                              AAUDIO_STREAM_STATE_STOPPED);
 }
 
-static void aaudioFlush(AAudioStream *aaudioStream) {
-    AAudioStream_requestFlush(aaudioStream);
-    AAudioStream_waitForStateChange(aaudioStream, AAUDIO_STREAM_STATE_FLUSHING, NULL, WAIT_COMPLETION_TIMEOUT);
+static aaudio_result_t aaudioPause(AAudioStream* stream) {
+    aaudio_result_t result = AAudioStream_requestPause(stream);
+    if (result != AAUDIO_OK) return result;
+    return aaudioWaitForState(stream, AAUDIO_STREAM_STATE_PAUSING,
+                              AAUDIO_STREAM_STATE_PAUSED);
+}
+
+static aaudio_result_t aaudioFlush(AAudioStream* stream) {
+    aaudio_result_t result = AAudioStream_requestFlush(stream);
+    if (result != AAUDIO_OK) return result;
+    return aaudioWaitForState(stream, AAUDIO_STREAM_STATE_FLUSHING,
+                              AAUDIO_STREAM_STATE_FLUSHED);
 }
 
 JNIEXPORT jlong JNICALL
@@ -99,28 +123,32 @@ Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlo
     return aaudioWrite(aaudioStream, data, numFrames);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_start(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
-    if (aaudioStream) aaudioStart(aaudioStream);
+    if (!aaudioStream) return AAUDIO_ERROR_INVALID_HANDLE;
+    return aaudioStart(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_stop(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
-    if (aaudioStream) aaudioStop(aaudioStream);
+    if (!aaudioStream) return AAUDIO_ERROR_INVALID_HANDLE;
+    return aaudioStop(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_pause(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
-    if (aaudioStream) aaudioPause(aaudioStream);
+    if (!aaudioStream) return AAUDIO_ERROR_INVALID_HANDLE;
+    return aaudioPause(aaudioStream);
 }
 
-JNIEXPORT void JNICALL
+JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_alsaserver_ALSAClient_flush(JNIEnv *env, jobject obj, jlong streamPtr) {
     AAudioStream *aaudioStream = (AAudioStream*)streamPtr;
-    if (aaudioStream) aaudioFlush(aaudioStream);
+    if (!aaudioStream) return AAUDIO_ERROR_INVALID_HANDLE;
+    return aaudioFlush(aaudioStream);
 }
 
 JNIEXPORT void JNICALL

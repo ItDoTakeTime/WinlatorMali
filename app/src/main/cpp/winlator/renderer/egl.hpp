@@ -65,6 +65,7 @@ class EGLRenderer {
         EGLContext context = EGL_NO_CONTEXT;
         int contextVersion = 0;
         bool bgraTextureFormatSupported = false;
+        bool nativeBufferImportSupported = false;
         DrawableShader *drawableShader = nullptr;
         std::vector<uint8_t> textureUploadScratch;
         ANativeWindow *window = nullptr;

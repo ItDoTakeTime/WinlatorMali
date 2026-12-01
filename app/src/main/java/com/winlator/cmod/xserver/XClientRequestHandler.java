@@ -140,6 +140,14 @@ public class XClientRequestHandler implements RequestHandler {
         int dataLength = inputStream.readUnsignedShort();
         inputStream.skip(2);
 
+        int paddedNameLength = (nameLength + 3) & ~3;
+        int paddedDataLength = (dataLength + 3) & ~3;
+        long requiredAuthDataLength = (long)paddedNameLength + paddedDataLength;
+        if (inputStream.available() < requiredAuthDataLength) {
+            inputStream.setActivePosition(0);
+            return false;
+        }
+
         if (nameLength > 0) inputStream.readString8(nameLength);
         if (dataLength > 0) inputStream.readString8(dataLength);
 

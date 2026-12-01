@@ -13,7 +13,13 @@ public class XClientConnectionHandler implements ConnectionHandler {
     @Override
     public void handleNewConnection(Client client) {
         client.createIOStreams();
-        client.setTag(new XClient(xServer, client.getInputStream(), client.getOutputStream(), client.clientSocket.fd));
+        xServer.lockRequestProcessing();
+        try {
+            client.setTag(new XClient(xServer, client.getInputStream(), client.getOutputStream(), client.clientSocket.fd));
+        }
+        finally {
+            xServer.unlockRequestProcessing();
+        }
     }
 
     @Override

@@ -45,12 +45,12 @@ void GLBuffer_bind(GLenum target, GLuint id) {
         buffer->id = id;
         SparseArray_put(clientState->buffers, id, buffer);
     }
-    GLX_CONTEXT_UNLOCK();
     if (previous != buffer) {
         clientState->vao->buffer[index] = buffer;
         GLBuffer_retain(buffer);
         GLBuffer_release(previous);
     }
+    GLX_CONTEXT_UNLOCK();
     if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
 }
 

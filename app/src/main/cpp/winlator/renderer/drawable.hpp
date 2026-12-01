@@ -8,10 +8,10 @@
 #include "renderer_jni.hpp"
 
 struct GLTexture {
-    int id;
-    bool isDirty;
-    EGLImageKHR eglImage;
-    bool sizeChanged;
+    int id = 0;
+    bool isDirty = false;
+    EGLImageKHR eglImage = EGL_NO_IMAGE_KHR;
+    bool sizeChanged = false;
 };
 
 struct Drawable {

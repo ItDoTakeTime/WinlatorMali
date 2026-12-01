@@ -14,7 +14,7 @@
 static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer,
                                           GLenum format, GLenum type,
                                           GLsizei width, GLsizei height,
-                                          GLsizei depth, GLint offset) {
+                                          GLsizei depth, bool is3D, GLint offset) {
     int bytesPerPixel = computeTexImageDataSize(format, type, 1, 1, 1);
     GLint rowLength = 0;
     GLint imageHeight = 0;
@@ -26,7 +26,7 @@ static bool gd_validateUnpackPboRange(GLContext* context, GLBuffer* buffer,
     glGetIntegerv(GL_UNPACK_IMAGE_HEIGHT, &imageHeight);
     glGetIntegerv(GL_UNPACK_SKIP_PIXELS, &skipPixels);
     glGetIntegerv(GL_UNPACK_SKIP_ROWS, &skipRows);
-    glGetIntegerv(GL_UNPACK_SKIP_IMAGES, &skipImages);
+    if (is3D) glGetIntegerv(GL_UNPACK_SKIP_IMAGES, &skipImages);
     glGetIntegerv(GL_UNPACK_ALIGNMENT, &alignment);
 
     int64_t requiredBytes = 0;
@@ -2740,7 +2740,7 @@ void gd_handle_glTexImage2D(GLContext* context) {
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, 1, pointer);
+        uploadSucceeded = gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, 1, false, pointer);
         if (uploadSucceeded) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
             glTexImage2D(target, level, internalformat, width, height, border, format, type, (uint8_t*)(uint8_t*)pixelUnpackBuffer->mappedData + pointer);
@@ -2791,7 +2791,7 @@ void gd_handle_glTexImage3D(GLContext* context) {
     GLBuffer* pixelUnpackBuffer = GLBuffer_getBound(GL_PIXEL_UNPACK_BUFFER);
     if (pixelUnpackBuffer) {
         int pointer = ArrayBuffer_getInt(&context->inputBuffer);
-        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, depth, pointer)) {
+        if (gd_validateUnpackPboRange(context, pixelUnpackBuffer, format, type, width, height, depth, true, pointer)) {
             convertTexImageFormat(target, &internalformat, &format, &type, NULL, 0);
             glTexImage3D(target, level, internalformat, width, height, depth, border, format, type, (uint8_t*)pixelUnpackBuffer->mappedData + pointer);
         }

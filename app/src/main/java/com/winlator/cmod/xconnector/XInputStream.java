@@ -16,6 +16,7 @@ public class XInputStream {
     }
 
     public XInputStream(ClientSocket clientSocket, int initialCapacity) {
+        if (initialCapacity <= 0) throw new IllegalArgumentException("Initial input capacity must be positive.");
         this.clientSocket = clientSocket;
         this.buffer = ByteBuffer.allocateDirect(initialCapacity);
     }
@@ -49,10 +50,12 @@ public class XInputStream {
         return clientSocket.getAncillaryFd();
     }
 
-    private void growInputBufferIfNecessary() {
+    private void growInputBufferIfNecessary() throws IOException {
         if (buffer.position() == buffer.capacity()) {
-            ByteBuffer newBuffer = ByteBuffer.allocateDirect(buffer.capacity() * 2).order(buffer.order());
-            buffer.rewind();
+            int capacity = buffer.capacity();
+            if (capacity > Integer.MAX_VALUE / 2) throw new IOException("XConnector input buffer reached its maximum capacity.");
+            ByteBuffer newBuffer = ByteBuffer.allocateDirect(capacity * 2).order(buffer.order());
+            buffer.flip();
             newBuffer.put(buffer);
             buffer = newBuffer;
         }

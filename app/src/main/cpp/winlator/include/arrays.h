@@ -11,6 +11,7 @@ typedef struct ArrayBuffer {
     char* buffer;
 } ArrayBuffer;
 
+extern bool ArrayBuffer_ensureCapacity(ArrayBuffer* arrayBuffer, int targetSize);
 extern void ArrayBuffer_put(ArrayBuffer* arrayBuffer, char value);
 extern void ArrayBuffer_putShort(ArrayBuffer* arrayBuffer, short value);
 extern void ArrayBuffer_putInt(ArrayBuffer* arrayBuffer, int value);

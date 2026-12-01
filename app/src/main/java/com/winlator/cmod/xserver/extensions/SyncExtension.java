@@ -158,7 +158,12 @@ public class SyncExtension implements Extension {
             while (true) {
                 boolean anyTriggered = false;
                 for (int id : ids) {
-                    if (fences.indexOfKey(id) < 0) throw new BadFence(id);
+                    /*
+                     * A fence destroyed after AwaitFence began releases the
+                     * waiter. Invalid IDs are rejected by the validation pass
+                     * above, before the request starts waiting.
+                     */
+                    if (fences.indexOfKey(id) < 0) return;
                     if (fences.get(id)) {
                         anyTriggered = true;
                         break;

@@ -1550,11 +1550,25 @@ void ShaderConverter_getShaderSource(ShaderObject* shader, ArrayBuffer* outSourc
 GLuint ShaderConverter_createShader(GLenum type) {
     GLX_CONTEXT_LOCK();
     GLuint shaderId = glCreateShader(type);
+    if (!shaderId) {
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     ShaderObject* shaderObject = calloc(1, sizeof(ShaderObject));
+    if (!shaderObject) {
+        glDeleteShader(shaderId);
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     shaderObject->id = shaderId;
     shaderObject->type = type;
 
-    SparseArray_put(currentRenderer->clientState.shaders, shaderId, shaderObject);
+    if (!SparseArray_tryPut(currentRenderer->clientState.shaders, shaderId, shaderObject)) {
+        free(shaderObject);
+        glDeleteShader(shaderId);
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     GLX_CONTEXT_UNLOCK();
     return shaderId;
 }
@@ -1612,11 +1626,26 @@ void ShaderConverter_deleteProgram(GLuint programId) {
 GLuint ShaderConverter_createProgram() {
     GLX_CONTEXT_LOCK();
     GLuint programId = glCreateProgram();
+    if (!programId) {
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     ShaderProgram* program = calloc(1, sizeof(ShaderProgram));
+    if (!program) {
+        glDeleteProgram(programId);
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     program->id = programId;
     for (int i = 0; i < sizeof(program->location); i += sizeof(GLint)) *(GLint*)((char*)&program->location + i) = -1;
 
-    SparseArray_put(currentRenderer->clientState.programs, programId, program);
+    if (!SparseArray_tryPut(currentRenderer->clientState.programs, programId, program)) {
+        ArrayList_free(&program->attachedShaders, false);
+        free(program);
+        glDeleteProgram(programId);
+        GLX_CONTEXT_UNLOCK();
+        return 0;
+    }
     GLX_CONTEXT_UNLOCK();
     return programId;
 }

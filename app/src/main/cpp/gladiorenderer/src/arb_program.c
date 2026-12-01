@@ -702,9 +702,17 @@ static void convertASMSource(GLenum type, ASMSource* asmSource, ArrayBuffer* sha
 ARBProgram* ARBProgram_create() {
     GLX_CONTEXT_LOCK();
     ARBProgram* program = calloc(1, sizeof(ARBProgram));
+    if (!program) {
+        GLX_CONTEXT_UNLOCK();
+        return NULL;
+    }
     program->id = maxProgramId++;
     program->threadId = currentThreadId();
-    SparseArray_put(currentRenderer->clientState.arbPrograms, program->id, program);
+    if (!SparseArray_tryPut(currentRenderer->clientState.arbPrograms, program->id, program)) {
+        free(program);
+        GLX_CONTEXT_UNLOCK();
+        return NULL;
+    }
     GLX_CONTEXT_UNLOCK();
     return program;
 }

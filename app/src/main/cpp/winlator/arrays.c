@@ -1,11 +1,3 @@
-bool ArrayBuffer_ensureCapacity(ArrayBuffer* arrayBuffer, int targetSize) {
-    if (!arrayBuffer || targetSize < 0 || arrayBuffer->size < 0 || arrayBuffer->capacity < 0 || arrayBuffer->size > arrayBuffer->capacity || (!arrayBuffer->buffer && arrayBuffer->capacity != 0)) return false;
-    if (targetSize <= arrayBuffer->capacity) return true;
-    int newCapacity=arrayBuffer->capacity<DEFAULT_ARRAY_CAPACITY?DEFAULT_ARRAY_CAPACITY:arrayBuffer->capacity;
-    while(newCapacity<targetSize){int growth=newCapacity>>1;if(growth<1)growth=1;if(newCapacity>INT_MAX-growth){newCapacity=targetSize;break;}newCapacity+=growth;}
-    char* newBuffer=realloc(arrayBuffer->buffer,(size_t)newCapacity);if(!newBuffer)return false;
-    memset(newBuffer+arrayBuffer->capacity,0,(size_t)(newCapacity-arrayBuffer->capacity));arrayBuffer->buffer=newBuffer;arrayBuffer->capacity=newCapacity;return true;
-}
 #include <stdint.h>
 #include <limits.h>
 #include <string.h>
@@ -16,6 +8,15 @@ bool ArrayBuffer_ensureCapacity(ArrayBuffer* arrayBuffer, int targetSize) {
 #include "arrays.h"
 #include "string_utils.h"
 #include "winlator.h"
+
+bool ArrayBuffer_ensureCapacity(ArrayBuffer* arrayBuffer, int targetSize) {
+    if (!arrayBuffer || targetSize < 0 || arrayBuffer->size < 0 || arrayBuffer->capacity < 0 || arrayBuffer->size > arrayBuffer->capacity || (!arrayBuffer->buffer && arrayBuffer->capacity != 0)) return false;
+    if (targetSize <= arrayBuffer->capacity) return true;
+    int newCapacity=arrayBuffer->capacity<DEFAULT_ARRAY_CAPACITY?DEFAULT_ARRAY_CAPACITY:arrayBuffer->capacity;
+    while(newCapacity<targetSize){int growth=newCapacity>>1;if(growth<1)growth=1;if(newCapacity>INT_MAX-growth){newCapacity=targetSize;break;}newCapacity+=growth;}
+    char* newBuffer=realloc(arrayBuffer->buffer,(size_t)newCapacity);if(!newBuffer)return false;
+    memset(newBuffer+arrayBuffer->capacity,0,(size_t)(newCapacity-arrayBuffer->capacity));arrayBuffer->buffer=newBuffer;arrayBuffer->capacity=newCapacity;return true;
+}
 
 #define ARRAY_BUFFER_PUT_TYPE(arrayBuffer, type, value) \
     do { \

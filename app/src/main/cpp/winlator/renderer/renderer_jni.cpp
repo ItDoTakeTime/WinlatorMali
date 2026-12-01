@@ -33,6 +33,7 @@ static std::unique_ptr<struct Drawable> createDrawable(JNIEnv *env, jobject draw
     drawable->cpuData = nullptr;
     drawable->cpuLocked = false;
     drawable->directImportFailed = false;
+    drawable->cpuReadbackFailed = false;
     drawable->stride = env->GetShortField(drawableObj, cache.drawableStride);
     drawable->format = env->GetIntField(drawableObj, cache.drawableFormat);
     drawable->data = nullptr;
@@ -124,6 +125,7 @@ static std::unique_ptr<struct Cursor> createRootCursor(JNIEnv *env, jobject cont
     cursorDrawable->cpuData = nullptr;
     cursorDrawable->cpuLocked = false;
     cursorDrawable->directImportFailed = false;
+    cursorDrawable->cpuReadbackFailed = false;
     cursorDrawable->pendingAhb = nullptr;
     cursorDrawable->pendingWidth = 0;
     cursorDrawable->pendingHeight = 0;

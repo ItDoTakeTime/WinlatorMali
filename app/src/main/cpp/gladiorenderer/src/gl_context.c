@@ -237,11 +237,18 @@ static void* requestHandlerThread(void* param) {
 
 GLContext* createGLContext(JNIEnv* env, jobject obj, int clientFd) {
     GLContext* context = calloc(1, sizeof(GLContext));
-    context->clientFd = clientFd;
+    if (!context) return NULL;
 
-    int shmFds[2];
-    shmFds[0] = ashmemCreateRegion("gl-server-ring", RingBuffer_getSHMemSize(SERVER_RING_BUFFER_SIZE));
-    shmFds[1] = ashmemCreateRegion("gl-client-ring", RingBuffer_getSHMemSize(CLIENT_RING_BUFFER_SIZE));
+    context->clientFd = clientFd;
+    int shmFds[2] = {-1, -1};
+    uint32_t serverShmSize = RingBuffer_getSHMemSize(SERVER_RING_BUFFER_SIZE);
+    uint32_t clientShmSize = RingBuffer_getSHMemSize(CLIENT_RING_BUFFER_SIZE);
+    if (serverShmSize == 0 || clientShmSize == 0) goto error;
+
+    shmFds[0] = ashmemCreateRegion("gl-server-ring", serverShmSize);
+    if (shmFds[0] < 0) goto error;
+    shmFds[1] = ashmemCreateRegion("gl-client-ring", clientShmSize);
+    if (shmFds[1] < 0) goto error;
 
     context->serverRing = RingBuffer_create(shmFds[0], SERVER_RING_BUFFER_SIZE);
     if (!context->serverRing) goto error;
@@ -249,42 +256,75 @@ GLContext* createGLContext(JNIEnv* env, jobject obj, int clientFd) {
     context->clientRing = RingBuffer_create(shmFds[1], CLIENT_RING_BUFFER_SIZE);
     if (!context->clientRing) goto error;
 
-    int result = send_fds(clientFd, shmFds, 2, NULL, 0);
-    if (result < 0) goto error;
-
-    (*env)->GetJavaVM(env, &context->jmethods.jvm);
+    if ((*env)->GetJavaVM(env, &context->jmethods.jvm) != JNI_OK) goto error;
     context->jmethods.obj = (*env)->NewGlobalRef(env, obj);
+    if (!context->jmethods.obj) goto error;
 
     context->threadPool = ThreadPool_init(THREAD_POOL_NUM_THREADS);
+    if (!context->threadPool) goto error;
+
     context->running = true;
-    pthread_create(&context->requestHandlerThread, NULL, requestHandlerThread, context);
+    if (pthread_create(&context->requestHandlerThread, NULL, requestHandlerThread, context) != 0) {
+        context->running = false;
+        goto error;
+    }
+    context->requestHandlerStarted = true;
+
+    if (send_fds(clientFd, shmFds, 2, NULL, 0) < 0) goto error;
 
     CLOSEFD(shmFds[0]);
     CLOSEFD(shmFds[1]);
     return context;
 
 error:
+    if (context->requestHandlerStarted) {
+        context->running = false;
+        if (context->serverRing) RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
+        if (context->clientRing) RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
+        pthread_join(context->requestHandlerThread, NULL);
+        context->requestHandlerStarted = false;
+    }
+    if (context->threadPool) {
+        ThreadPool_destroy(context->threadPool);
+        context->threadPool = NULL;
+    }
+    if (context->jmethods.obj) {
+        (*env)->DeleteGlobalRef(env, context->jmethods.obj);
+        context->jmethods.obj = NULL;
+    }
+    if (context->serverRing) {
+        RingBuffer_free(context->serverRing);
+        context->serverRing = NULL;
+    }
+    if (context->clientRing) {
+        RingBuffer_free(context->clientRing);
+        context->clientRing = NULL;
+    }
     CLOSEFD(shmFds[0]);
     CLOSEFD(shmFds[1]);
-    MEMFREE(context);
+    free(context);
     return NULL;
 }
 
 void destroyGLContext(JNIEnv* env, GLContext* context) {
+    if (!context) return;
+
     context->running = false;
 
-    if (context->requestHandlerThread) {
-        RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
-        RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
+    if (context->requestHandlerStarted) {
+        if (context->serverRing) RingBuffer_setStatus(context->serverRing, RING_STATUS_EXIT);
+        if (context->clientRing) RingBuffer_setStatus(context->clientRing, RING_STATUS_EXIT);
         pthread_join(context->requestHandlerThread, NULL);
-
-        ThreadPool_destroy(context->threadPool);
-        context->threadPool = NULL;
-
-        context->requestHandlerThread = 0;
-        RingBuffer_free(context->serverRing);
-        RingBuffer_free(context->clientRing);
+        context->requestHandlerStarted = false;
     }
+
+    ThreadPool_destroy(context->threadPool);
+    context->threadPool = NULL;
+
+    RingBuffer_free(context->serverRing);
+    context->serverRing = NULL;
+    RingBuffer_free(context->clientRing);
+    context->clientRing = NULL;
 
     if (context->jmethods.obj) {
         (*env)->DeleteGlobalRef(env, context->jmethods.obj);

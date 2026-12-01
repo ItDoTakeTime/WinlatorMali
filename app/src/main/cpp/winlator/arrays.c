@@ -193,7 +193,9 @@ void ArrayBuffer_copy(ArrayBuffer* src, ArrayBuffer* dst) {
 }
 
 static int intCompare(const void * a, const void * b) {
-    return (*(int*)a - *(int*)b);
+    int left = *(const int*)a;
+    int right = *(const int*)b;
+    return (left > right) - (left < right);
 }
 
 static int hashCode(const char* key) {

@@ -113,21 +113,47 @@ public class Drawable extends XResource {
     }
 
     public void drawImage(short srcX, short srcY, short dstX, short dstY, short width, short height, byte depth, ByteBuffer data, short totalWidth, short totalHeight) {
+        if (data == null || this.data == null || width <= 0 || height <= 0 || totalWidth <= 0 || totalHeight <= 0) return;
+
+        int sourceX = srcX;
+        int sourceY = srcY;
+        int destinationX = dstX;
+        int destinationY = dstY;
+        int copyWidth = width;
+        int copyHeight = height;
+
+        if (destinationX < 0) {
+            int clipped = -destinationX;
+            sourceX += clipped;
+            copyWidth -= clipped;
+            destinationX = 0;
+        }
+        if (destinationY < 0) {
+            int clipped = -destinationY;
+            sourceY += clipped;
+            copyHeight -= clipped;
+            destinationY = 0;
+        }
+        if (destinationX + copyWidth > this.width) copyWidth = this.width - destinationX;
+        if (destinationY + copyHeight > this.height) copyHeight = this.height - destinationY;
+        if (sourceX + copyWidth > totalWidth) copyWidth = totalWidth - sourceX;
+        if (sourceY + copyHeight > totalHeight) copyHeight = totalHeight - sourceY;
+        if (copyWidth <= 0 || copyHeight <= 0) return;
+
         if (depth == 1) {
-            drawBitmap(srcX, srcY, width, height, totalWidth, data, this.getStride(), this.data);
+            drawBitmap((short)sourceX, (short)sourceY, (short)destinationX, (short)destinationY,
+                    (short)copyWidth, (short)copyHeight, totalWidth, data, this.getStride(), this.data);
         }
         else if (depth == 24 || depth == 32) {
-            dstX = (short)Mathf.clamp(dstX, 0, this.width-1);
-            dstY = (short)Mathf.clamp(dstY, 0, this.height-1);
-            if ((dstX + width) > this.width) width = (short)((this.width - dstX));
-            if ((dstY + height) > this.height) height = (short)((this.height - dstY));
-
-            copyArea(srcX, srcY, dstX, dstY, width, height, totalWidth, this.getStride(), data, this.data);
+            copyArea((short)sourceX, (short)sourceY, (short)destinationX, (short)destinationY,
+                    (short)copyWidth, (short)copyHeight, totalWidth, this.getStride(), data, this.data);
+        }
+        else {
+            return;
         }
 
         data.rewind();
         this.data.rewind();
-
         if (onDrawListener != null) onDrawListener.run();
     }
 
@@ -212,7 +238,7 @@ public class Drawable extends XResource {
         if (onDrawListener != null) onDrawListener.run();
     }
 
-    private static native void drawBitmap(short srcX, short srcY, short width, short height, short totalWidth, ByteBuffer srcData, short dstStride, ByteBuffer dstData);
+    private static native void drawBitmap(short srcX, short srcY, short dstX, short dstY, short width, short height, short totalWidth, ByteBuffer srcData, short dstStride, ByteBuffer dstData);
 
     private static native void drawAlphaMaskedBitmap(byte foreRed, byte foreGreen, byte foreBlue, byte backRed, byte backGreen, byte backBlue, ByteBuffer srcData, short srcStride, ByteBuffer maskData, short maskStride, short width, short height, short dstStride, ByteBuffer dstData);
 

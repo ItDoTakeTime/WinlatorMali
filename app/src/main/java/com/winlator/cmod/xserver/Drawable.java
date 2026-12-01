@@ -62,6 +62,25 @@ public class Drawable extends XResource {
         }
     }
 
+    public Drawable(int id, int width, int height, Visual visual, GPUImage gpuImage) {
+        super(id);
+        if (width <= 0 || height <= 0 || width > Short.MAX_VALUE || height > Short.MAX_VALUE) {
+            throw new IllegalArgumentException("Drawable dimensions are outside the supported range");
+        }
+        if (gpuImage == null || gpuImage.hardwareBufferPtr == 0 || gpuImage.getVirtualData() == null ||
+            gpuImage.getStride() <= 0 || gpuImage.bufferWidth < width || gpuImage.bufferHeight < height) {
+            throw new IllegalArgumentException("Imported GPUImage is not valid for this drawable");
+        }
+        this.width = (short)width;
+        this.height = (short)height;
+        this.visual = visual;
+        this.gpuImage = gpuImage;
+        this.data = gpuImage.getVirtualData();
+        this.backingAHB = gpuImage.hardwareBufferPtr;
+        this.stride = gpuImage.getStride();
+        this.format = gpuImage.format;
+    }
+
     public static Drawable fromBitmap(Bitmap bitmap) {
         Drawable drawable = new Drawable(0, bitmap.getWidth(), bitmap.getHeight(), null);
         fromBitmap(bitmap, drawable.data);

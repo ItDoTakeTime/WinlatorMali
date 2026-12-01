@@ -103,6 +103,15 @@ jobs:
             -o /tmp/test_thread_pool
           /tmp/test_thread_pool
 
+      - name: Run ring-buffer atomic publication tests
+        run: |
+          cc -std=gnu11 -Wall -Wextra -Werror -pthread \
+            -Iapp/src/main/cpp/winlator/include \
+            app/src/main/cpp/gladiorenderer/tests/test_ring_buffer_writev.c \
+            app/src/main/cpp/winlator/ring_buffer.c \
+            -o /tmp/test_ring_buffer_writev
+          /tmp/test_ring_buffer_writev
+
       - name: Run CPU-affinity unit tests
         run: |
           for attempt in 1 2 3; do

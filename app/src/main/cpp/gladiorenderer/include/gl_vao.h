@@ -47,6 +47,7 @@ typedef struct GLVertexArrayObject {
             glVertexAttribPointer(INT32_MAX + index, size, type, normalized, stride, pointer); \
             goto unlock; \
         } \
+        if (!arrayBuffer->mappedData) goto unlock; \
         pointer = arrayBuffer->mappedData + (uint64_t)pointer; \
     } \
     GLVertexArrayObject_setAttribState(clientState, index, VERTEX_ATTRIB_LEGACY_ENABLED, false); \

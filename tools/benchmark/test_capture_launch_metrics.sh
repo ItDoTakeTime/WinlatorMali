@@ -42,6 +42,17 @@ cat > "$RUN_BIN/adb" <<'ADB'
 if [[ "$1" == "get-state" ]]; then
     exit 0
 fi
+if [[ "$1" == "shell" ]]; then
+    if [[ "$2" == "dumpsys" ]]; then
+        echo "GLES: ARM, Mali-G720 MC7"
+    else
+        echo "ro.product.model=FakeModel"
+        echo "cpu_online=0-7"
+        echo "[policy0]"
+        echo "related_cpus=0-7"
+    fi
+    exit 0
+fi
 if [[ "$1" == "logcat" ]]; then
     echo "1796061601.250 3210 3210 I WinlatorStartupPerf: event=first_glx_present elapsed_ms=123 pid=99 window_class=GameWindow"
     trap 'exit 0' INT TERM
@@ -68,4 +79,6 @@ kill -TERM "$CAPTURE_PID"
 wait "$CAPTURE_PID"
 CAPTURE_PID=""
 grep -q "first_glx_present" "$TEMP_DIR/stop.csv"
+grep -q "FakeModel" "$TEMP_DIR/stop.metadata.txt"
+grep -q "Mali-G720 MC7" "$TEMP_DIR/stop.metadata.txt"
 echo "benchmark capture shell tests passed"

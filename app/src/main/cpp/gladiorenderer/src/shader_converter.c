@@ -1655,9 +1655,9 @@ void ShaderConverter_attachShader(GLuint programId, GLuint shaderId) {
     ShaderProgram* program = SparseArray_get(currentRenderer->clientState.programs, programId);
     ShaderObject* shader = SparseArray_get(currentRenderer->clientState.shaders, shaderId);
 
-    if (program && shader && ArrayList_indexOf(&program->attachedShaders, shader) == -1) {
+    if (program && shader && ArrayList_indexOf(&program->attachedShaders, shader) == -1 &&
+        ArrayList_tryAdd(&program->attachedShaders, shader)) {
         shader->attached = true;
-        ArrayList_add(&program->attachedShaders, shader);
     }
     GLX_CONTEXT_UNLOCK();
 }

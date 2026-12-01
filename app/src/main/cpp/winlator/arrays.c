@@ -238,12 +238,19 @@ int ArrayList_indexOf(ArrayList* arrayList, void* element) {
 }
 
 bool ArrayList_tryAdd(ArrayList* arrayList, void* element) {
-    if (!arrayList || !element) return false;
-    if (arrayList->size == INT_MAX) return false;
+    if (!arrayList || !element || arrayList->size < 0 || arrayList->capacity < 0 ||
+        arrayList->size > arrayList->capacity || arrayList->size == INT_MAX) return false;
     if (arrayList->size + 1 > arrayList->capacity) {
-        int newCapacity = arrayList->capacity < DEFAULT_ARRAY_CAPACITY ? DEFAULT_ARRAY_CAPACITY : arrayList->capacity + (arrayList->capacity >> 1);
-        if (newCapacity < arrayList->size + 1) newCapacity = arrayList->size + 1;
-        if (newCapacity < 0 || (size_t)newCapacity > SIZE_MAX / sizeof(void*)) return false;
+        int required = arrayList->size + 1;
+        int newCapacity = DEFAULT_ARRAY_CAPACITY;
+        if (arrayList->capacity >= DEFAULT_ARRAY_CAPACITY) {
+            if (arrayList->capacity > INT_MAX - (arrayList->capacity >> 1)) {
+                newCapacity = INT_MAX;
+            }
+            else newCapacity = arrayList->capacity + (arrayList->capacity >> 1);
+        }
+        if (newCapacity < required) newCapacity = required;
+        if ((size_t)newCapacity > SIZE_MAX / sizeof(void*)) return false;
         void** newElements = realloc(arrayList->elements, (size_t)newCapacity * sizeof(void*));
         if (!newElements) return false;
         memset(newElements + arrayList->capacity, 0, (size_t)(newCapacity - arrayList->capacity) * sizeof(void*));

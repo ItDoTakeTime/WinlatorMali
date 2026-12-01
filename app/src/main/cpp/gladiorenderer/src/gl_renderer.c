@@ -7,6 +7,8 @@
 
 thread_local GLRenderer* currentRenderer = NULL;
 
+static void freePixelReadCache(GLRenderer* renderer);
+
 static void initRaster(GLRenderer* renderer) {
     if (renderer->raster) return;
     GLRaster* raster = calloc(1, sizeof(GLRaster));
@@ -1209,12 +1211,20 @@ void GLRenderer_getTexParameter(GLRenderer* renderer, GLenum target, GLint level
         case GL_TEXTURE_COMPRESSED:
             *params = isCompressedFormat(texture->originFormat);
             break;
-        case GL_TEXTURE_COMPRESSED_IMAGE_SIZE:
+        case GL_TEXTURE_COMPRESSED_IMAGE_SIZE: {
             if (isCompressedFormat(texture->originFormat)) {
                 *params = getCompressedImageSize(texture->originFormat, texture->width, texture->height, level);
             }
-            else *params = texture->width * texture->height * 4;
+            else {
+                int mipWidth;
+                int mipHeight;
+                int imageSize = 0;
+                if (bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight) &&
+                    gd_checked_image_size_int((uint64_t)mipWidth, (uint64_t)mipHeight, 1, 4, 1, &imageSize))
+                    *params = (GLfloat)imageSize;
+            }
             break;
+        }
         case GL_TEXTURE_INTERNAL_FORMAT:
             *params = texture->originFormat;
             break;
@@ -1267,11 +1277,21 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
     *imageSize = computeTexImageDataSize(format, type, mipWidth, mipHeight, 1);
     if (*imageSize <= 0) return NULL;
 
-    GLuint framebuffer;
+    GLuint framebuffer = 0;
     glGenFramebuffers(1, &framebuffer);
+    if (!framebuffer) {
+        *imageSize = 0;
+        return NULL;
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
 
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, target, texture->id, level);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
+        glDeleteFramebuffers(1, &framebuffer);
+        *imageSize = 0;
+        return NULL;
+    }
 
     void* pixels = malloc(*imageSize);
     if (!pixels) {
@@ -1280,7 +1300,20 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
         *imageSize = 0;
         return NULL;
     }
+    GLBuffer* pixelPackBuffer = renderer->clientState.vao->buffer[indexOfGLTarget(GL_PIXEL_PACK_BUFFER)];
+    if (pixelPackBuffer) {
+        renderer->clientState.vao->buffer[indexOfGLTarget(GL_PIXEL_PACK_BUFFER)] = NULL;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+    }
+
+    freePixelReadCache(renderer);
     GLRenderer_readPixels(renderer, 0, 0, mipWidth, mipHeight, format, type, pixels);
+    freePixelReadCache(renderer);
+
+    if (pixelPackBuffer) {
+        renderer->clientState.vao->buffer[indexOfGLTarget(GL_PIXEL_PACK_BUFFER)] = pixelPackBuffer;
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, pixelPackBuffer->id);
+    }
 
     glBindFramebuffer(GL_FRAMEBUFFER, renderer->clientState.framebuffer[indexOfGLTarget(GL_FRAMEBUFFER)]);
     glDeleteFramebuffers(1, &framebuffer);
@@ -1294,14 +1327,16 @@ void* GLRenderer_getCompressedTexImage(GLRenderer* renderer, GLenum target, GLin
     if (*compressedSize == 0) return NULL;
 
     int imageSize;
+    int expectedImageSize = 0;
     int mipWidth;
     int mipHeight;
-    if (!bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight)) {
+    if (!bcGetMipDimensions(texture->width, texture->height, level, &mipWidth, &mipHeight) ||
+        !gd_checked_image_size_int((uint64_t)mipWidth, (uint64_t)mipHeight, 1, 4, 1, &expectedImageSize)) {
         *compressedSize = 0;
         return NULL;
     }
     void* imageData = GLRenderer_getTexImage(renderer, target, level, GL_RGBA, GL_UNSIGNED_BYTE, &imageSize);
-    if (!imageData || imageSize <= 0) {
+    if (!imageData || imageSize != expectedImageSize) {
         *compressedSize = 0;
         return NULL;
     }

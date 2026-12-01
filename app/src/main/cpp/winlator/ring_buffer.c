@@ -82,15 +82,26 @@ RingBuffer* RingBuffer_create(int shmFd, uint32_t bufferSize) {
     return ring;
 }
 
+static bool RingBuffer_isValid(const RingBuffer* ring) {
+    return ring && ring->head && ring->tail && ring->status && ring->buffer &&
+           ring->bufferSize != 0 && (ring->bufferSize & (ring->bufferSize - 1)) == 0;
+}
+
 uint32_t RingBuffer_size(RingBuffer* ring) {
-    return RingBuffer_getTail(ring) - RingBuffer_getHead(ring);
+    if (!RingBuffer_isValid(ring)) return UINT32_MAX;
+    uint32_t used = RingBuffer_getTail(ring) - RingBuffer_getHead(ring);
+    return used <= ring->bufferSize ? used : UINT32_MAX;
 }
 
 uint32_t RingBuffer_freeSpace(RingBuffer* ring) {
-    return ring->bufferSize - RingBuffer_size(ring);
+    if (!RingBuffer_isValid(ring)) return 0;
+    uint32_t used = RingBuffer_size(ring);
+    return used <= ring->bufferSize ? ring->bufferSize - used : 0;
 }
 
 bool RingBuffer_read(RingBuffer* ring, void* data, uint32_t size) {
+    if (!RingBuffer_isValid(ring) || (size > 0 && !data)) return false;
+    if (size == 0) return true;
     if (size > ring->bufferSize) {
         debug_printf("ring: buffer overflow on read (%d/%d)\n", size, ring->bufferSize);
         return false;
@@ -100,13 +111,13 @@ bool RingBuffer_read(RingBuffer* ring, void* data, uint32_t size) {
     uint32_t head = RingBuffer_getHead(ring);
     uint32_t offset = head & (ring->bufferSize - 1);
 
-    if ((offset + size) <= ring->bufferSize) {
-        memcpy(data, ring->buffer + offset, size);
+    if (size <= ring->bufferSize - offset) {
+        memcpy(data, (char*)ring->buffer + offset, size);
     }
     else {
         uint32_t start = ring->bufferSize - offset;
-        memcpy(data, ring->buffer + offset, start);
-        memcpy(data + start, ring->buffer, size - start);
+        memcpy(data, (char*)ring->buffer + offset, start);
+        memcpy((char*)data + start, ring->buffer, size - start);
     }
 
     RingBuffer_setHead(ring, head + size);
@@ -114,6 +125,8 @@ bool RingBuffer_read(RingBuffer* ring, void* data, uint32_t size) {
 }
 
 bool RingBuffer_write(RingBuffer* ring, const void* data, uint32_t size) {
+    if (!RingBuffer_isValid(ring) || (size > 0 && !data)) return false;
+    if (size == 0) return true;
     if (size > ring->bufferSize) {
         debug_printf("ring: buffer overflow on write (%d/%d)\n", size, ring->bufferSize);
         return false;
@@ -123,13 +136,13 @@ bool RingBuffer_write(RingBuffer* ring, const void* data, uint32_t size) {
     uint32_t tail = RingBuffer_getTail(ring);
     uint32_t offset = tail & (ring->bufferSize - 1);
 
-    if ((offset + size) <= ring->bufferSize) {
-        memcpy(ring->buffer + offset, data, size);
+    if (size <= ring->bufferSize - offset) {
+        memcpy((char*)ring->buffer + offset, data, size);
     }
     else {
         uint32_t start = ring->bufferSize - offset;
-        memcpy(ring->buffer + offset, data, start);
-        memcpy(ring->buffer, data + start, size - start);
+        memcpy((char*)ring->buffer + offset, data, start);
+        memcpy(ring->buffer, (const char*)data + start, size - start);
     }
 
     RingBuffer_setTail(ring, tail + size);
@@ -158,23 +171,25 @@ void RingBuffer_free(RingBuffer* ring) {
 }
 
 bool RingBuffer_waitForRead(RingBuffer* ring, uint32_t size) {
+    if (!RingBuffer_isValid(ring) || size > ring->bufferSize) return false;
     uint32_t busyWaitIter = 0;
-    do {
-        if (RingBuffer_size(ring) >= size) break;
-        busyWait(&busyWaitIter);
+    for (;;) {
         if (RingBuffer_hasStatus(ring, RING_STATUS_EXIT)) return false;
+        uint32_t available = RingBuffer_size(ring);
+        if (available == UINT32_MAX) return false;
+        if (available >= size) return true;
+        busyWait(&busyWaitIter);
     }
-    while (1);
-    return true;
 }
 
 bool RingBuffer_waitForWrite(RingBuffer* ring, uint32_t size) {
+    if (!RingBuffer_isValid(ring) || size > ring->bufferSize) return false;
     uint32_t busyWaitIter = 0;
-    do {
-        if (RingBuffer_freeSpace(ring) >= size) break;
-        busyWait(&busyWaitIter);
+    for (;;) {
         if (RingBuffer_hasStatus(ring, RING_STATUS_EXIT)) return false;
+        uint32_t available = RingBuffer_freeSpace(ring);
+        if (RingBuffer_size(ring) == UINT32_MAX) return false;
+        if (available >= size) return true;
+        busyWait(&busyWaitIter);
     }
-    while (1);
-    return true;
 }

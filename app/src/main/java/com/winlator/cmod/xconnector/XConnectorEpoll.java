@@ -123,13 +123,11 @@ public class XConnectorEpoll implements Runnable {
     private void handleNewConnection(int fd) {
         final Client client = new Client(this, new ClientSocket(fd));
         client.connected = true;
-        synchronized (connectedClients) {
-            connectedClients.put(fd, client);
-        }
         if (multithreadedClients) {
             client.shutdownFd = createEventFd();
             if (client.shutdownFd < 0) {
-                killConnection(client);
+                client.connected = false;
+                closeFd(fd);
                 return;
             }
             client.pollThread = new Thread(() -> {
@@ -141,9 +139,17 @@ public class XConnectorEpoll implements Runnable {
                     if (client.connected) killConnection(client);
                 }
             });
-            client.pollThread.start();
+            synchronized (connectedClients) {
+                connectedClients.put(fd, client);
+                client.pollThread.start();
+            }
         }
-        else connectionHandler.handleNewConnection(client);
+        else {
+            synchronized (connectedClients) {
+                connectedClients.put(fd, client);
+            }
+            connectionHandler.handleNewConnection(client);
+        }
     }
 
     @Keep
@@ -183,13 +189,14 @@ public class XConnectorEpoll implements Runnable {
             client.connected = false;
         }
         if (multithreadedClients) {
-            if (Thread.currentThread() != client.pollThread) {
-                client.requestShutdown();
+            Thread pollThread = client.pollThread;
+            if (pollThread != null && Thread.currentThread() != pollThread) {
+                if (client.shutdownFd >= 0) client.requestShutdown();
 
                 boolean interrupted = false;
-                while (client.pollThread != null && client.pollThread.isAlive()) {
+                while (pollThread.isAlive()) {
                     try {
-                        client.pollThread.join();
+                        pollThread.join();
                     }
                     catch (InterruptedException e) {
                         interrupted = true;
@@ -199,7 +206,7 @@ public class XConnectorEpoll implements Runnable {
                 client.pollThread = null;
                 if (interrupted) Thread.currentThread().interrupt();
             }
-            closeFd(client.shutdownFd);
+            if (client.shutdownFd >= 0) closeFd(client.shutdownFd);
         }
         else removeFdFromEpoll(epollFd, client.clientSocket.fd);
 

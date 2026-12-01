@@ -28,7 +28,7 @@ GLBuffer* GLBuffer_getBound(GLenum target) {
     return clientState->vao->buffer[indexOfGLTarget(target)];
 }
 
-void GLBuffer_bind(GLenum target, GLuint id) {
+bool GLBuffer_bind(GLenum target, GLuint id) {
     GLClientState* clientState = &currentRenderer->clientState;
     int index = indexOfGLTarget(target);
 
@@ -39,12 +39,16 @@ void GLBuffer_bind(GLenum target, GLuint id) {
         GLBuffer_release(previous);
         GLX_CONTEXT_UNLOCK();
         if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
-        return;
+        return true;
     }
 
     GLBuffer* buffer = SparseArray_get(clientState->buffers, id);
     if (!buffer) {
         buffer = calloc(1, sizeof(GLBuffer));
+        if (!buffer) {
+            GLX_CONTEXT_UNLOCK();
+            return false;
+        }
         buffer->id = id;
         SparseArray_put(clientState->buffers, id, buffer);
     }
@@ -55,6 +59,7 @@ void GLBuffer_bind(GLenum target, GLuint id) {
     }
     GLX_CONTEXT_UNLOCK();
     if (target != GL_PIXEL_UNPACK_BUFFER) glBindBuffer(target, id);
+    return true;
 }
 
 int GLBuffer_allocateMemory(GLBuffer* buffer, int size) {

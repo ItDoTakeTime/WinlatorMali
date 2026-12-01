@@ -135,7 +135,9 @@ void gd_handle_glBindBuffer(GLContext* context) {
     GLenum target = ArrayBuffer_getInt(&context->inputBuffer);
     GLuint buffer = ArrayBuffer_getInt(&context->inputBuffer);
 
-    GLBuffer_bind(target, buffer);
+    if (!GLBuffer_bind(target, buffer) && context->pendingError == GL_NO_ERROR) {
+        context->pendingError = GL_OUT_OF_MEMORY;
+    }
 }
 
 void gd_handle_glBindBufferBase(GLContext* context) {

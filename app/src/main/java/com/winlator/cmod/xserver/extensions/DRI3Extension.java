@@ -21,6 +21,7 @@ import com.winlator.cmod.xserver.XServer;
 import com.winlator.cmod.xserver.errors.BadDrawable;
 import com.winlator.cmod.xserver.errors.BadIdChoice;
 import com.winlator.cmod.xserver.errors.BadImplementation;
+import com.winlator.cmod.xserver.errors.BadMatch;
 import com.winlator.cmod.xserver.errors.BadWindow;
 import com.winlator.cmod.xserver.errors.BadValue;
 import com.winlator.cmod.xserver.errors.XRequestError;
@@ -79,33 +80,39 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
     }
 
     private void queryVersion(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        inputStream.skip(8);
+        long requestedMajor = inputStream.readUnsignedInt();
+        long requestedMinor = inputStream.readUnsignedInt();
+        long supportedMajor = 1;
+        long supportedMinor = 2;
+
+        if (supportedMajor > requestedMajor ||
+            (supportedMajor == requestedMajor && supportedMinor > requestedMinor)) {
+            supportedMajor = requestedMajor;
+            supportedMinor = requestedMinor;
+        }
 
         try (XStreamLock lock = outputStream.lock()) {
             outputStream.writeByte(RESPONSE_CODE_SUCCESS);
             outputStream.writeByte((byte)0);
             outputStream.writeShort(client.getSequenceNumber());
             outputStream.writeInt(0);
-            outputStream.writeInt(1);
-            outputStream.writeInt(2);
+            outputStream.writeInt((int)supportedMajor);
+            outputStream.writeInt((int)supportedMinor);
             outputStream.writePad(16);
         }
     }
 
     private void open(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
         int drawableId = inputStream.readInt();
-        inputStream.skip(4);
+        int providerId = inputStream.readInt();
 
         Drawable drawable = client.xServer.drawableManager.getDrawable(drawableId);
         if (drawable == null) throw new BadDrawable(drawableId);
+        if (providerId != 0) throw new BadMatch();
 
-        try (XStreamLock lock = outputStream.lock()) {
-            outputStream.writeByte(RESPONSE_CODE_SUCCESS);
-            outputStream.writeByte((byte)0);
-            outputStream.writeShort(client.getSequenceNumber());
-            outputStream.writeInt(0);
-            outputStream.writePad(24);
-        }
+        // This renderer uses Android EGL/AHardwareBuffer and has no DRM render-node FD.
+        // DRI3Open requires exactly one device FD; never send a success reply with nfd=0.
+        throw new BadMatch();
     }
 
     private void pixmapFromBuffer(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
@@ -116,7 +123,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
         int height = inputStream.readUnsignedShort();
         int stride = inputStream.readUnsignedShort();
         int depth = inputStream.readUnsignedByte();
-        inputStream.skip(1);
+        int bitsPerPixel = inputStream.readUnsignedByte();
 
         int fd = inputStream.getAncillaryFd();
         boolean fdTransferred = false;
@@ -126,7 +133,7 @@ public class DRI3Extension implements Extension, XResourceManager.OnResourceLife
             Pixmap pixmap = client.xServer.pixmapManager.getPixmap(pixmapId);
             if (pixmap != null) throw new BadIdChoice(pixmapId);
             if (fd < 0 || width <= 0 || height <= 0 || stride < (long)width * 4L ||
-                size == 0 || size < (long)stride * height ||
+                size == 0 || size < (long)stride * height || bitsPerPixel != 32 ||
                 (depth != 24 || client.xServer.pixmapManager.getVisualForDepth((byte)depth) == null)) {
                 throw new BadValue(pixmapId);
             }

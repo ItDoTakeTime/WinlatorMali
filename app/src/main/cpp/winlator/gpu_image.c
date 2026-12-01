@@ -93,14 +93,12 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
         desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
         (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
         (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT64_MAX ||
-        (desc.usage & (AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
-                       AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY)) == 0) {
+        (desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK) == AHARDWAREBUFFER_USAGE_CPU_WRITE_NEVER) {
         printf("Unsupported AHardwareBuffer descriptor\\n");
         return NULL;
     }
 
-    uint64_t cpuWriteUsage = desc.usage & (AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
-                                           AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY);
+    uint64_t cpuWriteUsage = desc.usage & AHARDWAREBUFFER_USAGE_CPU_WRITE_MASK;
     void *virtualAddr = NULL;
     if (AHardwareBuffer_lock(hardwareBuffer, cpuWriteUsage, -1, NULL, &virtualAddr) != 0 || !virtualAddr) {
         printf("Failed to lock AHardwareBuffer\\n");

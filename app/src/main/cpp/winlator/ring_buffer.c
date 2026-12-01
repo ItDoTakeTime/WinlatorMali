@@ -69,6 +69,11 @@ RingBuffer* RingBuffer_create(int shmFd, uint32_t bufferSize) {
         munmap(sharedData, (size_t)shmSize);
         return NULL;
     }
+    if (pthread_mutex_init(&ring->writeMutex, NULL) != 0) {
+        munmap(sharedData, (size_t)shmSize);
+        free(ring);
+        return NULL;
+    }
 
     memset(sharedData, 0, (size_t)shmSize);
     ring->sharedData = sharedData;
@@ -148,21 +153,26 @@ bool RingBuffer_write(RingBuffer* ring, const void* data, uint32_t size) {
         return false;
     }
 
-    if (!RingBuffer_waitForWrite(ring, size)) return false;
-    uint32_t tail = RingBuffer_getTail(ring);
-    uint32_t offset = tail & (ring->bufferSize - 1);
+    if (pthread_mutex_lock(&ring->writeMutex) != 0) return false;
+    bool result = false;
+    if (RingBuffer_waitForWrite(ring, size)) {
+        uint32_t tail = RingBuffer_getTail(ring);
+        uint32_t offset = tail & (ring->bufferSize - 1);
 
-    if (size <= ring->bufferSize - offset) {
-        memcpy((char*)ring->buffer + offset, data, size);
-    }
-    else {
-        uint32_t start = ring->bufferSize - offset;
-        memcpy((char*)ring->buffer + offset, data, start);
-        memcpy(ring->buffer, (const char*)data + start, size - start);
-    }
+        if (size <= ring->bufferSize - offset) {
+            memcpy((char*)ring->buffer + offset, data, size);
+        }
+        else {
+            uint32_t start = ring->bufferSize - offset;
+            memcpy((char*)ring->buffer + offset, data, start);
+            memcpy(ring->buffer, (const char*)data + start, size - start);
+        }
 
-    RingBuffer_setTail(ring, tail + size);
-    return true;
+        RingBuffer_setTail(ring, tail + size);
+        result = true;
+    }
+    pthread_mutex_unlock(&ring->writeMutex);
+    return result;
 }
 
 static void RingBuffer_copyIn(RingBuffer* ring, uint32_t position, const void* source, uint32_t size) {
@@ -190,18 +200,22 @@ bool RingBuffer_writev(RingBuffer* ring, const void* first, uint32_t firstSize,
         return false;
     }
 
-    if (!RingBuffer_waitForWrite(ring, totalSize)) return false;
+    if (pthread_mutex_lock(&ring->writeMutex) != 0) return false;
+    bool result = false;
+    if (RingBuffer_waitForWrite(ring, totalSize)) {
+        uint32_t tail = RingBuffer_getTail(ring);
+        RingBuffer_copyIn(ring, tail, first, firstSize);
+        RingBuffer_copyIn(ring, tail + firstSize, second, secondSize);
 
-    uint32_t tail = RingBuffer_getTail(ring);
-    RingBuffer_copyIn(ring, tail, first, firstSize);
-    RingBuffer_copyIn(ring, tail + firstSize, second, secondSize);
-
-    /*
-     * Publish both segments with one release-store. A consumer can never
-     * observe a request header whose payload has not yet been committed.
-     */
-    RingBuffer_setTail(ring, tail + totalSize);
-    return true;
+        /*
+         * Publish both segments with one release-store. A consumer can never
+         * observe a request header whose payload has not yet been committed.
+         */
+        RingBuffer_setTail(ring, tail + totalSize);
+        result = true;
+    }
+    pthread_mutex_unlock(&ring->writeMutex);
+    return result;
 }
 
 uint32_t RingBuffer_getSHMemSize(uint32_t bufferSize) {
@@ -222,6 +236,7 @@ void RingBuffer_free(RingBuffer* ring) {
         ring->sharedData = NULL;
     }
 
+    pthread_mutex_destroy(&ring->writeMutex);
     free(ring);
 }
 

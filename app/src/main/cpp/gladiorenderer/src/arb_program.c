@@ -753,7 +753,9 @@ void ARBProgram_setSource(ARBProgram* program, GLenum format, char* string, GLui
     if (!program || format != GL_PROGRAM_FORMAT_ASCII_ARB) return;
 
     ASMSource asmSource = {0};
-    asmSource.string = malloc(length + 1);
+    if (length == UINT32_MAX) return;
+    asmSource.string = malloc((size_t)length + 1);
+    if (!asmSource.string) return;
     memcpy(asmSource.string, string, length);
     asmSource.string[length] = '\0';
 

@@ -27,8 +27,6 @@ static char *get_direct_buffer_region(JNIEnv *env, jobject buffer, jint offset, 
     return base + offset;
 }
 
-struct epoll_event events[MAX_EVENTS];
-
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_XConnectorEpoll_createAFUnixSocket(JNIEnv *env, jobject obj,
                                                                 jstring path) {
@@ -85,14 +83,19 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *en
                                                                  jint epollFd, jint serverFd,
                                                                  jboolean addClientToEpoll) {
     jclass cls = (*env)->GetObjectClass(env, obj);
+    if (cls == NULL) return JNI_FALSE;
     jmethodID handleNewConnection = (*env)->GetMethodID(env, cls, "handleNewConnection", "(I)V");
+    if (handleNewConnection == NULL) return JNI_FALSE;
     jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
+    if (handleExistingConnection == NULL) return JNI_FALSE;
 
+    struct epoll_event events[MAX_EVENTS];
     int numFds;
     do {
         numFds = epoll_wait(epollFd, events, MAX_EVENTS, -1);
     } while (numFds < 0 && errno == EINTR);
     if (numFds < 0) return JNI_FALSE;
+    if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
 
     for (int i = 0; i < numFds; i++) {
         if (events[i].data.fd == serverFd) {
@@ -116,10 +119,14 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *en
 
                     if (epoll_ctl(epollFd, EPOLL_CTL_ADD, clientFd, &event) >= 0) {
                         (*env)->CallVoidMethod(env, obj, handleNewConnection, clientFd);
+                        if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
                     }
                     else close(clientFd);
                 }
-                else (*env)->CallVoidMethod(env, obj, handleNewConnection, clientFd);
+                else {
+                    (*env)->CallVoidMethod(env, obj, handleNewConnection, clientFd);
+                    if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
+                }
             }
         }
         else if (events[i].events & (EPOLLIN | EPOLLHUP | EPOLLERR
@@ -128,6 +135,7 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_doEpollIndefinitely(JNIEnv *en
 #endif
                                      )) {
             (*env)->CallVoidMethod(env, obj, handleExistingConnection, events[i].data.fd);
+            if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
         }
     }
 
@@ -329,8 +337,11 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env,
 
     if (pfds[0].revents & (POLLIN | POLLERR | POLLHUP | POLLNVAL)) {
         jclass cls = (*env)->GetObjectClass(env, obj);
+        if (cls == NULL) return JNI_FALSE;
         jmethodID handleExistingConnection = (*env)->GetMethodID(env, cls, "handleExistingConnection", "(I)V");
+        if (handleExistingConnection == NULL) return JNI_FALSE;
         (*env)->CallVoidMethod(env, obj, handleExistingConnection, clientFd);
+        if ((*env)->ExceptionCheck(env)) return JNI_FALSE;
     }
     return JNI_TRUE;
 }

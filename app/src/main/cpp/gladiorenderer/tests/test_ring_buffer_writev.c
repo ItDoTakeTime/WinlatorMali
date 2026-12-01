@@ -69,11 +69,30 @@ int main(void) {
     assert(memcmp(actual, expected, sizeof(expected)) == 0);
     assert(RingBuffer_getHead(&ring) == 13u);
 
+    const unsigned char firstSegment[] = {0x81, 0x82};
+    const unsigned char secondSegment[] = {0x91, 0x92};
+    const unsigned char thirdSegment[] = {0xA1, 0xA2, 0xA3};
+    const unsigned char expectedThree[] = {0x81, 0x82, 0x91, 0x92, 0xA1, 0xA2, 0xA3};
+    unsigned char actualThree[sizeof(expectedThree)] = {0};
+    assert(RingBuffer_writev3(&ring, firstSegment, sizeof(firstSegment),
+                              secondSegment, sizeof(secondSegment),
+                              thirdSegment, sizeof(thirdSegment)));
+    assert(RingBuffer_getTail(&ring) == 20u);
+    assert(RingBuffer_read(&ring, actualThree, sizeof(actualThree)));
+    assert(memcmp(actualThree, expectedThree, sizeof(expectedThree)) == 0);
+    assert(RingBuffer_getHead(&ring) == 20u);
+
     assert(RingBuffer_writev(&ring, NULL, 0, NULL, 0));
+    assert(RingBuffer_writev3(&ring, NULL, 0, NULL, 0, NULL, 0));
     assert(!RingBuffer_writev(&ring, NULL, 1, payload, sizeof(payload)));
     assert(!RingBuffer_writev(&ring, header, sizeof(header), payload, sizeof(storage)));
     assert(!RingBuffer_writev(&ring, header, UINT32_MAX, payload, 1));
-    assert(RingBuffer_getTail(&ring) == 13u);
+    assert(!RingBuffer_writev3(&ring, firstSegment, sizeof(firstSegment),
+                               secondSegment, sizeof(secondSegment), NULL, 1));
+    assert(!RingBuffer_writev3(&ring, header, UINT32_MAX, payload, 1, thirdSegment, 1));
+    assert(!RingBuffer_writev3(&ring, header, sizeof(header), payload, sizeof(payload),
+                               thirdSegment, sizeof(thirdSegment)));
+    assert(RingBuffer_getTail(&ring) == 20u);
 
     const unsigned char macroPayload[] = {0xA1, 0xB2, 0xC3, 0xD4};
     unsigned char macroResult[sizeof(macroPayload)] = {0};

@@ -9,6 +9,7 @@ import com.winlator.cmod.xserver.errors.BadFence;
 import com.winlator.cmod.xserver.errors.BadIdChoice;
 import com.winlator.cmod.xserver.errors.BadImplementation;
 import com.winlator.cmod.xserver.errors.BadMatch;
+import com.winlator.cmod.xserver.errors.BadValue;
 import com.winlator.cmod.xserver.errors.XRequestError;
 
 import java.io.IOException;
@@ -47,7 +48,10 @@ public class SyncExtension implements Extension {
 
     public void setTriggered(int id) {
         synchronized (fences) {
-            if (fences.indexOfKey(id) >= 0) fences.put(id, true);
+            if (fences.indexOfKey(id) >= 0) {
+                fences.put(id, true);
+                fences.notifyAll();
+            }
         }
     }
 
@@ -70,6 +74,7 @@ public class SyncExtension implements Extension {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
             fences.put(id, true);
+            fences.notifyAll();
         }
     }
 
@@ -90,29 +95,41 @@ public class SyncExtension implements Extension {
             int id = inputStream.readInt();
             if (fences.indexOfKey(id) < 0) throw new BadFence(id);
             fences.delete(id);
+            fences.notifyAll();
         }
     }
 
     private void awaitFence(XClient client, XInputStream inputStream, XOutputStream outputStream) throws IOException, XRequestError {
-        synchronized (fences) {
-            int length = client.getRemainingRequestLength();
-            int[] ids = new int[length / 4];
-            int i = 0;
+        int length = client.getRemainingRequestLength();
+        if (length == 0 || (length & 3) != 0) throw new BadValue(length);
 
-            while (length != 0) {
-                ids[i++] = inputStream.readInt();
-                length -= 4;
+        int[] ids = new int[length / 4];
+        for (int i = 0; i < ids.length; i++) ids[i] = inputStream.readInt();
+
+        synchronized (fences) {
+            for (int id : ids) {
+                if (fences.indexOfKey(id) < 0) throw new BadFence(id);
             }
 
-            boolean anyTriggered = false;
-            do {
+            while (true) {
+                boolean anyTriggered = false;
                 for (int id : ids) {
                     if (fences.indexOfKey(id) < 0) throw new BadFence(id);
-                    anyTriggered = fences.get(id);
-                    if (anyTriggered) break;
+                    if (fences.get(id)) {
+                        anyTriggered = true;
+                        break;
+                    }
+                }
+                if (anyTriggered) return;
+
+                try {
+                    fences.wait();
+                }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted while awaiting X Sync fence.", e);
                 }
             }
-            while (!anyTriggered);
         }
     }
 

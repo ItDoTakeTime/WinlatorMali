@@ -1,8 +1,10 @@
+import contextlib
+import io
 import tempfile
 import unittest
 from pathlib import Path
 
-from compare_capture_metadata import compare_metadata, load_metadata, missing_required_metadata
+from compare_capture_metadata import compare_metadata, load_metadata, main, missing_required_metadata
 
 
 class CompareCaptureMetadataTest(unittest.TestCase):
@@ -73,6 +75,20 @@ class CompareCaptureMetadataTest(unittest.TestCase):
         self.assertIn("device_properties_and_cpu_topology.ro.build.fingerprint", missing)
         self.assertIn("device_properties_and_cpu_topology.ro.build.version.sdk", missing)
         self.assertIn("CPU cpufreq policy related_cpus", missing)
+
+    def test_cli_does_not_claim_match_for_two_incomplete_sidecars(self):
+        with tempfile.TemporaryDirectory() as directory:
+            first = Path(directory) / "first.txt"
+            second = Path(directory) / "second.txt"
+            partial = "[device_properties_and_cpu_topology]\\nro.product.model=FakeModel\\n"
+            first.write_text(partial, encoding="utf-8")
+            second.write_text(partial, encoding="utf-8")
+            output = io.StringIO()
+            with contextlib.redirect_stdout(output):
+                result = main([str(first), str(second)])
+        self.assertEqual(2, result)
+        self.assertIn("NOT EVALUATED (incomplete)", output.getvalue())
+        self.assertNotIn("metadata: MATCH", output.getvalue())
 
     def test_complete_mali_capture_has_required_identity_and_topology(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -83,7 +83,16 @@ def main(argv=None):
         if missing_second:
             print("  second capture missing: " + ", ".join(missing_second))
 
-    if differences:
+    if missing_first or missing_second:
+        if differences:
+            print("Stable device/build/CPU/GLES metadata: MISMATCH (incomplete captures)")
+            for key, first, second in differences:
+                left = "<missing>" if first is None else first
+                right = "<missing>" if second is None else second
+                print(f"  {key}: {left} -> {right}")
+        else:
+            print("Stable device/build/CPU/GLES metadata: NOT EVALUATED (incomplete)")
+    elif differences:
         print("Stable device/build/CPU/GLES metadata: MISMATCH")
         for key, first, second in differences:
             left = "<missing>" if first is None else first

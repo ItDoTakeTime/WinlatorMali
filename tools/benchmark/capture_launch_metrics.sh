@@ -3,6 +3,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 RAW_LOG="${1:-winlator-launch-$(date +%Y%m%d-%H%M%S).log}"
 OUTPUT_CSV="${2:-${RAW_LOG%.*}.csv}"
+METADATA_FILE="${RAW_LOG%.*}.metadata.txt"
 if ! command -v adb >/dev/null 2>&1; then echo "adb was not found in PATH." >&2; exit 1; fi
 if ! command -v python3 >/dev/null 2>&1; then echo "python3 was not found in PATH." >&2; exit 1; fi
 if [[ -n "${ANDROID_SERIAL:-}" ]]; then
@@ -18,6 +19,31 @@ mkdir -p "$(dirname -- "$RAW_LOG")"
 echo "Capturing Winlator launch timing events to: $RAW_LOG"
 echo "Launch the test shortcut and repeat trials; press Ctrl-C when finished."
 echo "The device log buffer will not be cleared."
+{
+    printf "capture_started_utc=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    printf "[device_properties_and_cpu_topology]\n"
+    "${ADB[@]}" shell '
+for property in ro.product.manufacturer ro.product.model ro.product.device ro.soc.manufacturer ro.soc.model ro.hardware ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do
+    printf "%s=" "$property"
+    getprop "$property"
+done
+printf "cpu_online="
+cat /sys/devices/system/cpu/online 2>/dev/null || true
+for policy in /sys/devices/system/cpu/cpufreq/policy[0-9]*; do
+    [ -d "$policy" ] || continue
+    printf "[%s]\\n" "$policy"
+    for field in related_cpus affected_cpus cpuinfo_max_freq scaling_max_freq scaling_governor; do
+        if [ -r "$policy/$field" ]; then
+            printf "%s=" "$field"
+            cat "$policy/$field"
+        fi
+    done
+done
+' 2>/dev/null | tr -d "\r" || true
+    printf "[surfaceflinger_gles]\n"
+    "${ADB[@]}" shell dumpsys SurfaceFlinger 2>/dev/null | grep -Ei "GLES:|GL_VENDOR|GL_RENDERER|GL_VERSION" | head -n 20 | tr -d "\r" || true
+} > "$METADATA_FILE"
+echo "Device metadata saved to: $METADATA_FILE"
 LOGCAT_PID=""
 CAPTURE_INTERRUPTED=0
 cleanup() {

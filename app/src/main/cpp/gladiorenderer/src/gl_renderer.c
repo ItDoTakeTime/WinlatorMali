@@ -1286,6 +1286,12 @@ void* GLRenderer_getTexImage(GLRenderer* renderer, GLenum target, GLint level, G
         println("gladio:getTexImage: unsupported format/type pair %x/%x", format, type);
         return NULL;
     }
+    int rgbaStagingSize = 0;
+    if (!gd_checked_image_size_int((uint64_t)mipWidth, (uint64_t)mipHeight,
+                                   1, 4, 1, &rgbaStagingSize)) {
+        *imageSize = 0;
+        return NULL;
+    }
     *imageSize = computeTexImageDataSize(format, type, mipWidth, mipHeight, 1);
     if (*imageSize <= 0) return NULL;
 

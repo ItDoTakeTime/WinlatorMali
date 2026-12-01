@@ -343,8 +343,11 @@ void gd_handle_glBufferData(GLContext* context) {
     GLenum usage = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    if (buffer && buffer->mappedData) {
-        if (size < 0 || size > buffer->size) {
+    if (size < 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+    }
+    else if (buffer && buffer->mappedData) {
+        if (size > buffer->size) {
             if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
         }
         else {
@@ -360,9 +363,12 @@ void gd_handle_glBufferStorage(GLContext* context) {
     GLbitfield flags = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    int fd = GLBuffer_allocateMemory(buffer, size);
+    int fd = size > 0 ? GLBuffer_allocateMemory(buffer, size) : -1;
 
     bool success = fd >= 0;
+    if (size <= 0 && context->pendingError == GL_NO_ERROR) {
+        context->pendingError = GL_INVALID_VALUE;
+    }
     if (success && target != GL_PIXEL_UNPACK_BUFFER) {
         GLenum usage = (flags & GL_DYNAMIC_STORAGE_BIT) ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
         glBufferData(target, size, NULL, usage);
@@ -683,6 +689,27 @@ void gd_handle_glCopyBufferSubData(GLContext* context) {
     GLintptr readOffset = ArrayBuffer_getInt(&context->inputBuffer);
     GLintptr writeOffset = ArrayBuffer_getInt(&context->inputBuffer);
     GLsizeiptr size = ArrayBuffer_getInt(&context->inputBuffer);
+
+    GLint readBufferSize = -1;
+    GLint writeBufferSize = -1;
+    if (size < 0 || readOffset < 0 || writeOffset < 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return;
+    }
+
+    GLBuffer* readBuffer = GLBuffer_getBound(readTarget);
+    GLBuffer* writeBuffer = GLBuffer_getBound(writeTarget);
+    glGetBufferParameteriv(readTarget, GL_BUFFER_SIZE, &readBufferSize);
+    glGetBufferParameteriv(writeTarget, GL_BUFFER_SIZE, &writeBufferSize);
+    if (!gd_pbo_range_valid(true, readBufferSize, size, readOffset) ||
+        !gd_pbo_range_valid(true, writeBufferSize, size, writeOffset)) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        return;
+    }
+    if (!readBuffer || !writeBuffer) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+        return;
+    }
 
     glCopyBufferSubData(readTarget, writeTarget, readOffset, writeOffset, size);
 }

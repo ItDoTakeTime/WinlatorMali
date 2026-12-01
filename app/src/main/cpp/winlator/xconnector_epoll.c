@@ -121,9 +121,9 @@ Java_com_winlator_cmod_xconnector_ClientSocket_read(JNIEnv *env, jobject obj, ji
 
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_write(JNIEnv *env, jobject obj, jint fd, jobject data,
-                                                jint length) {
+                                                jint offset, jint length) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
-    return write(fd, dataAddr, length);
+    return (jint) write(fd, dataAddr + offset, (size_t) length);
 }
 
 JNIEXPORT jint JNICALL
@@ -210,10 +210,10 @@ Java_com_winlator_cmod_xconnector_ClientSocket_recvAncillaryMsg(JNIEnv *env, job
 
 JNIEXPORT jint JNICALL
 Java_com_winlator_cmod_xconnector_ClientSocket_sendAncillaryMsg(JNIEnv *env, jobject obj, jint clientFd,
-                                                           jobject data, jint length, jint ancillaryFd) {
+                                                           jobject data, jint offset, jint length, jint ancillaryFd) {
     char *dataAddr = (*env)->GetDirectBufferAddress(env, data);
 
-    struct iovec iovmsg = {.iov_base = dataAddr, .iov_len = length};
+    struct iovec iovmsg = {.iov_base = dataAddr + offset, .iov_len = (size_t) length};
     union {
         struct cmsghdr align;
         unsigned char bytes[CMSG_SPACE(sizeof(int))];

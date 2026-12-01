@@ -170,16 +170,19 @@ static int android_aserver_stop(snd_pcm_ioplug_t* io) {
 
 static int android_aserver_pause(snd_pcm_ioplug_t* io, int enable) {
     snd_pcm_android_aserver_t* android_aserver = io->private_data;
+    if (!android_aserver || android_aserver->fd < 0) return -EBADF;
 
-    int request_length = 0;
-    char request_data[MIN_REQUEST_LENGTH];
+    int request_length = 1;
+    unsigned char request_data[MIN_REQUEST_LENGTH + 1];
     request_data[0] = REQUEST_CODE_PAUSE;
     memcpy(request_data + 1, &request_length, 4);
-    
-    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return res;
-    
-    return 0;
+    request_data[MIN_REQUEST_LENGTH] = enable ? 1 : 0;
+
+    return android_aserver_write_full(android_aserver->fd, request_data, sizeof(request_data));
+}
+
+static int android_aserver_resume(snd_pcm_ioplug_t* io) {
+    return android_aserver_pause(io, 0);
 }
 
 static int android_aserver_prepare(snd_pcm_ioplug_t* io) {
@@ -332,7 +335,7 @@ static snd_pcm_ioplug_callback_t android_aserver_callback = {
     .start = android_aserver_start,
     .stop = android_aserver_stop,
     .pause = android_aserver_pause,
-    .resume = android_aserver_start,
+    .resume = android_aserver_resume,
     .prepare = android_aserver_prepare,
     .transfer = android_aserver_transfer,
     .drain = android_aserver_drain,

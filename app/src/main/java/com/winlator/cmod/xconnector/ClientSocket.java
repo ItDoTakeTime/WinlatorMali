@@ -54,11 +54,13 @@ public class ClientSocket {
     }
 
     public void write(ByteBuffer data) throws IOException {
-        int bytesWritten = write(fd, data, data.limit());
-        if (bytesWritten >= 0) {
-            data.position(bytesWritten);
+        while (data.hasRemaining()) {
+            int position = data.position();
+            int bytesWritten = write(fd, data, position, data.remaining());
+            if (bytesWritten > 0) data.position(position + bytesWritten);
+            else if (bytesWritten == 0) throw new IOException("Socket write made no progress.");
+            else throw new IOException("Failed to write data.");
         }
-        else Log.d("ClientSocket", "Failed to write data.");
     }
 
     public int recvAncillaryMsg(ByteBuffer data) throws IOException {
@@ -75,18 +77,18 @@ public class ClientSocket {
     }
 
     public void sendAncillaryMsg(ByteBuffer data, int ancillaryFd) throws IOException {
-        int bytesSent = sendAncillaryMsg(fd, data, data.limit(), ancillaryFd);
-        if (bytesSent >= 0) {
-            data.position(bytesSent);
-        }
-        else throw new IOException("Failed to send ancillary messages.");
+        int position = data.position();
+        int bytesSent = sendAncillaryMsg(fd, data, position, data.remaining(), ancillaryFd);
+        if (bytesSent <= 0) throw new IOException("Failed to send ancillary messages.");
+        data.position(position + bytesSent);
+        write(data);
     }
 
     private native int read(int fd, ByteBuffer data, int offset, int length);
 
-    private native int write(int fd, ByteBuffer data, int length);
+    private native int write(int fd, ByteBuffer data, int offset, int length);
 
     private native int recvAncillaryMsg(int clientFd, ByteBuffer data, int offset, int length);
 
-    private native int sendAncillaryMsg(int clientFd, ByteBuffer data, int length, int ancillaryFd);
+    private native int sendAncillaryMsg(int clientFd, ByteBuffer data, int offset, int length, int ancillaryFd);
 }

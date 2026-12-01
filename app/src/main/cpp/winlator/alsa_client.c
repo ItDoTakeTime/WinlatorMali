@@ -140,8 +140,22 @@ Java_com_winlator_cmod_alsaserver_ALSAClient_write(JNIEnv *env, jobject obj, jlo
     if ((*env)->ExceptionCheck(env)) return AAUDIO_ERROR_INTERNAL;
     if (position < 0 || (jlong)position > capacity) return AAUDIO_ERROR_OUT_OF_RANGE;
 
-    int32_t bytesPerFrame = AAudioStream_getBytesPerFrame(aaudioStream);
-    if (bytesPerFrame <= 0) return AAUDIO_ERROR_INVALID_FORMAT;
+    int32_t channelCount = AAudioStream_getChannelCount(aaudioStream);
+    aaudio_format_t streamFormat = AAudioStream_getFormat(aaudioStream);
+    int32_t bytesPerSample;
+    switch (streamFormat) {
+        case AAUDIO_FORMAT_PCM_I16:
+            bytesPerSample = 2;
+            break;
+        case AAUDIO_FORMAT_PCM_FLOAT:
+            bytesPerSample = 4;
+            break;
+        default:
+            return AAUDIO_ERROR_INVALID_FORMAT;
+    }
+    if (channelCount <= 0 || channelCount > INT32_MAX / bytesPerSample)
+        return AAUDIO_ERROR_INVALID_FORMAT;
+    int32_t bytesPerFrame = channelCount * bytesPerSample;
 
     jlong requiredBytes = (jlong)numFrames * (jlong)bytesPerFrame;
     if (requiredBytes > capacity - position) return AAUDIO_ERROR_OUT_OF_RANGE;

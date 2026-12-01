@@ -269,7 +269,12 @@ void gd_handle_glBufferData(GLContext* context) {
 
     GLBuffer* buffer = GLBuffer_getBound(target);
     if (buffer && buffer->mappedData) {
-        glBufferData(target, size, buffer->mappedData, usage);
+        if (size < 0 || size > buffer->size) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        }
+        else {
+            glBufferData(target, size, buffer->mappedData, usage);
+        }
     }
     gl_send(context->clientRing, REQUEST_CODE_GL_BUFFER_DATA, NULL, 0);
 }
@@ -299,7 +304,12 @@ void gd_handle_glBufferSubData(GLContext* context) {
 
     GLBuffer* buffer = GLBuffer_getBound(target);
     if (buffer && buffer->mappedData) {
-        glBufferSubData(target, offset, size, buffer->mappedData + offset);
+        if (!gd_pbo_range_valid(true, buffer->size, size, offset)) {
+            if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+        }
+        else if (size > 0) {
+            glBufferSubData(target, offset, size, buffer->mappedData + offset);
+        }
     }
     gl_send(context->clientRing, REQUEST_CODE_GL_BUFFER_SUB_DATA, NULL, 0);
 }

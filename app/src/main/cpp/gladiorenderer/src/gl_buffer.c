@@ -40,17 +40,17 @@ int GLBuffer_allocateMemory(GLBuffer* buffer, int size) {
     int fd = ashmemCreateRegion("gl-buffer", size);
     if (fd < 0) return -1;
 
-    unmapBuffer(buffer);
     void* mappedData = mmap(NULL, size, PROT_WRITE | PROT_READ, MAP_SHARED, fd, 0);
     if (mappedData == MAP_FAILED) {
         close(fd);
-        buffer->mappedData = NULL;
-        buffer->size = 0;
         return -1;
     }
 
+    void* previousMapping = buffer->mappedData;
+    int previousSize = buffer->size;
     buffer->mappedData = mappedData;
     buffer->size = size;
+    if (previousMapping) munmap(previousMapping, previousSize);
     return fd;
 }
 

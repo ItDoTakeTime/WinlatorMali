@@ -349,18 +349,24 @@ Java_com_winlator_cmod_xconnector_XConnectorEpoll_waitForSocketRead(JNIEnv *env,
 JNIEXPORT jintArray JNICALL
 Java_com_winlator_cmod_xconnector_XConnectorEpoll_pollEpollEvents(JNIEnv *env, jobject obj,
                                                              jint epollFd, jint maxEvents) {
-    struct epoll_event events[maxEvents];
-    int numFds = epoll_wait(epollFd, events, maxEvents, -1); // Wait indefinitely
+    if (maxEvents <= 0 || maxEvents > MAX_EVENTS) return NULL;
 
+    struct epoll_event events[MAX_EVENTS];
+    int numFds;
+    do {
+        numFds = epoll_wait(epollFd, events, maxEvents, -1);
+    } while (numFds < 0 && errno == EINTR);
     if (numFds < 0) return NULL;
 
     jintArray result = (*env)->NewIntArray(env, numFds);
     if (result == NULL) return NULL;
+    if (numFds == 0) return result;
 
-    jint *r = (*env)->GetIntArrayElements(env, result, 0);
+    jint *r = (*env)->GetIntArrayElements(env, result, NULL);
+    if (r == NULL) return NULL;
 
     for (int i = 0; i < numFds; i++) {
-        r[i] = events[i].data.fd; // Store file descriptor
+        r[i] = events[i].data.fd;
     }
 
     (*env)->ReleaseIntArrayElements(env, result, r, 0);

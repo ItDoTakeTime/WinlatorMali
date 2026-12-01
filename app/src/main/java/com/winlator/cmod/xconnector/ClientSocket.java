@@ -39,6 +39,7 @@ public class ClientSocket {
     }
 
     public int read(ByteBuffer data) throws IOException {
+        if (!data.hasRemaining()) return 0;
         int position = data.position();
         int bytesRead = read(fd, data, position, data.remaining());
         if (bytesRead > 0) {
@@ -62,6 +63,7 @@ public class ClientSocket {
     }
 
     public int recvAncillaryMsg(ByteBuffer data) throws IOException {
+        if (!data.hasRemaining()) return 0;
         int position = data.position();
         int bytesRead = recvAncillaryMsg(fd, data, position, data.remaining());
         if (bytesRead > 0) {

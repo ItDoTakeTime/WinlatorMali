@@ -753,10 +753,20 @@ void SparseArray64_free(SparseArray64* sparseArray, bool freeValues) {
 
 static bool ArrayDeque_ensureCapacity(ArrayDeque* arrayDeque) {
     if (!arrayDeque) return false;
-    if (arrayDeque->elements) return arrayDeque->size >= 8 && (arrayDeque->size & (arrayDeque->size - 1)) == 0;
+    if (arrayDeque->elements) {
+        int capacity = arrayDeque->size;
+        return capacity >= 8 && (capacity & (capacity - 1)) == 0 &&
+               arrayDeque->head >= 0 && arrayDeque->head < capacity &&
+               arrayDeque->tail >= 0 && arrayDeque->tail < capacity;
+    }
+    if (arrayDeque->size != 0 || arrayDeque->head != 0 || arrayDeque->tail != 0) return false;
     void** elements = calloc(8, sizeof(void*));
     if (!elements) return false;
-    arrayDeque->elements=elements; arrayDeque->head=0; arrayDeque->tail=0; arrayDeque->size=8; return true;
+    arrayDeque->elements = elements;
+    arrayDeque->head = 0;
+    arrayDeque->tail = 0;
+    arrayDeque->size = 8;
+    return true;
 }
 static bool ArrayDeque_doubleCapacity(ArrayDeque* arrayDeque) {
     int capacity=arrayDeque->size;

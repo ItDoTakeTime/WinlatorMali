@@ -20,7 +20,6 @@ echo "Capturing Winlator launch timing events to: $RAW_LOG"
 echo "Launch the test shortcut and repeat trials; press Ctrl-C when finished."
 echo "The device log buffer will not be cleared."
 {
-    printf "capture_started_utc=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
     printf "[device_properties_and_cpu_topology]\n"
     "${ADB[@]}" shell '
 for property in ro.product.manufacturer ro.product.model ro.product.device ro.soc.manufacturer ro.soc.model ro.hardware ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do
@@ -43,6 +42,7 @@ done
     printf "[surfaceflinger_gles]\n"
     "${ADB[@]}" shell dumpsys SurfaceFlinger 2>/dev/null | grep -Ei "GLES:|GL_VENDOR|GL_RENDERER|GL_VERSION" | head -n 20 | tr -d "\r" || true
 } > "$METADATA_FILE"
+printf "logcat_capture_started_utc=%s\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$METADATA_FILE"
 echo "Device metadata saved to: $METADATA_FILE"
 LOGCAT_PID=""
 CAPTURE_INTERRUPTED=0

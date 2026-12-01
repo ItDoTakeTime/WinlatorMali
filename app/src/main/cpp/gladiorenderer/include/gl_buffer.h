@@ -11,6 +11,7 @@ typedef struct GLBuffer {
     bool deleted;
 } GLBuffer;
 
+extern bool GLBuffer_isTargetValid(GLenum target);
 extern GLBuffer* GLBuffer_getBound(GLenum target);
 extern bool GLBuffer_bind(GLenum target, GLuint id);
 extern int GLBuffer_allocateMemory(GLBuffer* buffer, int size);

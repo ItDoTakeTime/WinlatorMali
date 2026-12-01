@@ -13,7 +13,7 @@ From the repository root:
 
     bash tools/benchmark/capture_launch_metrics.sh
 
-The script starts filtered logcat capture without clearing the device log buffer. Before capture it writes a metadata sidecar (`*.metadata.txt`) containing the UTC capture start, Android build/product properties, readable CPU online/cpufreq policy topology, and available SurfaceFlinger GLES renderer lines. Launch the test shortcut while capture is active, repeat trials, then press Ctrl-C. It writes a raw log, normalized CSV, and metadata sidecar. Set ANDROID_SERIAL when more than one device is connected:
+The script starts filtered logcat capture without clearing the device log buffer. Before capture it writes a metadata sidecar (`*.metadata.txt`) containing the logcat capture start time, Android build/product properties, readable CPU online/cpufreq policy topology, available SurfaceFlinger GLES renderer lines, and the initial thermal-service status/temperature readings when exposed by Android. Launch the test shortcut while capture is active, repeat trials, then press Ctrl-C. It writes a raw log, normalized CSV, and metadata sidecar. Set ANDROID_SERIAL when more than one device is connected:
 
     ANDROID_SERIAL=DEVICE_SERIAL bash tools/benchmark/capture_launch_metrics.sh run-a.log run-a.csv
 

@@ -82,7 +82,7 @@ static int android_aserver_close(snd_pcm_ioplug_t* io) {
         request_data[0] = REQUEST_CODE_CLOSE;
         memcpy(request_data + 1, &request_length, 4);
     
-        write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
+        android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
         close(android_aserver->fd);
     }
     
@@ -103,8 +103,8 @@ static int android_aserver_start(snd_pcm_ioplug_t* io) {
     request_data[0] = REQUEST_CODE_START;
     memcpy(request_data + 1, &request_length, 4);
     
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return -EINVAL;
+    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
+    if (res < 0) return res;
     
     return 0;
 }
@@ -117,8 +117,8 @@ static int android_aserver_stop(snd_pcm_ioplug_t* io) {
     request_data[0] = REQUEST_CODE_STOP;
     memcpy(request_data + 1, &request_length, 4);
     
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return -EINVAL;
+    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
+    if (res < 0) return res;
     
     return 0;
 }
@@ -131,8 +131,8 @@ static int android_aserver_pause(snd_pcm_ioplug_t* io, int enable) {
     request_data[0] = REQUEST_CODE_PAUSE;
     memcpy(request_data + 1, &request_length, 4);
     
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return -EINVAL;
+    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
+    if (res < 0) return res;
     
     return 0;
 }
@@ -198,7 +198,7 @@ static snd_pcm_sframes_t android_aserver_pointer(snd_pcm_ioplug_t* io) {
     request_data[0] = REQUEST_CODE_POINTER;
     memcpy(request_data + 1, &request_length, 4);
     
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
+    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
     if (res < 0) return android_aserver->position;
     
     int position;
@@ -271,8 +271,8 @@ static int android_aserver_drain(snd_pcm_ioplug_t* io) {
     request_data[0] = REQUEST_CODE_DRAIN;
     memcpy(request_data + 1, &request_length, 4);
     
-    int res = write(android_aserver->fd, &request_data, MIN_REQUEST_LENGTH);
-    if (res < 0) return -EINVAL;
+    int res = android_aserver_write_full(android_aserver->fd, request_data, MIN_REQUEST_LENGTH);
+    if (res < 0) return res;
     
     return 0;
 }

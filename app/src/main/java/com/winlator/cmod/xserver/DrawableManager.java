@@ -30,6 +30,14 @@ public class DrawableManager extends XResourceManager implements XResourceManage
         return drawable;
     }
 
+    public Drawable createDrawableFromGPUImage(int id, short width, short height, byte depth, GPUImage gpuImage) {
+        Visual visual = xServer.pixmapManager.getVisualForDepth(depth);
+        if (visual == null || id == 0 || drawables.indexOfKey(id) >= 0) return null;
+        Drawable drawable = new Drawable(id, width, height, visual, gpuImage);
+        drawables.put(id, drawable);
+        return drawable;
+    }
+
     public void removeDrawable(int id) {
         Drawable drawable = drawables.get(id);
         if (drawable == null) return;

@@ -384,8 +384,14 @@ void gd_handle_glBufferSubData(GLContext* context) {
     GLsizeiptr size = ArrayBuffer_getInt(&context->inputBuffer);
 
     GLBuffer* buffer = GLBuffer_getBound(target);
-    if (buffer && buffer->mappedData) {
-        GLint gpuBufferSize = 0;
+    if (size < 0 || offset < 0) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
+    }
+    else if (!buffer || !buffer->mappedData) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+    }
+    else {
+        GLint gpuBufferSize = -1;
         glGetBufferParameteriv(target, GL_BUFFER_SIZE, &gpuBufferSize);
         if (!gd_pbo_range_valid(true, buffer->size, size, offset) ||
             !gd_pbo_range_valid(true, gpuBufferSize, size, offset)) {
@@ -699,15 +705,15 @@ void gd_handle_glCopyBufferSubData(GLContext* context) {
 
     GLBuffer* readBuffer = GLBuffer_getBound(readTarget);
     GLBuffer* writeBuffer = GLBuffer_getBound(writeTarget);
+    if (!readBuffer || !writeBuffer) {
+        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
+        return;
+    }
     glGetBufferParameteriv(readTarget, GL_BUFFER_SIZE, &readBufferSize);
     glGetBufferParameteriv(writeTarget, GL_BUFFER_SIZE, &writeBufferSize);
     if (!gd_pbo_range_valid(true, readBufferSize, size, readOffset) ||
         !gd_pbo_range_valid(true, writeBufferSize, size, writeOffset)) {
         if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_VALUE;
-        return;
-    }
-    if (!readBuffer || !writeBuffer) {
-        if (context->pendingError == GL_NO_ERROR) context->pendingError = GL_INVALID_OPERATION;
         return;
     }
 

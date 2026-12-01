@@ -389,23 +389,42 @@ int ArrayMap_indexOfKey(ArrayMap* arrayMap, const char* key) {
     return ~end;
 }
 
-void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value) {
+bool ArrayMap_tryPut(ArrayMap* arrayMap, const char* key, void* value) {
+    if (!arrayMap || !key || arrayMap->size < 0 || arrayMap->capacity < 0 ||
+        arrayMap->size > arrayMap->capacity) return false;
     int index = ArrayMap_indexOfKey(arrayMap, key);
     if (index >= 0) {
         arrayMap->entries[index].value = value;
-        return;
+        return true;
     }
-
     index = ~index;
-    ENSURE_ARRAY_CAPACITY(arrayMap->size + 1, arrayMap->capacity, arrayMap->entries, sizeof(ArrayMap_Entry));
-
-    if (index < arrayMap->size) {
-        memmove(arrayMap->entries + index + 1, arrayMap->entries + index, (arrayMap->size - index) * sizeof(ArrayMap_Entry));
+    if (arrayMap->size == INT_MAX) return false;
+    int required = arrayMap->size + 1;
+    if (required > arrayMap->capacity) {
+        int newCapacity = DEFAULT_ARRAY_CAPACITY;
+        if (arrayMap->capacity >= DEFAULT_ARRAY_CAPACITY) {
+            int growth = arrayMap->capacity >> 1;
+            newCapacity = arrayMap->capacity > INT_MAX - growth ? INT_MAX : arrayMap->capacity + growth;
+        }
+        if (newCapacity < required) newCapacity = required;
+        if ((size_t)newCapacity > SIZE_MAX / sizeof(ArrayMap_Entry)) return false;
+        ArrayMap_Entry* newEntries = realloc(arrayMap->entries, (size_t)newCapacity * sizeof(ArrayMap_Entry));
+        if (!newEntries) return false;
+        memset(newEntries + arrayMap->capacity, 0, (size_t)(newCapacity - arrayMap->capacity) * sizeof(ArrayMap_Entry));
+        arrayMap->entries = newEntries;
+        arrayMap->capacity = newCapacity;
     }
-
+    if (index < arrayMap->size)
+        memmove(arrayMap->entries + index + 1, arrayMap->entries + index,
+                (size_t)(arrayMap->size - index) * sizeof(ArrayMap_Entry));
     arrayMap->entries[index].key = key;
     arrayMap->entries[index].value = value;
     arrayMap->size++;
+    return true;
+}
+
+void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value) {
+    (void)ArrayMap_tryPut(arrayMap, key, value);
 }
 
 void* ArrayMap_get(ArrayMap* arrayMap, const char* key) {

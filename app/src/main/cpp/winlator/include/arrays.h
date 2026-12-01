@@ -79,7 +79,7 @@ typedef struct ArrayMap {
 } ArrayMap;
 
 extern int ArrayMap_indexOfKey(ArrayMap* arrayMap, const char* key);
-extern void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value);
+extern bool ArrayMap_tryPut(ArrayMap* arrayMap, const char* key, void* value);\nextern void ArrayMap_put(ArrayMap* arrayMap, const char* key, void* value);
 extern void* ArrayMap_get(ArrayMap* arrayMap, const char* key);
 extern void* ArrayMap_removeAt(ArrayMap* arrayMap, int index);
 extern void* ArrayMap_remove(ArrayMap* arrayMap, const char* key);

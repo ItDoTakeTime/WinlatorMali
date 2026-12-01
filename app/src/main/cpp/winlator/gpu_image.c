@@ -89,8 +89,9 @@ Java_com_winlator_cmod_renderer_GPUImage_lockHardwareBuffer(JNIEnv *env, jobject
 
     AHardwareBuffer_Desc desc = {};
     AHardwareBuffer_describe(hardwareBuffer, &desc);
-    if (desc.width == 0 || desc.height == 0 || desc.stride == 0 ||
+    if (desc.width == 0 || desc.height == 0 || desc.layers != 1 || desc.stride == 0 ||
         desc.stride > SHRT_MAX || desc.format != HAL_PIXEL_FORMAT_BGRA_8888 ||
+        (desc.usage & AHARDWAREBUFFER_USAGE_GPU_SAMPLED_IMAGE) == 0 ||
         (uint64_t)desc.stride * desc.height * 4U > (uint64_t)INT64_MAX ||
         (desc.usage & (AHARDWAREBUFFER_USAGE_CPU_WRITE_OFTEN |
                        AHARDWAREBUFFER_USAGE_CPU_WRITE_RARELY)) == 0) {
